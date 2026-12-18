@@ -43,18 +43,6 @@ The documents below explain the proofs to readers who know the protocols, but no
 Each claim in a document links to its line in the formal source.</p>
 <p>The source of the proofs is the repository <a href="https://github.com/hvanz/consensus-proofs">hvanz/consensus-proofs</a>.</p>
 
-<h2>How the documents were made</h2>
-<p>All the documents on this page are generated from the machine-checked proofs.
-The explanations of the proofs were made by AI agents, in these steps:</p>
-<ol class="steps">
-  <li>An AI agent (Claude Code) wrote the text of each document in <code>gen/src/</code>, from the formal source and a style guide (<code>gen/STYLE.md</code>).</li>
-  <li>A script (<code>gen/build.py</code>) built the HTML document. It adds the statements and the links from the formal source, and the figures of <code>gen/diagrams.py</code>.</li>
-  <li>The script checked the text against the writing rules, and it checked each link.</li>
-  <li>An independent AI reviewer agent checked each changed section against the formal source and the style guide.</li>
-</ol>
-<p>The skill <code>formal-proof-for-humans</code> in the directory <a href="https://github.com/hvanz/consensus-proofs/tree/main/skill"><code>skill/</code></a> does these steps.
-A script made the graphs of the proofs from the TLA+ files.</p>
-
 <h2>Tendermint</h2>
 
 <h3>TLA+ proofs</h3>
@@ -96,6 +84,18 @@ The script in <a href="https://github.com/hvanz/consensus-proofs/tree/main/tende
 
 <h2>Fast Tendermint</h2>
 <p class="none">The documents are not available yet.</p>
+
+<h2>How the documents were made</h2>
+<p>All the documents on this page are generated from the machine-checked proofs.
+The explanations of the proofs were made by AI agents, in these steps:</p>
+<ol class="steps">
+  <li>An AI agent (Claude Code) wrote the text of each document in <code>gen/src/</code>, from the formal source and a style guide (<code>gen/STYLE.md</code>).</li>
+  <li>A script (<code>gen/build.py</code>) built the HTML document. It adds the statements and the links from the formal source, and the figures of <code>gen/diagrams.py</code>.</li>
+  <li>The script checked the text against the writing rules, and it checked each link.</li>
+  <li>An independent AI reviewer agent checked each changed section against the formal source and the style guide.</li>
+</ol>
+<p>The skill <code>formal-proof-for-humans</code> in the directory <a href="https://github.com/hvanz/consensus-proofs/tree/main/skill"><code>skill/</code></a> does these steps.
+A script made the graphs of the proofs from the TLA+ files.</p>
 
 <footer>Each claim in a document links to the formal source, so a reader can check it there.</footer>
 </main>
