@@ -20,6 +20,8 @@ It does not refer to one of these proofs.
 - A correct process that can do a step eventually does it.
 - Time does not advance while a correct process can do a step (maximal progress).
   Thus a correct process acts on a message or a timeout at the time when it occurs.
+- When no correct process can do a step, time advances.
+  Thus each timeout of a correct process eventually expires, also when a faulty proposer stays silent.
 
 ## The argument in five steps
 
