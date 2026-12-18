@@ -1577,7 +1577,9 @@ def palette(candidates):
 
 def broken_links(slugs):
     """The internal links of the built documents that have no target."""
-    ids = {slug: set(re.findall(r'\bid="([^"]+)"', (OUT / f"{slug}.html").read_text())) for slug in slugs}
+    # A link can go to a document that this run did not build, so read each built document.
+    ids = {path.stem: set(re.findall(r'\bid="([^"]+)"', path.read_text()))
+           for path in OUT.glob("*.html") if path.stem in {slug for slug, _, _ in DOCUMENTS}}
     broken = []
     for slug in slugs:
         for href in re.findall(r'\bhref="([^"]*#[^"]*)"', (OUT / f"{slug}.html").read_text()):
