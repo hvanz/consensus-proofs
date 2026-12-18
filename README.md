@@ -14,12 +14,13 @@ To read the HTML documents in a web browser, open the [entry page](https://hvanz
 | Protocol | TLA+ | Lean 4 | Documents |
 |---|---|---|---|
 | Tendermint | [`tendermint/tla/`](tendermint/tla/README.md) (submodule) | [`tendermint/lean/`](tendermint/lean/README.md) | TLA+ and Lean |
-| Simplex | [`simplex/tla/`](simplex/README.md) | [`simplex/lean/`](simplex/README.md) | not yet |
+| Simplex | [`simplex/tla/`](simplex/README.md) | [`simplex/lean/`](simplex/README.md) | TLA+ and Lean |
 | Fast Tendermint | [`fast-tendermint/tla/`](fast-tendermint/tla/README.md) | none | not yet |
 
-Each proof of agreement and of termination is complete.
 The TLA+ proofs have no `OMITTED` step.
 The Lean proofs have no `sorry` and no new `axiom`, and they do not use Mathlib.
+For Simplex, two steps of the time bounds stay on paper: the step to ω(log λ) of Theorem 4, and the limit of Theorem 5.
+[`simplex/README.md`](simplex/README.md) gives the scope of each Simplex proof.
 
 The Lean proof of Tendermint uses the argument, the invariants and the main lemmas of the TLA+ proof.
 [`tendermint/lean/docs/tla-correspondence.md`](tendermint/lean/docs/tla-correspondence.md) gives the TLA+ counterpart of each Lean declaration.
@@ -37,13 +38,15 @@ A reviewer agent checks each document against the formal source and the style gu
 The Tendermint TLA+ proofs are the submodule `external/formal-tendermint`, a clone of [circlefin/formal-tendermint](https://github.com/circlefin/formal-tendermint).
 To get it, run `git submodule update --init` after the clone.
 
-The other files are copies from development branches of circlefin/formal-tendermint, and from the skill repository of the author:
+The other files are copies from development branches of circlefin/formal-tendermint, and from the skill repository of the author.
+Some copies are changed: the links in the documents, the paths in the scripts, and the references to files that this repository does not have.
+`git log` of each file shows the changes.
 
 | Directory | Source commit |
 |---|---|
 | `tendermint/tla/docs/` | `dff40d8` |
 | `tendermint/lean/` | `c9b7ddf` |
-| `simplex/` | `90cc622` |
+| `simplex/` | `90cc622`, and the documents from the same work tree |
 | `fast-tendermint/tla/` | `04e92da` |
 | `skill/` | `e1e2b47` |
 

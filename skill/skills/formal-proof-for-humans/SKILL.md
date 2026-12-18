@@ -39,7 +39,7 @@ Choose the branch:
    Wait for the answers.
 3. Set up the generator:
    1. Copy `${CLAUDE_SKILL_DIR}/template/` to `DOCS/gen/`.
-   2. Run `python3 DOCS/gen/build.py --check`. The example must give 0 STE problems and 0 broken links, so the tools work.
+   2. Run `STE_CHECK=${CLAUDE_SKILL_DIR}/ste-check/check.py python3 DOCS/gen/build.py --check`. The example must give 0 STE problems and 0 broken links, so the tools work.
    3. Delete the example: `gen/src/*.html`, `gen/example/`, `DOCS/model.html`, `DOCS/proof.html`, and the example figures in `gen/diagrams.py`.
    4. Set each value in `gen/project.py` for the project, and replace the lints of the example. Without a git remote, keep `LINK` and `TREE` at None. Set `STE_CHECK` to the absolute path of `${CLAUDE_SKILL_DIR}/ste-check/check.py`.
    5. Give each token of `KINDS` a color in `gen/style.css`, in both themes, and delete the tokens of the example. `build.py --palette` helps you choose the colors.

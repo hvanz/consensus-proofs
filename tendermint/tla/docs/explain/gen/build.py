@@ -6,7 +6,7 @@ the HTML document into the parent folder. It reads the TLA+ files from one
 git commit, so the line number in each link agrees with that commit.
 
     python3 build.py                 build each document that has a source file
-    python3 build.py --commit REV    link to commit REV (default: master)
+    python3 build.py --commit REV    link to commit REV of the submodule (default: its HEAD)
     python3 build.py --prose DOC     print the prose of DOC for the STE check
     python3 build.py --check         build, then check the prose, the links, and the words
     python3 build.py --where NAME    print the file and line of the TLA+ name NAME
@@ -1429,8 +1429,8 @@ def changed_sections(rev):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--commit", help="git revision for the links (default: the merge base of HEAD "
-                        "and upstream/master, so that the links work after each kind of merge)")
+    parser.add_argument("--commit", help="git revision of the submodule external/formal-tendermint "
+                        "for the links (default: its HEAD)")
     parser.add_argument("--prose", metavar="DOC", help="print the prose of DOC and stop")
     parser.add_argument("--where", metavar="NAME", nargs="+",
                         help="print the file and line of each TLA+ NAME at the commit, and stop")

@@ -650,6 +650,9 @@ for key, val in counts.items():
     body_text = body_text.replace("{{" + key + "}}", str(val))
     tpl = tpl.replace("{{" + key + "}}", str(val))
 body_text = body_text.replace("{{commit}}", html.escape(COMMIT))
+# The links to the TLA+ files use the full commit of the submodule.
+SHA = subprocess.run(["git", "-C", TLA, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+tpl = tpl.replace("{{sha}}", html.escape(SHA))
 # Page texts: the root, and examples from the graph. A note whose example does not exist is left out.
 ROOTNAME, ROOTMOD = NODES[ROOT]["name"], NODES[ROOT]["mod"]
 LATCH = re.compile(r"\[\]\s*\(.*=>\s*\[\]", re.S)

@@ -27,3 +27,4 @@ Each claim in a document links to its line in the TLA+ files at commit 0d8a39e.
 - `docs/agreement-dag.html` and `docs/termination-dag.html`: the graphs of the lemmas that each main theorem uses.
 
 The directories `docs/explain/gen/` and `docs/gen/` have the scripts that make these documents.
+The graph pages quote statements of the TLAPS standard library, which has the [TLAPS license](https://github.com/tlaplus/tlapm/blob/main/LICENSE).

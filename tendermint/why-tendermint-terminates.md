@@ -80,7 +80,7 @@ A blocking lock comes from a late message of an old round `lr`.
 The good round starts at least `timeoutPrecommit(lr)` after `2f + 1` precommits of round `lr`.
 After GST, a message is late for at most `Δ`.
 Thus `lr` started before GST, or `timeoutPrecommit(lr) ≤ Δ`, so `lr` is a low round.
-The three proofs show this bound.
+The TLA+ and Lean proofs show this bound.
 A correct process locks at most once in each round.
 Thus there is only a finite number of pairs of a correct process and a low round, and each blocking lock uses a new pair.
 Good rounds occur again and again, so eventually a good round has no blocking lock.

@@ -559,7 +559,7 @@ function fillDef(det) {
   let h = `<div>`;
   if (d.c) h += `<pre class=cm>${d.c}</pre>`;
   h += `<pre>${d.s}</pre>`;
-  if (dm[1]) h += `<div class=meta><a href="https://github.com/circlefin/formal-tendermint/blob/0d8a39ee3683c6d0472a4030f6fc337648f0dce1/tendermint/tla/${esc(dm[1])}#L${d.l}" target="_blank">${esc(dm[1])}</a> line ${d.l}</div>`;
+  if (dm[1]) h += `<div class=meta><a href="https://github.com/circlefin/formal-tendermint/blob/{{sha}}/tendermint/tla/${esc(dm[1])}#L${d.l}" target="_blank">${esc(dm[1])}</a> line ${d.l}</div>`;
   if (d.u) h += defList(d.u);
   det.insertAdjacentHTML("beforeend", h + `</div>`);
 }
@@ -614,7 +614,7 @@ function showPanel1() {
   const chain = chainToRoot(i);
   let h = `<h3><span class="badge b-${k}">${esc(n.kw)}</span>${esc(n.n)}</h3>`;
   h += `<div class=meta>Module <a data-mod="${n.m}">${esc(m.short)}</a>` +
-       (m.file ? `, <a href="https://github.com/circlefin/formal-tendermint/blob/0d8a39ee3683c6d0472a4030f6fc337648f0dce1/tendermint/tla/${esc(m.file)}#L${n.l}" target="_blank">${esc(m.file)}</a> line ${n.l}` : `, line ${n.l}`) + `</div>`;
+       (m.file ? `, <a href="https://github.com/circlefin/formal-tendermint/blob/{{sha}}/tendermint/tla/${esc(m.file)}#L${n.l}" target="_blank">${esc(m.file)}</a> line ${n.l}` : `, line ${n.l}`) + `</div>`;
   if (n.o != null) {
     let tot = n.o;
     pre.forEach(j => { tot += N[j].o || 0; });
