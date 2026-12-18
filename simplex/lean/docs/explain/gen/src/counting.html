@@ -152,7 +152,7 @@
 
 
 <proof>
-<sketch>Multiply <m>G_m</m> by <m>n − f</m>. The terms cancel in pairs, and the result is less than <m>f · n^m</m>. With <m>2f &lt; n − f</m>, this gives the claim.</sketch>
+<sketch>Multiply <m>G_m</m> by <m>n − f</m>. The terms cancel in pairs, and the result is at most <m>f · n^m</m>. With <m>2f ≤ n − f</m>, this gives the claim.</sketch>
 <step n="1"><m>(n − f) · G_m + f^{m+1} = f · n^m</m>.
 <pf>By induction on <m>m</m> <src name="geomSum_sub_mul_add"/>, with <m>G_{m+1} = n · G_m + f^{m+1}</m> <src name="geomSum_succ"/>.</pf>
 </step>
@@ -168,7 +168,7 @@
 </proof>
 
 <insight>
-<li>In probability, <m>G_m/n^m</m> is <m>Σ_{j=1}^{m} (f/n)^j</m>. This sum is less than <m>(f/n)/(1 − f/n)</m>, which is less than <m>1/2</m> because <m>f/n &lt; 1/3</m>.</li>
+<li>In probability, <m>G_m/n^m</m> is <m>Σ_{j=1}^{m} (f/n)^j</m>. This sum is at most <m>(f/n)/(1 − f/n)</m>, which is less than <m>1/2</m> because <m>f/n &lt; 1/3</m>.</li>
 <li>The proof uses only natural numbers, so it multiplies by <m>n − f</m> in place of a division.</li>
 </insight>
 
@@ -209,7 +209,7 @@
 
 <fig name="theorem5_bound_fig">This figure shows the delay of one schedule. The leaders of <m>v, …, v + X − 1</m> are faulty, and the leader of <m>v + X</m> is honest. With <m>X &lt; m</m>, P8 gives <m>T ≤ t_v + 3δ + X(3Δ + δ)</m>.</fig>
 
-<p class="spec">The leaders of <m>v, …, v + m − 1</m> are the entries of <m>σ</m>, and the other leaders are the constants of the model <src name="withSchedule"/> <src name="withSchedule_leader"/>. The statement has no hypothesis about the clock. An execution can stop its clock. Then each condition holds by the time <m>t_v(σ)</m>, so <m>T(σ) ≤ t_v(σ)</m> and <m>D(σ) = 0</m>. The bound stays true, but it tells nothing about this execution. In the Lean files, <m>3f &lt; n</m> is part of the configuration.</p>
+<p class="spec">The leaders of <m>v, …, v + m − 1</m> are the entries of <m>σ</m>, and the other leaders are the constants of the model <src name="withSchedule"/> <src name="withSchedule_leader"/>. The statement has no hypothesis about the clock. In an execution, the clock can stop at a last time <m>e</m>, so that no state has a later time. Then each condition of the form “by the time <m>t</m>” holds for each <m>t ≥ e</m>, because no state has a time after <m>t</m>. If <m>e ≤ t_v(σ)</m>, then <m>T(σ) ≤ t_v(σ)</m> and <m>D(σ) = 0</m>. The bound stays true, but it tells nothing about such an execution. In the Lean files, <m>3f &lt; n</m> is part of the configuration.</p>
 
 <reminder>
 <li ref="liveness.html#p8">P8: let <m>tx</m> be pending in <m>v</m> or later, let no honest process enter <m>v</m> before GST, and let each honest process enter <m>v</m> by <m>t_v</m>. If <m>L_{v+X}</m> is honest, each honest process has an output with <m>tx</m> by <m>t_v + 3δ + X(3Δ + δ)</m>.</li>
@@ -240,7 +240,7 @@
 <fig name="theorem5_cex">This figure shows the two cases of the counterexample, with <m>n = 4</m>, <m>f = 1</m>, <m>δ = 1</m>, <m>Δ = 10</m>, <m>v = 2</m>, <m>GST = 100</m>, and <m>t = 101</m>. The leaders after <m>L_2</m> are honest in this figure. In case A, the processes enter 2 long before GST. In case B, they enter 2 at GST.</fig>
 <p>Each honest process has <m>tx</m> at time 0, and in both cases each honest process entered 2 by <m>t = 101</m>. Let <m>X′</m> be the number of faulty leaders in a row from <m>L_3</m>. Each leader is faulty with the probability <m>1/4</m>, so the mean of <m>X′</m> is <m>1/4 + 1/16 + … = 1/3</m>. Each faulty leader adds <m>3Δ + δ</m>, which is 31, to the time.</p>
 <ul>
-<li>Case A, <m>L_2</m> honest, with the probability <m>3/4</m>. The honest processes enter 2 by time 30, and their timers of 2 fire by time 60. The adversary holds each message until GST. At time 100, each honest process enters 3 with no finalize vote for 2. With <m>X′ = 0</m>, the output is at time 103, so <m>T − t = 2 + 31X′</m>.</li>
+<li>Case A, <m>L_2</m> honest, with the probability <m>3/4</m>. The honest processes enter 2 by time 30, and their timers of 2 fire by time 60. The adversary holds each message of iteration 2 until GST. At time 100, each honest process enters 3 with no finalize vote for 2. With <m>X′ = 0</m>, the output is at time 103, so <m>T − t = 2 + 31X′</m>.</li>
 <li>Case B, <m>L_2</m> faulty, with the probability <m>1/4</m>. The honest processes enter 2 at time 100 and 3 at time 131. With <m>X′ = 0</m>, the output is at time 134, so <m>T − t = 33 + 31X′</m>.</li>
 </ul>
 <p>The mean of <m>T − t</m> is <m>3/4 · 2 + 1/4 · 33 + 31/3 ≈ 20.08</m>. The bound of the paper is <m>3.5 + 15 = 18.5</m>.</p>
