@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consensus proofs</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #59636e; --line: #d8d4cc; --card: #ffffff; --accent: #8a3b12;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181c; --fg: #e6e3dc; --muted: #9aa1a9; --line: #343840; --card: #1d2026; --accent: #e59a6b; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 52rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  h1 { font-size: 1.9rem; margin: 0 0 .5rem; letter-spacing: -.01em; }
+  h2 { font-size: 1.25rem; margin: 2.5rem 0 .75rem; padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
+  h3 { font-size: .95rem; margin: 1.25rem 0 .4rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  p { margin: .5rem 0; }
+  .lead { color: var(--muted); max-width: 44rem; }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  ul.docs { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+  ul.docs li { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .85rem; }
+  ul.docs a { font-weight: 600; }
+  ul.docs span { display: block; color: var(--muted); font-size: .92rem; }
+  .none { color: var(--muted); font-style: italic; }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Consensus proofs</h1>
+<p class="lead">Machine-checked proofs of agreement and termination of Tendermint, Simplex and Fast Tendermint, in TLA+ and Lean 4.
+The documents below explain the proofs to readers who know the protocols, but not the proof languages.
+Each claim in a document links to its line in the formal source.</p>
+<p>The source of the proofs is the repository <a href="https://github.com/hvanz/consensus-proofs">hvanz/consensus-proofs</a>.</p>
+
+<h2>Tendermint</h2>
+
+<h3>TLA+ proofs</h3>
+<ul class="docs">
+  <li><a href="tendermint/tla/docs/explain/protocol-and-model.html">Protocol and model</a><span>The protocol, the model of the TLA+ specification, and the notation.</span></li>
+  <li><a href="tendermint/tla/docs/explain/agreement-proof.html">Proof of agreement</a><span>Why no two correct processes decide different values.</span></li>
+  <li><a href="tendermint/tla/docs/explain/termination-proof.html">Proof of termination</a><span>Why each correct process eventually decides.</span></li>
+  <li><a href="tendermint/tla/docs/agreement-dag.html">Graph of the agreement proof</a><span>The lemmas that the agreement theorem uses.</span></li>
+  <li><a href="tendermint/tla/docs/termination-dag.html">Graph of the termination proof</a><span>The lemmas that the termination theorem uses.</span></li>
+</ul>
+
+<h3>Lean proofs</h3>
+<ul class="docs">
+  <li><a href="tendermint/lean/docs/explain/protocol-and-model.html">Protocol and model</a><span>The protocol, the chain of Lean specifications, and the notation.</span></li>
+  <li><a href="tendermint/lean/docs/explain/agreement-proof.html">Proof of agreement</a><span>Agreement on the voting model, and its transfer through the refinements.</span></li>
+  <li><a href="tendermint/lean/docs/explain/termination-proof.html">Proof of termination</a><span>Termination of the partially synchronous model.</span></li>
+</ul>
+
+<h2>Simplex</h2>
+<p class="none">The documents are not available yet.</p>
+
+<h2>Fast Tendermint</h2>
+<p class="none">The documents are not available yet.</p>
+
+<footer>The skill <code>formal-proof-for-humans</code> in the directory <code>skill/</code> of the repository made the documents of the protocols and of the proofs. A separate script made the graphs.</footer>
+</main>
+</body>
+</html>
