@@ -742,11 +742,20 @@ class Document:
             claim, part, whole = match.group(3), match.group(4), match.group(0)
             if claim:
                 target = claim.lower()
-                if target not in ids or target == here:
+                if target == here:
                     return whole
-                if part and target + part in ids:
-                    return link(f"#{target}{part}", whole)
-                return link(f"#{target}", claim) + whole[len(claim):]
+                if target in ids:
+                    if part and target + part in ids:
+                        return link(f"#{target}{part}", whole)
+                    return link(f"#{target}", claim) + whole[len(claim):]
+                # A claim of another document.
+                other = next((slug for slug, found in self.ctx.get("doc_ids", {}).items()
+                              if slug != self.slug and target in found), None)
+                if other is None:
+                    return whole
+                if part and target + part in self.ctx["doc_ids"][other]:
+                    return link(f"{other}.html#{target}{part}", whole)
+                return link(f"{other}.html#{target}", claim) + whole[len(claim):]
             if match.group(5):
                 target = "part" + match.group(6)
                 return link(f"#{target}", whole) if target in ids and target != here else whole
@@ -1781,6 +1790,10 @@ def main():
     }
     titles = {slug: title for slug, title, _ in DOCUMENTS}
     wanted = args.docs or [slug for slug in titles if (SRC / f"{slug}.html").exists()]
+    # A first pass finds the ids of each document, so that a claim of another document gets a link.
+    ctx["doc_ids"] = {slug: set(re.findall(r'\bid="([^"]+)"', Document(slug, titles[slug], ctx).render(
+                          (SRC / f"{slug}.html").read_text())))
+                      for slug in titles if (SRC / f"{slug}.html").exists()}
     for slug in wanted:
         if slug not in titles:
             raise BuildError(f"unknown document {slug}; add it to DOCUMENTS in project.py")
