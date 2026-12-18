@@ -293,21 +293,21 @@ and prove a contradiction.
 <step n="2">Case: <m>c</m> or <m>c′</m> is the genesis block alone.
 <pf>The genesis block has no transactions, so <m>l</m> or <m>l′</m> is the empty list, which is a prefix of each list.</pf>
 </step>
-<step n="3">Case: neither <m>c</m> nor <m>c′</m> is the genesis block alone. The claim is symmetric in <m>p</m> and <m>q</m>, so assume that <m>c</m> is not longer than <m>c′</m>. Let <m>c = b_0, …, b_h</m> and <m>c′ = b_0, b′_1, …, b′_{h′}</m>, with <m>1 ≤ h ≤ h′</m>.
+<step n="3">Case: neither <m>c</m> nor <m>c′</m> is the genesis block alone. The claim is symmetric in <m>p</m> and <m>q</m>, so assume that <m>c</m> is not longer than <m>c′</m>. Let <m>c = b_0, …, b_h</m> and <m>c′ = b_0, b′<sub>1</sub>, …, b′<sub>h′</sub></m>, with <m>1 ≤ h ≤ h′</m>.
 <step n="3.1">It suffices to prove that <m>c</m> is a prefix of <m>c′</m>.
 <pf>If <m>c</m> is a prefix of <m>c′</m>, then <m>linearize(c) ⪯ linearize(c′)</m>, because <m>linearize</m> gives the transactions in the order of the blocks.</pf>
 </step>
-<step n="3.2"><m>notarized<sub>HV</sub>(h, b_h)</m> and <m>notarized<sub>HV</sub>(h, b′_h)</m>.
+<step n="3.2"><m>notarized<sub>HV</sub>(h, b_h)</m> and <m>notarized<sub>HV</sub>(h, b′<sub>h</sub>)</m>.
 <pf>The blockchains <m>c</m> and <m>c′</m> are notarized in the views of <m>p</m> and <m>q</m>, and <m>h ≤ h′</m>. Thus each of the two blocks has a notarization in a view of an honest process, which is a part of <m>HV</m>.</pf>
 </step>
-<step n="3.3"><m>b_h ≠ ⊥<sub>h</sub></m> and <m>b′_h ≠ ⊥<sub>h</sub></m>.
+<step n="3.3"><m>b_h ≠ ⊥<sub>h</sub></m> and <m>b′<sub>h</sub> ≠ ⊥<sub>h</sub></m>.
 <pf>The view of <m>p</m> has a finalization for <m>h</m>, because <m>c</m> is finalized. Thus <m>HV</m> has it. By C4, <m>HV</m> has no notarization for <m>⊥<sub>h</sub></m>. Then <sr>3.2</sr> gives the two inequalities.</pf>
 </step>
-<step n="3.4"><m>b_h = b′_h</m>.
+<step n="3.4"><m>b_h = b′<sub>h</sub></m>.
 <pf>By <sr>3.2</sr>, <sr>3.3</sr>, and C3.</pf>
 </step>
 <step n="3.5">Q.E.D.
-<pf>By <sr>3.3</sr>, the block <m>b_h</m> is not a dummy block. Thus <m>b_h</m> holds the parent blockchain <m>b_0, …, b_{h−1}</m> of <m>c</m>, and <m>b′_h</m> holds <m>b_0, b′_1, …, b′_{h−1}</m> of <m>c′</m>. By <sr>3.4</sr>, the two parent blockchains are equal. Thus <m>c</m> is the first <m>h + 1</m> blocks of <m>c′</m>, and <sr>3.1</sr> gives the goal.</pf>
+<pf>By <sr>3.3</sr>, the block <m>b_h</m> is not a dummy block. Thus <m>b_h</m> holds the parent blockchain <m>b_0, …, b_{h−1}</m> of <m>c</m>, and <m>b′<sub>h</sub></m> holds <m>b_0, b′<sub>1</sub>, …, b′<sub>h−1</sub></m> of <m>c′</m>. By <sr>3.4</sr>, the two parent blockchains are equal. Thus <m>c</m> is the first <m>h + 1</m> blocks of <m>c′</m>, and <sr>3.1</sr> gives the goal.</pf>
 </step>
 </step>
 <step n="4">Q.E.D.
