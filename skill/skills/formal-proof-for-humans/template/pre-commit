@@ -24,6 +24,14 @@ if ! out=$(python3 "$top/${prefix}gen/build.py" --check 2>&1); then
     echo "pre-commit: the check of the documents failed."
     exit 1
 fi
+# git diff does not see a new file, so a new document needs its own check.
+new=$(git -C "$top" ls-files --others --exclude-standard -- "${prefix}*.html")
+if [ -n "$new" ]; then
+    printf '%s\n' "$new"
+    echo "pre-commit: these documents are not in git."
+    echo "Stage them with: git add ${prefix}*.html"
+    exit 1
+fi
 if ! git -C "$top" diff --quiet -- "${prefix}*.html"; then
     echo "pre-commit: the built documents differ from the staged documents."
     echo "Stage them with: git add ${prefix}*.html"
