@@ -7,91 +7,132 @@
 <style>
   :root {
     color-scheme: light dark;
-    --bg: #fbfaf7; --fg: #1f2328; --muted: #59636e; --line: #d8d4cc; --card: #ffffff; --accent: #8a3b12;
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #59636e; --line: #e2ded6; --card: #ffffff; --accent: #8a3b12; --tag: #f3efe8;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #16181c; --fg: #e6e3dc; --muted: #9aa1a9; --line: #343840; --card: #1d2026; --accent: #e59a6b; }
+    :root { --bg: #16181c; --fg: #e6e3dc; --muted: #9aa1a9; --line: #30343b; --card: #1c1f25; --accent: #e59a6b; --tag: #262a31; }
   }
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--fg);
     font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
   }
-  main { max-width: 52rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
-  h1 { font-size: 1.9rem; margin: 0 0 .5rem; letter-spacing: -.01em; }
-  h2 { font-size: 1.25rem; margin: 2.5rem 0 .75rem; padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
-  h3 { font-size: .95rem; margin: 1.25rem 0 .4rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  main { max-width: 66rem; margin: 0 auto; padding: 3.5rem 1.5rem 4rem; }
+  header.top { max-width: 46rem; }
+  h1 { font-size: 2rem; margin: 0 0 .6rem; letter-spacing: -.015em; }
+  h2 { font-size: 1.35rem; margin: 0 0 1rem; letter-spacing: -.005em; }
+  h3 { font-size: .8rem; margin: 0; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; }
   p { margin: .5rem 0; }
-  .lead { color: var(--muted); max-width: 44rem; }
+  code { font: .88em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .lead { color: var(--muted); font-size: 1.05rem; }
   a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
-  ul.docs { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
-  ul.docs li { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .85rem; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; margin: 1.5rem 0 0; padding: .75rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: .92rem; }
+  nav.toc a { text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+  section.protocol { margin-top: 3rem; scroll-margin-top: 1rem; }
+  .pair { display: grid; gap: 1rem; }
+  @media (min-width: 52rem) { .pair { grid-template-columns: 1fr 1fr; } }
+  .panel { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .panel > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .7rem 1rem; background: var(--tag); border-bottom: 1px solid var(--line); }
+  .panel > header a { font-size: .88rem; white-space: nowrap; }
+  .panel .where { margin: 0; padding: .55rem 1rem 0; color: var(--muted); font-size: .88rem; }
+  ul.docs { list-style: none; padding: 0 1rem; margin: 0; }
+  ul.docs li { padding: .7rem 0; border-top: 1px solid var(--line); }
+  ul.docs li:first-child { border-top: 0; }
+  .where + ul.docs li:first-child { padding-top: .5rem; }
   ul.docs a { font-weight: 600; }
   ul.docs span { display: block; color: var(--muted); font-size: .92rem; }
   ul.docs span a { font-weight: normal; }
-  .none { color: var(--muted); font-style: italic; }
-  ol.steps { padding-left: 1.25rem; margin: .5rem 0; }
-  ol.steps li { margin: .3rem 0; }
-  footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; }
+  .note { margin: 0 0 1rem; padding: .75rem 1rem; border-left: 3px solid var(--accent); background: var(--card); border-radius: 0 6px 6px 0; }
+  .note a { font-weight: 600; }
+  .note span { display: block; color: var(--muted); font-size: .92rem; }
+  .none { margin: 0; padding: .7rem 1rem .8rem; color: var(--muted); font-style: italic; font-size: .92rem; }
+  section.how { margin-top: 3.5rem; padding-top: 2rem; border-top: 1px solid var(--line); max-width: 46rem; }
+  ol.steps { padding-left: 1.25rem; margin: .75rem 0; }
+  ol.steps li { margin: .4rem 0; padding-left: .25rem; }
+  ol.steps li::marker { color: var(--muted); font-weight: 600; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
 </style>
 </head>
 <body>
 <main>
+<header class="top">
 <h1>Consensus proofs</h1>
 <p class="lead">Machine-checked proofs of agreement and termination of Tendermint, Simplex and Fast Tendermint, in TLA+ and Lean 4.
 The documents below explain the proofs to readers who know the protocols, but not the proof languages.
 Each claim in a document links to its line in the formal source.</p>
 <p>The source of the proofs is the repository <a href="https://github.com/hvanz/consensus-proofs">hvanz/consensus-proofs</a>.</p>
+</header>
+<nav class="toc" aria-label="Contents">
+  <a href="#tendermint">Tendermint</a>
+  <a href="#simplex">Simplex</a>
+  <a href="#fast-tendermint">Fast Tendermint</a>
+  <a href="#how">How the documents were made</a>
+</nav>
 
+<section class="protocol" id="tendermint">
 <h2>Tendermint</h2>
-<ul class="docs">
-  <li><a href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/why-tendermint-terminates.md">Why Tendermint terminates</a><span>A one-page document with the termination argument of the paper, and the repairs that the TLA+ and Lean proofs found necessary. It does not refer to one of these proofs.</span></li>
-</ul>
+<p class="note"><a href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/why-tendermint-terminates.md">Why Tendermint terminates</a><span>A one-page document with the termination argument of the paper, and the repairs that the TLA+ and Lean proofs found necessary. It does not refer to one of these proofs.</span></p>
+<div class="pair">
+<section class="panel">
+  <header><h3>TLA+ proofs</h3><a href="https://github.com/circlefin/formal-tendermint/tree/0d8a39ee3683c6d0472a4030f6fc337648f0dce1/tendermint/tla">Specification and proofs ↗</a></header>
+  <p class="where">At commit 0d8a39e of the submodule <code>circlefin/formal-tendermint</code>.</p>
+  <ul class="docs">
+    <li><a href="tendermint/tla/docs/explain/protocol-and-model.html">Protocol and model</a><span>The protocol, the model of the TLA+ specification, and the notation.</span></li>
+    <li><a href="tendermint/tla/docs/explain/agreement-proof.html">Proof of agreement</a><span>Why no two correct processes decide different values.</span></li>
+    <li><a href="tendermint/tla/docs/explain/termination-proof.html">Proof of termination</a><span>Why each correct process eventually decides.</span></li>
+    <li>Graphs of the proofs of <a href="tendermint/tla/docs/agreement-dag.html">agreement</a> and <a href="tendermint/tla/docs/termination-dag.html">termination</a><span>The lemmas that each theorem uses. The script in <a href="https://github.com/hvanz/consensus-proofs/tree/main/tendermint/tla/docs/gen"><code>tendermint/tla/docs/gen/</code></a> made the two graphs.</span></li>
+  </ul>
+</section>
+<section class="panel">
+  <header><h3>Lean proofs</h3><a href="https://github.com/hvanz/consensus-proofs/tree/main/tendermint/lean">Specification and proofs ↗</a></header>
+  <p class="where">In the directory <code>tendermint/lean/</code>.</p>
+  <ul class="docs">
+    <li><a href="tendermint/lean/docs/explain/protocol-and-model.html">Protocol and model</a><span>The protocol, the chain of Lean specifications, and the notation.</span></li>
+    <li><a href="tendermint/lean/docs/explain/agreement-proof.html">Proof of agreement</a><span>Agreement on the voting model, and its transfer through the refinements.</span></li>
+    <li><a href="tendermint/lean/docs/explain/termination-proof.html">Proof of termination</a><span>Termination of the partially synchronous model.</span></li>
+  </ul>
+</section>
+</div>
+</section>
 
-<h3>TLA+ proofs</h3>
-<ul class="docs">
-  <li><a href="https://github.com/circlefin/formal-tendermint/tree/0d8a39ee3683c6d0472a4030f6fc337648f0dce1/tendermint/tla">Specification and proofs</a><span>The TLA+ specifications and proofs, at commit 0d8a39e of the submodule <a href="https://github.com/circlefin/formal-tendermint/tree/0d8a39ee3683c6d0472a4030f6fc337648f0dce1/tendermint/tla"><code>circlefin/formal-tendermint</code></a>.</span></li>
-  <li><a href="tendermint/tla/docs/explain/protocol-and-model.html">Protocol and model</a><span>The protocol, the model of the TLA+ specification, and the notation.</span></li>
-  <li><a href="tendermint/tla/docs/explain/agreement-proof.html">Proof of agreement</a><span>Why no two correct processes decide different values.</span></li>
-  <li><a href="tendermint/tla/docs/explain/termination-proof.html">Proof of termination</a><span>Why each correct process eventually decides.</span></li>
-  <li>Graphs of the proofs of <a href="tendermint/tla/docs/agreement-dag.html">agreement</a> and <a href="tendermint/tla/docs/termination-dag.html">termination</a><span>The lemmas that each theorem uses. The script in <a href="https://github.com/hvanz/consensus-proofs/tree/main/tendermint/tla/docs/gen"><code>tendermint/tla/docs/gen/</code></a> made the two graphs.</span></li>
-</ul>
-
-<h3>Lean proofs</h3>
-<ul class="docs">
-  <li><a href="https://github.com/hvanz/consensus-proofs/tree/main/tendermint/lean">Specification and proofs</a><span>The Lean 4 specifications and proofs, in the directory <a href="https://github.com/hvanz/consensus-proofs/tree/main/tendermint/lean"><code>tendermint/lean/</code></a>.</span></li>
-  <li><a href="tendermint/lean/docs/explain/protocol-and-model.html">Protocol and model</a><span>The protocol, the chain of Lean specifications, and the notation.</span></li>
-  <li><a href="tendermint/lean/docs/explain/agreement-proof.html">Proof of agreement</a><span>Agreement on the voting model, and its transfer through the refinements.</span></li>
-  <li><a href="tendermint/lean/docs/explain/termination-proof.html">Proof of termination</a><span>Termination of the partially synchronous model.</span></li>
-</ul>
-
+<section class="protocol" id="simplex">
 <h2>Simplex</h2>
+<div class="pair">
+<section class="panel">
+  <header><h3>TLA+ proofs</h3><a href="https://github.com/hvanz/consensus-proofs/tree/main/simplex/tla">Specification and proofs ↗</a></header>
+  <p class="where">In the directory <code>simplex/tla/</code>.</p>
+  <ul class="docs">
+    <li><a href="simplex/tla/docs/explain/model.html">Protocol and model</a><span>The protocol, the model of the TLA+ specification, and the notation.</span></li>
+    <li><a href="simplex/tla/docs/explain/consistency.html">Proof of consistency</a><span>Of two outputs of honest processes, one output starts with the other.</span></li>
+    <li><a href="simplex/tla/docs/explain/liveness.html">Proofs of liveness</a><span>The time bounds after GST: each honest process soon enters the next iteration. A transaction that each honest process has gets into the outputs soon after one of the next leaders is honest.</span></li>
+  </ul>
+</section>
+<section class="panel">
+  <header><h3>Lean proofs</h3><a href="https://github.com/hvanz/consensus-proofs/tree/main/simplex/lean">Specification and proofs ↗</a></header>
+  <p class="where">In the directory <code>simplex/lean/</code>.</p>
+  <ul class="docs">
+    <li><a href="simplex/lean/docs/explain/model.html">Protocol and model</a><span>The protocol, the model of the Lean specification, and the notation.</span></li>
+    <li><a href="simplex/lean/docs/explain/consistency.html">Proof of consistency</a><span>Of two outputs of honest processes, one output starts with the other.</span></li>
+    <li><a href="simplex/lean/docs/explain/liveness.html">Proofs of liveness</a><span>The time bounds after GST: each honest process soon enters the next iteration. A transaction that each honest process has gets into the outputs soon after one of the next leaders is honest.</span></li>
+    <li><a href="simplex/lean/docs/explain/counting.html">Counting proofs</a><span>The count of the leader schedules that give a long wait for an honest leader.</span></li>
+  </ul>
+</section>
+</div>
+</section>
 
-<h3>TLA+ proofs</h3>
-<ul class="docs">
-  <li><a href="https://github.com/hvanz/consensus-proofs/tree/main/simplex/tla">Specification and proofs</a><span>The TLA+ specifications and proofs, in the directory <a href="https://github.com/hvanz/consensus-proofs/tree/main/simplex/tla"><code>simplex/tla/</code></a>.</span></li>
-  <li><a href="simplex/tla/docs/explain/model.html">Protocol and model</a><span>The protocol, the model of the TLA+ specification, and the notation.</span></li>
-  <li><a href="simplex/tla/docs/explain/consistency.html">Proof of consistency</a><span>Of two outputs of honest processes, one output starts with the other.</span></li>
-  <li><a href="simplex/tla/docs/explain/liveness.html">Proofs of liveness</a><span>The time bounds after GST: each honest process soon enters the next iteration. A transaction that each honest process has gets into the outputs soon after one of the next leaders is honest.</span></li>
-</ul>
-
-<h3>Lean proofs</h3>
-<ul class="docs">
-  <li><a href="https://github.com/hvanz/consensus-proofs/tree/main/simplex/lean">Specification and proofs</a><span>The Lean 4 specifications and proofs, in the directory <a href="https://github.com/hvanz/consensus-proofs/tree/main/simplex/lean"><code>simplex/lean/</code></a>.</span></li>
-  <li><a href="simplex/lean/docs/explain/model.html">Protocol and model</a><span>The protocol, the model of the Lean specification, and the notation.</span></li>
-  <li><a href="simplex/lean/docs/explain/consistency.html">Proof of consistency</a><span>Of two outputs of honest processes, one output starts with the other.</span></li>
-  <li><a href="simplex/lean/docs/explain/liveness.html">Proofs of liveness</a><span>The time bounds after GST: each honest process soon enters the next iteration. A transaction that each honest process has gets into the outputs soon after one of the next leaders is honest.</span></li>
-  <li><a href="simplex/lean/docs/explain/counting.html">Counting proofs</a><span>The count of the leader schedules that give a long wait for an honest leader.</span></li>
-</ul>
-
+<section class="protocol" id="fast-tendermint">
 <h2>Fast Tendermint</h2>
+<div class="pair">
+<section class="panel">
+  <header><h3>TLA+ proofs</h3><a href="https://github.com/hvanz/consensus-proofs/tree/main/fast-tendermint/tla">Specification and proofs ↗</a></header>
+  <p class="where">In the directory <code>fast-tendermint/tla/</code>.</p>
+  <p class="none">The documents are not available yet.</p>
+</section>
+</div>
+</section>
 
-<h3>TLA+ proofs</h3>
-<ul class="docs">
-  <li><a href="https://github.com/hvanz/consensus-proofs/tree/main/fast-tendermint/tla">Specification and proofs</a><span>The TLA+ specifications and proofs, in the directory <a href="https://github.com/hvanz/consensus-proofs/tree/main/fast-tendermint/tla"><code>fast-tendermint/tla/</code></a>.</span></li>
-</ul>
-<p class="none">The documents are not available yet.</p>
-
+<section class="how" id="how">
 <h2>How the documents were made</h2>
 <p>The documents of the TLA+ and Lean proofs are generated from the machine-checked proofs.
 The explanations of the proofs were made by AI agents, in these steps:</p>
@@ -103,6 +144,7 @@ The explanations of the proofs were made by AI agents, in these steps:</p>
 </ol>
 <p>The skill <code>formal-proof-for-humans</code> in the directory <a href="https://github.com/hvanz/consensus-proofs/tree/main/skill"><code>skill/</code></a> does these steps.
 A script made the graphs of the proofs from the TLA+ files.</p>
+</section>
 
 <footer>Each claim in a document links to the formal source, so a reader can check it there.</footer>
 </main>
