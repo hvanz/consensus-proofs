@@ -25,7 +25,7 @@ The value `worktree` reads the files on disk, for a draft.
 * `project.py` holds the settings of the project, each with a comment. Put each fact about the project here, so that a newer `build.py` can replace the old one.
 * `diagrams.py` draws the SVG figures. Each figure is one function. `CLAIM_GRAPHS` holds the arrows of the claim figures.
 * `figcheck.py` finds the labels of the figures that a line, a mark, or another label crosses. It opens the built documents in headless Chrome. The check runs it.
-* `shot.py` makes a screenshot or a PDF of one part of a built document, for a visual check. `--select CSS` shows only the matches, and `--theme both` writes a light and a dark screenshot in one run. `--each` writes one screenshot for each figure into a folder, for example `python3 gen/shot.py proof /tmp/figs --each`.
+* `shot.py` makes a screenshot or a PDF of one part of a built document, for a visual check. `--select CSS` shows only the matches, and `--theme both` writes a light and a dark screenshot in one run. `--each` writes one screenshot for each figure into a folder, for example `python3 gen/shot.py consistency /tmp/figs --each`.
 * `STYLE.md` gives the rules of the domain. RULES.md of the skill gives the general rules.
 * `style.css` gives the style of the documents, with a light theme and a dark theme.
 * `src/<document>.html` holds the text of each document, with markers.
