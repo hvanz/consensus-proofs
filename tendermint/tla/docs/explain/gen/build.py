@@ -1462,8 +1462,8 @@ def main():
     if args.commit is None:
         args.commit = "HEAD"
     sha = git("rev-parse", "--verify", args.commit + "^{commit}", cwd=SOURCE_REPO).strip()
-    check = subprocess.run(["git", "merge-base", "--is-ancestor", sha, "origin/master"],
-                           cwd=SOURCE_REPO, capture_output=True)
+    check = subprocess.run(["git", "merge-base", "--is-ancestor", sha, "origin/master"], cwd=SOURCE_REPO,
+                           capture_output=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
     if check.returncode != 0:
         print(f"warning: {sha[:7]} is not in origin/master; links can fail", file=sys.stderr)
         LINK_COMMIT_NOTE = f"{sha[:7]} NOT in origin/master"
