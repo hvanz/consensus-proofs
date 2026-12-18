@@ -40,8 +40,10 @@ TLA = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirna
 OUT = os.path.join(os.path.dirname(HERE), CFG["out"])
 D = json.load(open(os.path.join(HERE, f"data-{PAGE}.json")))
 NODES, ROOT, MODINFO = D["nodes"], D["root"], D["mods"]
+# git reads the submodule TLA, not a GIT_DIR from the environment (for example of a hook).
+GIT_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 COMMIT = subprocess.run(["git", "-C", TLA, "log", "-1", "--format=%h %cs"],
-                        capture_output=True, text=True).stdout.strip()
+                        capture_output=True, text=True, check=True, env=GIT_ENV).stdout.strip()
 
 # ---- Module order (from the top of the argument to the bottom) ------------
 TP = "TendermintPartialSyncTermination"
@@ -650,7 +652,8 @@ for key, val in counts.items():
     tpl = tpl.replace("{{" + key + "}}", str(val))
 body_text = body_text.replace("{{commit}}", html.escape(COMMIT))
 # The links to the TLA+ files use the full commit of the submodule.
-SHA = subprocess.run(["git", "-C", TLA, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+SHA = subprocess.run(["git", "-C", TLA, "rev-parse", "HEAD"], capture_output=True, text=True, check=True,
+                     env=GIT_ENV).stdout.strip()
 tpl = tpl.replace("{{sha}}", html.escape(SHA))
 # Page texts: the root, and examples from the graph. A note whose example does not exist is left out.
 ROOTNAME, ROOTMOD = NODES[ROOT]["name"], NODES[ROOT]["mod"]

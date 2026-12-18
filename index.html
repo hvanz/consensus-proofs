@@ -71,14 +71,14 @@ The script in <a href="https://github.com/hvanz/consensus-proofs/tree/main/tende
 <ul class="docs">
   <li><a href="simplex/tla/docs/explain/model.html">Protocol and model</a><span>The protocol, the model of the TLA+ specification, and the notation.</span></li>
   <li><a href="simplex/tla/docs/explain/consistency.html">Proof of consistency</a><span>Of two outputs of honest processes, one output starts with the other.</span></li>
-  <li><a href="simplex/tla/docs/explain/liveness.html">Proofs of liveness</a><span>The time bounds after GST: each honest process soon enters the next iteration, and a transaction soon gets into the outputs.</span></li>
+  <li><a href="simplex/tla/docs/explain/liveness.html">Proofs of liveness</a><span>The time bounds after GST: each honest process soon enters the next iteration. A transaction that each honest process has gets into the outputs soon after one of the next leaders is honest.</span></li>
 </ul>
 
 <h3>Lean proofs</h3>
 <ul class="docs">
   <li><a href="simplex/lean/docs/explain/model.html">Protocol and model</a><span>The protocol, the model of the Lean specification, and the notation.</span></li>
   <li><a href="simplex/lean/docs/explain/consistency.html">Proof of consistency</a><span>Of two outputs of honest processes, one output starts with the other.</span></li>
-  <li><a href="simplex/lean/docs/explain/liveness.html">Proofs of liveness</a><span>The time bounds after GST: each honest process soon enters the next iteration, and a transaction soon gets into the outputs.</span></li>
+  <li><a href="simplex/lean/docs/explain/liveness.html">Proofs of liveness</a><span>The time bounds after GST: each honest process soon enters the next iteration. A transaction that each honest process has gets into the outputs soon after one of the next leaders is honest.</span></li>
   <li><a href="simplex/lean/docs/explain/counting.html">Counting proofs</a><span>The count of the leader schedules that give a long wait for an honest leader.</span></li>
 </ul>
 
@@ -90,8 +90,8 @@ The script in <a href="https://github.com/hvanz/consensus-proofs/tree/main/tende
 The explanations of the proofs were made by AI agents, in these steps:</p>
 <ol class="steps">
   <li>An AI agent (Claude Code) wrote the text of each document in <code>gen/src/</code>, from the formal source and a style guide (<code>gen/STYLE.md</code>).</li>
-  <li>A script (<code>gen/build.py</code>) built the HTML document. It adds the statements and the links from the formal source, and the figures of <code>gen/diagrams.py</code>.</li>
-  <li>The script checked the text against the writing rules, and it checked each link.</li>
+  <li>A script (<code>gen/build.py</code>) built the HTML document. It adds the figures of <code>gen/diagrams.py</code>, the links to the formal source, and an appendix with the formal statements.</li>
+  <li>The script checked the text against the writing rules. It also made sure that each formal name of the text is in the formal source. Each link inside the documents must have a target.</li>
   <li>An independent AI reviewer agent checked each changed section against the formal source and the style guide.</li>
 </ol>
 <p>The skill <code>formal-proof-for-humans</code> in the directory <a href="https://github.com/hvanz/consensus-proofs/tree/main/skill"><code>skill/</code></a> does these steps.

@@ -94,10 +94,10 @@ Write `&lt;` and `&gt;` for the signs "less than" and "greater than".
 
 ## Check the documents
 
-Run the check after each change:
+Run the check after each change, with the STE checker of the skill:
 
 ```bash
-python3 tendermint/tla/docs/explain/gen/build.py --check
+STE_CHECK=skill/skills/formal-proof-for-humans/ste-check/check.py python3 tendermint/tla/docs/explain/gen/build.py --check
 ```
 
 The check builds the documents and then does these things:

@@ -50,7 +50,8 @@ class BuildError(Exception):
 
 
 def git(*args, cwd=HERE):
-    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}  # git uses cwd, not an inherited GIT_DIR
+    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=env)
     if result.returncode != 0:
         raise BuildError(f"git {' '.join(args)}: {result.stderr.strip()}")
     return result.stdout

@@ -19,7 +19,7 @@ To read the HTML documents in a web browser, open the [entry page](https://hvanz
 
 The TLA+ proofs have no `OMITTED` step.
 The Lean proofs have no `sorry` and no new `axiom`, and they do not use Mathlib.
-For Simplex, two steps of the time bounds stay on paper: the step to ω(log λ) of Theorem 4, and the limit of Theorem 5.
+For Simplex, three steps of the time bounds stay on paper: the step from a count of leader schedules to a probability, the step to ω(log λ) of Theorem 4, and the limit of Theorem 5.
 [`simplex/README.md`](simplex/README.md) gives the scope of each Simplex proof.
 
 The Lean proof of Tendermint uses the argument, the invariants and the main lemmas of the TLA+ proof.
