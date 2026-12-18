@@ -28,8 +28,8 @@
   ul.docs li { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .85rem; }
   ul.docs a { font-weight: 600; }
   ul.docs span { display: block; color: var(--muted); font-size: .92rem; }
+  ul.docs span a { font-weight: normal; }
   .none { color: var(--muted); font-style: italic; }
-  .how { color: var(--muted); font-size: .95rem; margin: .25rem 0 .6rem; }
   ol.steps { padding-left: 1.25rem; margin: .5rem 0; }
   ol.steps li { margin: .3rem 0; }
   footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; }
@@ -49,13 +49,11 @@ Each claim in a document links to its line in the formal source.</p>
 </ul>
 
 <h3>TLA+ proofs</h3>
-<p class="how">The script in <a href="https://github.com/hvanz/consensus-proofs/tree/main/tendermint/tla/docs/gen"><code>tendermint/tla/docs/gen/</code></a> made the two graphs. It reads the citations of each lemma from the TLA+ files, counts the proof obligations with TLAPS, and draws the layout with Graphviz.</p>
 <ul class="docs">
   <li><a href="tendermint/tla/docs/explain/protocol-and-model.html">Protocol and model</a><span>The protocol, the model of the TLA+ specification, and the notation.</span></li>
   <li><a href="tendermint/tla/docs/explain/agreement-proof.html">Proof of agreement</a><span>Why no two correct processes decide different values.</span></li>
   <li><a href="tendermint/tla/docs/explain/termination-proof.html">Proof of termination</a><span>Why each correct process eventually decides.</span></li>
-  <li><a href="tendermint/tla/docs/agreement-dag.html">Graph of the agreement proof</a><span>The lemmas that the agreement theorem uses.</span></li>
-  <li><a href="tendermint/tla/docs/termination-dag.html">Graph of the termination proof</a><span>The lemmas that the termination theorem uses.</span></li>
+  <li>Graphs of the proofs of <a href="tendermint/tla/docs/agreement-dag.html">agreement</a> and <a href="tendermint/tla/docs/termination-dag.html">termination</a><span>The lemmas that each theorem uses. The script in <a href="https://github.com/hvanz/consensus-proofs/tree/main/tendermint/tla/docs/gen"><code>tendermint/tla/docs/gen/</code></a> made the two graphs.</span></li>
 </ul>
 
 <h3>Lean proofs</h3>
