@@ -49,12 +49,18 @@ def items():
 
 
 def main():
-    if not os.path.exists(CHECK):
-        print(f"ste.py: {CHECK} does not exist. The prose was not checked.", file=sys.stderr)
+    if CHECK and not os.path.isfile(CHECK):
+        print(f"ste.py: STE_CHECK={CHECK} is not a file.", file=sys.stderr)
+        return 2
+    if not CHECK:
+        print("ste.py: STE_CHECK is not set. The prose was not checked.", file=sys.stderr)
         return 0
     its = list(items())
     r = subprocess.run([sys.executable, CHECK, "-"], input="\n\n".join(t for _, t in its) + "\n",
                        capture_output=True, text=True)
+    if r.returncode not in (0, 1) or (r.returncode == 1 and not r.stdout.strip()):
+        print(f"ste.py: the checker failed: {r.stderr.strip()}", file=sys.stderr)
+        return 2
     found = 0
     for ln in r.stdout.splitlines():
         m = re.match(r"stdin:(\d+):\s*(.*)", ln)
