@@ -44,6 +44,9 @@ Each claim in a document links to its line in the formal source.</p>
 <p>The source of the proofs is the repository <a href="https://github.com/hvanz/consensus-proofs">hvanz/consensus-proofs</a>.</p>
 
 <h2>Tendermint</h2>
+<ul class="docs">
+  <li><a href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/why-tendermint-terminates.md">Why Tendermint terminates</a><span>The termination argument of the paper, and the repairs that the TLA+ and Lean proofs found necessary. It does not refer to one of these proofs.</span></li>
+</ul>
 
 <h3>TLA+ proofs</h3>
 <p class="how">The script in <a href="https://github.com/hvanz/consensus-proofs/tree/main/tendermint/tla/docs/gen"><code>tendermint/tla/docs/gen/</code></a> made the two graphs. It reads the citations of each lemma from the TLA+ files, counts the proof obligations with TLAPS, and draws the layout with Graphviz.</p>
@@ -83,7 +86,7 @@ Each claim in a document links to its line in the formal source.</p>
 <p class="none">The documents are not available yet.</p>
 
 <h2>How the documents were made</h2>
-<p>All the documents on this page are generated from the machine-checked proofs.
+<p>The documents of the TLA+ and Lean proofs are generated from the machine-checked proofs.
 The explanations of the proofs were made by AI agents, in these steps:</p>
 <ol class="steps">
   <li>An AI agent (Claude Code) wrote the text of each document in <code>gen/src/</code>, from the formal source and a style guide (<code>gen/STYLE.md</code>).</li>
