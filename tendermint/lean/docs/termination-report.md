@@ -7,7 +7,7 @@ invariants and the names of the main lemmas of the TLA+ proof. It does not use
 the module structure of the TLA+ proof. Several parts of the Lean proof are
 shorter than the TLA+ parts.
 
-`tla-correspondence.md` maps each Lean declaration to its TLA+ counterpart.
+`tla-correspondence.md` maps each main Lean declaration to its TLA+ counterpart.
 
 ## The result
 

@@ -23,7 +23,7 @@ For Simplex, three steps of the time bounds stay on paper: the step from a count
 [`simplex/README.md`](simplex/README.md) gives the scope of each Simplex proof.
 
 The Lean proof of Tendermint uses the argument, the invariants and the main lemmas of the TLA+ proof.
-[`tendermint/lean/docs/tla-correspondence.md`](tendermint/lean/docs/tla-correspondence.md) gives the TLA+ counterpart of each Lean declaration.
+[`tendermint/lean/docs/tla-correspondence.md`](tendermint/lean/docs/tla-correspondence.md) gives the TLA+ counterpart of each main Lean declaration.
 [`tendermint/why-tendermint-terminates.md`](tendermint/why-tendermint-terminates.md) gives the termination argument of the paper, and the repairs that the proofs found necessary.
 
 ## The skill that makes the documents
