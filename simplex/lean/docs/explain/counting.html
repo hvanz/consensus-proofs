@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counting proofs (Simplex in Lean, explained)</title>
+<style>
+/* Light theme first. On screens, the dark theme follows the setting of the
+   system. Print always uses the light theme.
+   Give each token of project.py (each kind, and each figure token) a color in
+   both themes. build.py makes its classes: k-<token> for text, and s-, f-,
+   t-, tint-, and qfill-<token> for the figures. build.py --check tests the
+   contrast and the distance of the colors, and build.py --palette helps to
+   choose a new color. */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --fg: #1d2127;
+  --muted: #5b6470;
+  --rule: #dfe2e6;
+  --rule-strong: #9aa3ad;
+  --link: #0b5fb5;
+  --card: #f3f4f6;
+  --code-bg: #eef0f3;
+  --insight: #8a5a00;
+  --insight-bg: #fcf5e3;
+  --reminder: #0f6b7a;
+  --reminder-bg: #e9f3f4;
+  --band: #eef1f4;
+  --band-strong: #e2e7ec;
+  --repair: #a3323f;
+  --repair-bg: #fbeff0;
+  --paper: #6b5e4a;
+  --paper-bg: #f5f2ec;
+  --src-ref: #6b4f8a;
+  --goal: #1b7f3a;
+  --time: #6b7480;
+  --math-word: #556b2f;
+  /* The kinds of project.py */
+  --prop: #a21caf;
+  --vote: #be185d;
+  --fin: #831843;
+  --ntz: #4338ca;
+  --state: #556b2f;
+  --view: #92400e;
+  --pend: #7f6a00;
+  --model: #7b5034;
+  --honest: #334155;
+  --faulty: #b91c1c;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418;
+    --fg: #e3e7ec;
+    --muted: #9aa4b1;
+    --rule: #2a3139;
+    --rule-strong: #5b6673;
+    --link: #6cb2ff;
+    --card: #171c22;
+    --code-bg: #1d232b;
+    --insight: #e3b341;
+    --insight-bg: #262014;
+    --reminder: #9fb3c8;
+    --reminder-bg: #1a2027;
+    --band: #182029;
+    --band-strong: #212b36;
+    --repair: #ff8f96;
+    --repair-bg: #2c1a1c;
+    --paper: #c9b99a;
+    --paper-bg: #221f19;
+    --src-ref: #c9b3e8;
+    --goal: #56d364;
+    --time: #8b949e;
+    --math-word: #a3b86c;
+    --prop: #e879f9;
+    --vote: #f9a8d4;
+    --fin: #ec4899;
+    --ntz: #a5b4fc;
+    --state: #a3b86c;
+    --view: #fb923c;
+    --pend: #facc15;
+    --model: #d6a77a;
+    --honest: #cbd5e1;
+    --faulty: #f87171;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 0 16px 4rem;
+}
+
+a { color: var(--link); }
+
+h1, h2, h3 {
+  font-family: var(--sans);
+  line-height: 1.25;
+  font-weight: 650;
+}
+h1 { font-size: 2rem; margin: 2rem 0 0.5rem; }
+h2 {
+  font-size: 1.45rem;
+  margin: 3rem 0 0.8rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--rule);
+}
+h3 { font-size: 1.15rem; margin: 2rem 0 0.6rem; }
+
+p.lead { font-size: 1.1rem; color: var(--muted); }
+
+dfn { font-style: italic; font-weight: 600; }
+
+/* A word with a note: a dashed underline. The word is a label with a hidden
+   check box, so a click on the word opens or closes the note. CSS only.
+   On a narrow screen, the note opens above the word on hover, on keyboard
+   focus, or after a click. On a wide screen, an icon in the right margin, at
+   the line of the word, marks the note. A click on the word or on the icon
+   shows the note next to the icon. In print, each note shows in the margin. */
+.tip {
+  position: relative;
+  text-decoration: underline dashed var(--reminder);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.tip-box {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.tip:has(> .tip-box:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+.tip-icon { display: none; }
+.tip-text {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(100% + 0.5rem);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 0.55rem 0.75rem;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font: normal 0.85rem/1.45 var(--sans);
+  text-align: left;
+  text-indent: 0;
+  white-space: normal;
+}
+.tip:hover, .tip:has(> .tip-box:checked) { color: var(--reminder); }
+.tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text, .tip-box:checked ~ .tip-text { display: block; color: var(--fg); }
+
+/* Margin notes. The main column gets a second column at its right. Each note
+   and each icon is placed against the right edge of the main column. Its top
+   is its static position, that is, the line of the word, because it is an
+   inline box with no top. */
+@media print, screen and (min-width: 1200px) {
+  main, footer { max-width: calc(47rem + 17rem); padding-right: calc(16px + 17rem); }
+  main { position: relative; }
+  .tip { position: static; }
+  .tip-text {
+    left: auto;
+    right: 16px;
+    bottom: auto;
+    transform: none;
+    width: 15rem;
+    max-width: none;
+    padding: 0.1rem 0 0.1rem 0.7rem;
+    background: none;
+    border: 0;
+    border-left: 2px solid var(--reminder);
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+  .tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text { display: none; }
+  .tip-box:checked ~ .tip-text { display: inline; color: var(--muted); }
+  .tip:hover .tip-box:checked ~ .tip-text { color: var(--fg); }
+}
+@media screen and (min-width: 1200px) {
+  .tip-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: calc(16px + 15rem + 0.4rem);
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+    box-sizing: border-box;
+    border: 1.5px solid var(--reminder);
+    border-radius: 50%;
+    color: var(--reminder);
+    font: italic 700 0.7rem/1 var(--serif);
+  }
+  .tip-icon::before { content: "i"; }
+  .tip:hover .tip-icon, .tip-box:checked ~ .tip-icon { background: var(--reminder); color: var(--bg); }
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  background: var(--code-bg);
+  padding: 0.05em 0.3em;
+  border-radius: 3px;
+}
+
+/* Top bar */
+header.top {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.6rem 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  align-items: baseline;
+}
+header.top .site { font-weight: 650; }
+header.top nav { color: var(--muted); }
+header.top .here { font-weight: 600; color: var(--fg); }
+header.top .todo { color: var(--muted); opacity: 0.7; }
+
+/* Table of contents */
+nav.toc {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  background: var(--card);
+  border-radius: 6px;
+  padding: 0.6rem 1.2rem 0.8rem;
+  margin: 1.5rem 0 2rem;
+}
+nav.toc h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 0;
+  margin: 0.3rem 0 0.4rem;
+  padding: 0;
+}
+nav.toc ul { margin: 0; padding-left: 1.1rem; }
+nav.toc li { margin: 0.15rem 0; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+/* Math */
+.m, .mb { font-family: var(--serif); }
+.m { white-space: nowrap; }
+.mb .mpart { display: inline-block; white-space: nowrap; margin: 0 0.12em; }
+var { font-style: italic; }
+.msg { font-size: 0.82em; letter-spacing: 0.04em; }
+/* A math word of project.py, for example a step name */
+.math-word { font-style: italic; color: var(--math-word); }
+/* One font for the temporal operators, so that their sizes agree. */
+.op {
+  font-family: "STIX Two Math", "Cambria Math", "Noto Sans Math", "Apple Symbols", "DejaVu Sans", serif;
+  font-style: normal;
+  padding: 0 0.08em;
+}
+.mb {
+  margin: 0.8rem 0;
+  padding: 0.5rem 0.8rem;
+  text-align: center;
+  overflow-x: auto;
+  font-size: 1.05rem;
+}
+sub { font-size: 0.72em; line-height: 0; }
+.mb-label {
+  float: left;
+  color: var(--muted);
+  font-size: 0.95rem;
+  padding-right: 0.6rem;
+}
+
+/* References to the formal source: [label:N] goes to row N of the appendix, and the row links to the file */
+.src-ref {
+  font-family: var(--mono);
+  font-size: 0.72em;
+  color: var(--src-ref);
+  white-space: nowrap;
+}
+a.src-row { color: inherit; text-decoration: none; }
+a.src-row:hover { text-decoration: underline; }
+.src-n { font-family: var(--mono); font-size: 0.85em; color: var(--src-ref); white-space: nowrap; }
+table.appx tr:target { background: var(--band); }
+a.src { color: inherit; text-decoration-style: dotted; }
+a.src::after { content: " ↗"; }
+a.src:hover { color: var(--link); }
+
+/* Lists of definitions */
+ul.defs { padding-left: 1.2rem; }
+ul.defs li { margin: 0.35rem 0; }
+
+p.rule {
+  margin: 1rem 0;
+  padding: 0.6rem 1rem;
+  border-left: 3px solid var(--goal);
+  background: var(--card);
+}
+
+/* Insight, Reminder, and Repair blocks */
+aside.blk {
+  margin: 1.6rem 0;
+  padding: 0.1rem 1rem 0.2rem;
+  border-radius: 6px;
+}
+aside.blk ul { margin: 0.5rem 0 0.4rem; padding-left: 1.2rem; }
+aside.blk li { margin: 0.35rem 0; }
+.blk-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.blk-head::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid currentColor;
+  opacity: 0.55;
+}
+.blk-end { border-top: 1px solid currentColor; opacity: 0.55; margin: 0.3rem 0 0.5rem; }
+aside.insight { background: var(--insight-bg); }
+aside.insight .blk-head, aside.insight .blk-end { color: var(--insight); }
+aside.reminder { background: var(--reminder-bg); }
+aside.reminder .blk-head, aside.reminder .blk-end { color: var(--reminder); }
+aside.repair { background: var(--repair-bg); padding-bottom: 0.4rem; }
+aside.repair .blk-head, aside.repair .blk-end { color: var(--repair); }
+aside.repair figure { margin: 1.2rem 0; }
+a.back { text-decoration: none; font-family: var(--sans); }
+
+/* A paragraph that talks only about the formal files */
+p.spec {
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  border-left: 2px solid var(--rule);
+  padding-left: 0.8rem;
+}
+
+/* A comparison of the proof with the paper */
+div.paper {
+  margin: 1.2rem 0;
+  padding: 0.05rem 1rem;
+  background: var(--paper-bg);
+  border-left: 3px solid var(--paper);
+  border-radius: 0 6px 6px 0;
+}
+div.paper ul { padding-left: 1.2rem; }
+
+/* Notes */
+div.note {
+  margin: 1.4rem 0;
+  padding: 0.5rem 1rem;
+  background: var(--card);
+  border-left: 3px solid var(--rule-strong);
+  border-radius: 0 6px 6px 0;
+}
+div.note p.note-title {
+  font-family: var(--sans);
+  font-weight: 650;
+  font-size: 0.9rem;
+  margin: 0.4rem 0;
+}
+div.note ul { padding-left: 1.2rem; }
+
+/* Statements in two forms */
+div.stmt {
+  margin: 0.9rem 0;
+  padding: 0.4rem 1rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+div.stmt-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.stmt-part { text-transform: none; }
+span.stmt-name, span.stmt-lead {
+  margin-left: 0.6em;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+span.stmt-lead { margin-left: 0.4em; font-weight: 400; }
+div.stmt .mb {
+  position: relative;
+  text-align: left;
+  margin: 0.55rem 0 0;
+  padding: 0.15rem 0 0.1rem 2.4rem;
+}
+div.stmt .mb .mb-label { position: absolute; left: 0; top: 0.4rem; float: none; padding: 0; }
+/* The references of a formula stay on its right, also when the formula wraps. */
+div.stmt .mb:has(> .mb-ref) { display: flex; align-items: flex-start; gap: 0.6rem; }
+.mb-ref { flex: none; white-space: nowrap; }
+.mb-ref .src-ref + .src-ref { margin-left: 0.3em; }
+/* With several formulas, the reference is on the line of the label (a), at the right edge of the box. */
+div.stmt .mb > .mb-ref { margin-left: auto; padding-top: 0.3rem; }
+/* With one formula, the reference is on the label line of the box, at the right. */
+div.stmt-label .mb-ref {
+  float: right;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+div.stmt p { margin: 0.35rem 0; }
+/* In a statement, the formula is on a shaded panel, and its words are below
+   it in a different font, so that the reader sees which line is which. */
+div.stmt .mb .mbody {
+  display: inline-block;
+  background: var(--band);
+  border-radius: 4px;
+  padding: 0.2rem 0.6rem;
+}
+/* In a claim with parts, a line with "and" separates the parts. */
+div.stmt-and {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: -0.3rem 0 0;
+  padding-left: 2.4rem;
+}
+div.stmt .mb + p {
+  font-family: var(--sans);
+  font-size: calc(0.9rem + 1pt);
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0.3rem 0 0.8rem;
+  padding-left: 2.4rem;
+}
+
+/* Proofs */
+div.proof {
+  margin: 1rem 0 1.4rem;
+  padding: 0.1rem 0 0.1rem 1rem;
+  border-left: 2px solid var(--rule-strong);
+}
+div.proof-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-top: 0.3rem;
+}
+div.proof ol, div.proof ul { padding-left: 1.3rem; }
+div.proof li { margin: 0.3rem 0; }
+div.qed { text-align: right; color: var(--muted); line-height: 1; margin: -0.6rem 0 0.2rem; }
+
+/* Structured proofs: numbered steps, and a <details> element for each lower level */
+p.sketch { margin: 0.4rem 0 0.6rem; }
+.sketch-label, .pf-label, .kw { font-variant: small-caps; letter-spacing: 0.04em; }
+.sketch-label, .pf-label { color: var(--muted); }
+.step { margin: 0.45rem 0; }
+div.step, details.step > summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.55rem;
+}
+.step-num { font-weight: 600; font-variant-numeric: tabular-nums; }
+details.step > summary { list-style: none; cursor: pointer; position: relative; }
+details.step > summary::-webkit-details-marker { display: none; }
+details.step > summary::before {
+  content: "▾";
+  position: absolute;
+  left: -0.85rem;
+  top: 0.1rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+details.step:not([open]) > summary::before { content: "▸"; }
+details.step > .step-sub {
+  margin: 0.2rem 0 0.4rem 0.35rem;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--rule);
+}
+div.pf { margin-top: 0.15rem; }
+.hyp { display: block; margin: 0.15rem 0 0.15rem 1rem; }
+.hyp-name { font-weight: 600; }
+a.sr { text-decoration: none; font-variant-numeric: tabular-nums; }
+a.sr:hover { text-decoration: underline; }
+/* The first use of a defined term in a section: a link to its definition */
+a.term { text-decoration: none; }
+a.term:hover { text-decoration: underline; }
+
+/* Lists of rules */
+ul.rules { padding-left: 1.2rem; }
+ul.rules li { margin: 0.5rem 0; }
+ul.rules .mb { margin: 0.3rem 0; }
+
+/* Pseudo-code */
+.pseudo-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table.pseudo {
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  min-width: 34rem;
+  width: 100%;
+}
+table.pseudo th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.2rem 0.5rem;
+}
+table.pseudo th var { text-transform: none; }
+table.pseudo td { padding: 0.05rem 0.5rem; vertical-align: top; }
+table.pseudo td.pl {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-align: right;
+  padding-top: 0.2rem;
+  border-right: 1px solid var(--rule);
+}
+table.pseudo tr.gap td { height: 0.5rem; }
+table.pseudo .anchor { scroll-margin-top: 1.5rem; }
+table.pseudo tbody:has(.anchor:target) td { background: var(--band-strong); }
+table.pseudo td.d1 { padding-left: 2rem; }
+table.pseudo td.d2 { padding-left: 3.5rem; }
+table.pseudo td.d3 { padding-left: 5rem; }
+
+/* The legend of the pseudo-code: one item for each kind of project.py */
+p.pseudo-legend {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  margin: 1.2rem 0 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.1rem;
+}
+p.pseudo-legend span::before { content: "■"; margin-right: 0.35em; }
+p.pseudo-legend + .pseudo-wrap { margin-top: 0; }
+
+/* Figures */
+figure { margin: 1.8rem 0; }
+.fig-scroll { overflow-x: auto; }
+figure svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+figcaption {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 0.6rem;
+}
+
+/* SVG diagrams. build.py adds the classes of each color token. */
+svg.dg { font-family: var(--sans); font-size: 13px; }
+svg.dg text { fill: var(--fg); }
+svg.dg .small { font-size: 11px; }
+svg.dg .bold { font-weight: 650; }
+svg.dg .muted, svg.dg tspan.muted { fill: var(--muted); }
+svg.dg .band { fill: var(--band); }
+svg.dg .band2 { fill: var(--band-strong); }
+svg.dg .grid { stroke: var(--rule); stroke-width: 1; }
+svg.dg .lane { stroke: var(--rule-strong); stroke-width: 1.5; }
+svg.dg .msgline { fill: none; stroke-width: 1.4; }
+svg.dg .dash { stroke-dasharray: 6 4; }
+svg.dg text.t-math-word, svg.dg tspan.t-math-word { fill: var(--math-word); font-style: italic; }
+svg.dg .f-none { fill: none; }
+svg.dg .badge { fill: var(--bg); font-size: 10.5px; font-weight: 700; }
+svg.dg .box { fill: var(--bg); stroke-width: 1.5; }
+svg.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Appendix tables, and the table of the differences from the paper */
+.table-wrap { overflow-x: auto; }
+table.appx {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+  margin: 1rem 0;
+}
+table.appx th, table.appx td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+table.appx th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+table.appx .src-ref { font-size: 0.75em; }
+table.appx td.grp { font-family: var(--sans); font-size: 0.85rem; }
+table.diff td:first-child { font-family: var(--sans); font-size: 0.85rem; }
+table.diff { table-layout: fixed; }
+table.diff th:nth-child(1) { width: 17%; }
+table.diff th:nth-child(2) { width: 29%; }
+table.diff th:nth-child(3) { width: 36%; }
+table.diff .m { white-space: normal; }
+
+footer {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 1.5rem 16px 3rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  body { font-size: 17px; }
+  /* A long file name can be wider than a list item on a phone. */
+  .src-ref { white-space: normal; overflow-wrap: anywhere; }
+  h1 { font-size: 1.6rem; }
+}
+
+@media print {
+  header.top, nav.toc { display: none; }
+  a.src::after { content: ""; }
+  aside.blk, div.stmt, figure, div.step { break-inside: avoid; }
+  details.step > summary::before { content: ""; }
+  aside.repair { break-inside: auto; }
+  h2, h3 { break-after: avoid; }
+  main, footer { max-width: none; padding-right: 12rem; }
+  .tip-text, .tip-box:checked ~ .tip-text { display: inline; right: 0; width: 10.5rem; font-size: 7.5pt; color: #333; }
+}
+.k-fg { color: var(--fg); }
+svg.dg .s-fg { stroke: var(--fg); }
+svg.dg .f-fg, svg.dg text.t-fg, svg.dg tspan.t-fg { fill: var(--fg); }
+svg.dg .tint-fg { fill: var(--fg); fill-opacity: 0.10; }
+svg.dg .qfill-fg { fill: var(--fg); fill-opacity: 0.08; stroke: var(--fg); stroke-width: 1.4; }
+.k-time { color: var(--time); }
+svg.dg .s-time { stroke: var(--time); }
+svg.dg .f-time, svg.dg text.t-time, svg.dg tspan.t-time { fill: var(--time); }
+svg.dg .tint-time { fill: var(--time); fill-opacity: 0.10; }
+svg.dg .qfill-time { fill: var(--time); fill-opacity: 0.08; stroke: var(--time); stroke-width: 1.4; }
+.k-goal { color: var(--goal); }
+svg.dg .s-goal { stroke: var(--goal); }
+svg.dg .f-goal, svg.dg text.t-goal, svg.dg tspan.t-goal { fill: var(--goal); }
+svg.dg .tint-goal { fill: var(--goal); fill-opacity: 0.10; }
+svg.dg .qfill-goal { fill: var(--goal); fill-opacity: 0.08; stroke: var(--goal); stroke-width: 1.4; }
+.k-prop { color: var(--prop); }
+svg.dg .s-prop { stroke: var(--prop); }
+svg.dg .f-prop, svg.dg text.t-prop, svg.dg tspan.t-prop { fill: var(--prop); }
+svg.dg .tint-prop { fill: var(--prop); fill-opacity: 0.10; }
+svg.dg .qfill-prop { fill: var(--prop); fill-opacity: 0.08; stroke: var(--prop); stroke-width: 1.4; }
+.k-vote { color: var(--vote); }
+svg.dg .s-vote { stroke: var(--vote); }
+svg.dg .f-vote, svg.dg text.t-vote, svg.dg tspan.t-vote { fill: var(--vote); }
+svg.dg .tint-vote { fill: var(--vote); fill-opacity: 0.10; }
+svg.dg .qfill-vote { fill: var(--vote); fill-opacity: 0.08; stroke: var(--vote); stroke-width: 1.4; }
+.k-fin { color: var(--fin); }
+svg.dg .s-fin { stroke: var(--fin); }
+svg.dg .f-fin, svg.dg text.t-fin, svg.dg tspan.t-fin { fill: var(--fin); }
+svg.dg .tint-fin { fill: var(--fin); fill-opacity: 0.10; }
+svg.dg .qfill-fin { fill: var(--fin); fill-opacity: 0.08; stroke: var(--fin); stroke-width: 1.4; }
+.k-ntz { color: var(--ntz); }
+svg.dg .s-ntz { stroke: var(--ntz); }
+svg.dg .f-ntz, svg.dg text.t-ntz, svg.dg tspan.t-ntz { fill: var(--ntz); }
+svg.dg .tint-ntz { fill: var(--ntz); fill-opacity: 0.10; }
+svg.dg .qfill-ntz { fill: var(--ntz); fill-opacity: 0.08; stroke: var(--ntz); stroke-width: 1.4; }
+.k-state { color: var(--state); }
+svg.dg .s-state { stroke: var(--state); }
+svg.dg .f-state, svg.dg text.t-state, svg.dg tspan.t-state { fill: var(--state); }
+svg.dg .tint-state { fill: var(--state); fill-opacity: 0.10; }
+svg.dg .qfill-state { fill: var(--state); fill-opacity: 0.08; stroke: var(--state); stroke-width: 1.4; }
+.k-view { color: var(--view); }
+svg.dg .s-view { stroke: var(--view); }
+svg.dg .f-view, svg.dg text.t-view, svg.dg tspan.t-view { fill: var(--view); }
+svg.dg .tint-view { fill: var(--view); fill-opacity: 0.10; }
+svg.dg .qfill-view { fill: var(--view); fill-opacity: 0.08; stroke: var(--view); stroke-width: 1.4; }
+.k-pend { color: var(--pend); }
+svg.dg .s-pend { stroke: var(--pend); }
+svg.dg .f-pend, svg.dg text.t-pend, svg.dg tspan.t-pend { fill: var(--pend); }
+svg.dg .tint-pend { fill: var(--pend); fill-opacity: 0.10; }
+svg.dg .qfill-pend { fill: var(--pend); fill-opacity: 0.08; stroke: var(--pend); stroke-width: 1.4; }
+.k-model { color: var(--model); }
+svg.dg .s-model { stroke: var(--model); }
+svg.dg .f-model, svg.dg text.t-model, svg.dg tspan.t-model { fill: var(--model); }
+svg.dg .tint-model { fill: var(--model); fill-opacity: 0.10; }
+svg.dg .qfill-model { fill: var(--model); fill-opacity: 0.08; stroke: var(--model); stroke-width: 1.4; }
+.k-honest { color: var(--honest); }
+svg.dg .s-honest { stroke: var(--honest); }
+svg.dg .f-honest, svg.dg text.t-honest, svg.dg tspan.t-honest { fill: var(--honest); }
+svg.dg .tint-honest { fill: var(--honest); fill-opacity: 0.10; }
+svg.dg .qfill-honest { fill: var(--honest); fill-opacity: 0.08; stroke: var(--honest); stroke-width: 1.4; }
+.k-faulty { color: var(--faulty); }
+svg.dg .s-faulty { stroke: var(--faulty); }
+svg.dg .f-faulty, svg.dg text.t-faulty, svg.dg tspan.t-faulty { fill: var(--faulty); }
+svg.dg .tint-faulty { fill: var(--faulty); fill-opacity: 0.10; }
+svg.dg .qfill-faulty { fill: var(--faulty); fill-opacity: 0.08; stroke: var(--faulty); stroke-width: 1.4; }
+</style>
+</head>
+<body>
+<svg class="dg defs" aria-hidden="true" focusable="false"><defs><marker id="ah-fg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fg"/></marker><marker id="ah-time" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-time"/></marker><marker id="ah-goal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-goal"/></marker><marker id="ah-prop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-prop"/></marker><marker id="ah-vote" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-vote"/></marker><marker id="ah-fin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fin"/></marker><marker id="ah-ntz" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-ntz"/></marker><marker id="ah-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-state"/></marker><marker id="ah-view" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-view"/></marker><marker id="ah-pend" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-pend"/></marker><marker id="ah-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-model"/></marker><marker id="ah-honest" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-honest"/></marker><marker id="ah-faulty" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-faulty"/></marker></defs></svg>
+<header class="top"><span class="site">Simplex in Lean, explained</span><nav aria-label="Documents"><a href="model.html">Protocol and model</a> · <a href="consistency.html">Consistency proof</a> · <a href="liveness.html">Liveness proofs</a> · <span class="here">Counting proofs</span></nav></header>
+<main>
+<h1>Counting proofs</h1>
+<p class="lead">This document explains the machine-checked counting proofs of Simplex. They count the choices of the leaders that give a long wait for an honest leader. With the liveness document, they prove the counting part of Theorems 4 and 5.</p>
+
+<nav class="toc" aria-label="Contents"><h2>Contents</h2><ul><li><a href="#plan">The theorems and the plan of the proof</a><ul><li><a href="#schedules">Schedules and counts</a></li></ul></li><li><a href="#k1">K1. Faulty leaders from a position</a></li><li><a href="#k2">K2. Faulty leaders in a row (Theorem 4, the count)</a></li><li><a href="#k3">K3. Faulty leaders from the start</a></li><li><a href="#k4">K4. The sum of X</a></li><li><a href="#k5">K5. The mean of X is at most 1/2</a></li><li><a href="#k6">K6. The sum of the delays</a></li><li><a href="#k7">K7. The expected delay (Theorem 5)</a></li><li><a href="#differences">Differences from the paper</a></li><li><a href="#appendix">Appendix: names in the Lean files</a></li></ul></nav>
+
+<h2 id="plan">The theorems and the plan of the proof</h2>
+
+<p>A <dfn id="def-schedule">schedule</dfn> gives the <a class="term" href="model.html#def-leader">leaders</a> of some <a class="term" href="model.html#def-iterations">iterations</a>. The liveness document proves each time bound for one schedule. Theorem 4 needs an <a class="term" href="model.html#def-honest">honest</a> leader in the next <span class="m"><var>k</var></span> iterations. Theorem 5 waits <span class="m"><var>X</var></span> iterations for the first honest leader. This document counts the schedules with these properties.</p>
+
+<p>Simplex picks each leader at random, with the same probability for each process, and independently. Thus each schedule of <span class="m"><var>m</var></span> iterations has the probability <span class="m">1/<var>n</var>^<var>m</var></span>. A set of <span class="m"><var>N</var></span> schedules has the probability <span class="m"><var>N</var>/<var>n</var>^<var>m</var></span>, and the mean of a value over the schedules is its expected value. The Lean files count the schedules and sum the values. The <a class="term" href="model.html#def-step">step</a> from a count to a probability is not in the Lean files.</p>
+
+<p>The proof has seven claims:</p>
+
+<ul>
+<li><a class="sr" href="#k1">K1</a> counts the schedules with <span class="m"><var>k</var></span> <a class="term" href="model.html#def-faulty">faulty</a> leaders in a row from a given position.</li>
+<li><a class="sr" href="#k2">K2</a> is the count of Theorem 4: the schedules with <span class="m"><var>k</var></span> faulty leaders in a row at some position.</li>
+<li><a class="sr" href="#k3">K3</a>, <a class="sr" href="#k4">K4</a>, and <a class="sr" href="#k5">K5</a> give the sum of <span class="m"><var>X</var></span> over the schedules. Its mean is at most <span class="m">1/2</span>.</li>
+<li><a class="sr" href="#k6">K6</a> and <a class="sr" href="#k7">K7</a> give the sum of the delays of Theorem 5. The <dfn id="def-delay">delay</dfn> starts when each honest process is in an iteration. It ends at the output with the transaction, and it has an upper limit. Its mean is at most <span class="m">3.5<var>δ</var> + 1.5Δ</span>.</li>
+</ul>
+
+<figure id="fig-counting_claims"><div class="fig-scroll"><svg class="dg" viewBox="0 0 1282 218" width="1282" height="218" role="img" aria-label="The claims of the counting proofs. K2 and K3 use K1, and K4 uses K3. K5 uses K4, K6 uses K4 and K5, and K7 uses K6."><rect x="16.0" y="58.0" width="150" height="62" class="box s-fg" rx="6"/><text x="26.0" y="77.0" class="bold">K1</text><text x="26.0" y="95.0" class="small">faulty leaders</text><text x="26.0" y="111.0" class="small">from a position</text><rect x="236.0" y="14.0" width="150" height="62" class="box s-fg" rx="6"/><text x="246.0" y="33.0" class="bold">K2</text><text x="246.0" y="51.0" class="small">Theorem 4,</text><text x="246.0" y="67.0" class="small">the count</text><rect x="236.0" y="102.0" width="150" height="62" class="box s-fg" rx="6"/><text x="246.0" y="121.0" class="bold">K3</text><text x="246.0" y="139.0" class="small">faulty leaders</text><text x="246.0" y="155.0" class="small">from the start</text><rect x="456.0" y="58.0" width="150" height="62" class="box s-fg" rx="6"/><text x="466.0" y="77.0" class="bold">K4</text><text x="466.0" y="95.0" class="small">the sum of X</text><rect x="676.0" y="58.0" width="150" height="62" class="box s-fg" rx="6"/><text x="686.0" y="77.0" class="bold">K5</text><text x="686.0" y="95.0" class="small">the mean of X</text><text x="686.0" y="111.0" class="small">is at most 1/2</text><rect x="896.0" y="58.0" width="150" height="62" class="box s-fg" rx="6"/><text x="906.0" y="77.0" class="bold">K6</text><text x="906.0" y="95.0" class="small">the sum of</text><text x="906.0" y="111.0" class="small">the delays</text><rect x="1116.0" y="58.0" width="150" height="62" class="box s-goal" rx="6"/><text x="1126.0" y="77.0" class="bold t-goal">K7</text><text x="1126.0" y="95.0" class="small">Theorem 5,</text><text x="1126.0" y="111.0" class="small">the mean delay</text><path d="M167.0,83.0 H197.0 V45.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,95.0 H205.0 V133.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,133.0 H421.0 V89.0 H454.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M607.0,83.0 H637.0 V89.0 H674.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M607.0,95.0 H645.0 V174 H857.0 V95.0 H894.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M827.0,89.0 H865.0 V83.0 H894.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M1047.0,89.0 H1114.0" class="msgline s-goal" marker-end="url(#ah-goal)"/><line x1="20" y1="204" x2="42" y2="204" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="48" y="208" class="small">the claim at the head of the arrow uses the other claim</text></svg></div><figcaption><b>Figure 1.</b> This figure shows the claims of the counting proofs. An arrow goes from a claim to each claim whose proof uses it. <a class="sr" href="#k7">K7</a> also uses P8 of the liveness document.</figcaption></figure>
+
+<div class="paper"><p>The proofs follow the proofs of Theorems 4 and 5 in Section 3.3 of the paper. Theorem 5 of the paper is false as it states it, and <a class="sr" href="#k7">K7</a> repairs it.</p></div>
+
+<h3 id="schedules">Schedules and counts</h3>
+
+<div class="stmt" id="sched"><div class="stmt-label">Definition<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-1" title="schedules, Probability/Schedules.lean:74">lean:1</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>S</var><sub><var>m</var></sub></span> <span class="mpart">=</span> <span class="mpart">Π^<var>m</var></span></span></div>
+<p>A <a class="term" href="#def-schedule">schedule</a> <span class="m"><var>σ</var></span> of <span class="m"><var>m</var></span> <a class="term" href="model.html#def-iterations">iterations</a> is a list of <span class="m"><var>m</var></span> processes, <span class="m"><var>σ</var><sub>0</sub>, …, <var>σ</var><sub><var>m</var>−1</sub></span>. The entry <span class="m"><var>σ</var><sub><var>i</var></sub></span> is the <a class="term" href="model.html#def-leader">leader</a> of the iteration <span class="m"><var>i</var></span> of the schedule. <span class="m"><var>S</var><sub><var>m</var></sub></span> is the set of the schedules of <span class="m"><var>m</var></span> iterations.</p></div></div>
+
+<p>The set <span class="m"><var>S</var><sub><var>m</var></sub></span> has <span class="m"><var>n</var>^<var>m</var></span> schedules <span class="src-ref">[<a class="src-row" href="#src-2" title="length_schedules, Probability/Schedules.lean:113">lean:2</a>]</span>. For a property <span class="m"><var>R</var></span>, <span class="m">#{<var>σ</var> ∈ <var>S</var><sub><var>m</var></sub> : <var>R</var>(<var>σ</var>)}</span> is the number of schedules that have the property <span class="m"><var>R</var></span>. A count over the schedules of <span class="m"><var>m</var> + 1</span> iterations splits at the first leader <span class="src-ref">[<a class="src-row" href="#src-3" title="countP_schedules_succ, Probability/Schedules.lean:142">lean:3</a>]</span>:</p>
+
+<div class="mb"><span class="mbody"><span class="mpart">#{<var>σ</var> ∈ <var>S</var><sub><var>m</var>+1</sub> : <var>R</var>(<var>σ</var>)}</span> <span class="mpart">=</span> <span class="mpart">Σ<sub><var>p</var> ∈ Π</sub></span> <span class="mpart">#{<var>σ</var> ∈ <var>S</var><sub><var>m</var></sub> : <var>R</var>(<var>p</var>·<var>σ</var>)}</span></span></div>
+
+<p>Here <span class="m"><var>p</var>·<var>σ</var></span> is the schedule with the first leader <span class="m"><var>p</var></span>, followed by the leaders of <span class="m"><var>σ</var></span>.</p>
+
+<p class="spec">In the Lean files, <span class="m"><var>S</var><sub><var>m</var></sub></span> is a list that holds each schedule one time <span class="src-ref">[<a class="src-row" href="#src-4" title="nodup_schedules, Probability/Schedules.lean:95">lean:4</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-5" title="mem_schedules, Probability/Schedules.lean:85">lean:5</a>]</span>. A count is a count over this list.</p>
+
+<div class="stmt" id="xdef"><div class="stmt-label">Definition<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-6" title="leadingFaulty, Probability/LeadingFaulty.lean:36">lean:6</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>X</var>(<var>σ</var>)</span> <span class="mpart">=</span> <span class="mpart">the number of faulty leaders in <var>a</var> row from <var>σ</var><sub>0</sub></span></span></div>
+<p>For a schedule <span class="m"><var>σ</var></span>, <span class="m"><var>X</var>(<var>σ</var>)</span> is the number <span class="m"><var>x</var></span> such that <span class="m"><var>σ</var><sub>0</sub>, …, <var>σ</var><sub><var>x</var>−1</sub></span> are <a class="term" href="model.html#def-faulty">faulty</a>, and <span class="m"><var>σ</var><sub><var>x</var></sub></span> is <a class="term" href="model.html#def-honest">honest</a> or does not exist <span class="src-ref">[<a class="src-row" href="#src-7" title="eq_leadingFaulty_iff, Probability/LeadingFaulty.lean:87">lean:7</a>]</span>. Thus <span class="m"><var>X</var>(<var>σ</var>) ≤ <var>m</var></span> <span class="src-ref">[<a class="src-row" href="#src-8" title="leadingFaulty_le_length, Probability/LeadingFaulty.lean:48">lean:8</a>]</span>.</p></div></div>
+
+<h2 id="k1">K1. Faulty leaders from a position</h2>
+
+<p>Fix a position <span class="m"><var>i</var></span> and a number <span class="m"><var>k</var></span> of <a class="term" href="model.html#def-iterations">iterations</a>. The number of <a class="term" href="#def-schedule">schedules</a> with <span class="m"><var>k</var></span> <a class="term" href="model.html#def-faulty">faulty</a> <a class="term" href="model.html#def-leader">leaders</a> from <span class="m"><var>i</var></span> is <span class="m"><var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−<var>k</var>}</span>, because each of these <span class="m"><var>k</var></span> leaders has <span class="m"><var>f</var></span> choices.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-9" title="countP_faultyRunAt, Probability/FaultyRuns.lean:119">lean:9</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>i</var> + <var>k</var> ≤ <var>m</var></span> <span class="mpart">⇒</span> <span class="mpart">#{<var>σ</var> ∈ <var>S</var><sub><var>m</var></sub> :</span> <span class="mpart"><var>σ</var><sub><var>i</var></sub>, …, <var>σ</var><sub><var>i</var>+<var>k</var>−1</sub> ∈ FP}</span> <span class="mpart">=</span> <span class="mpart"><var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−<var>k</var>}</span></span></div>
+<p>Let <span class="m"><var>i</var> + <var>k</var> ≤ <var>m</var></span>. Then <span class="m"><var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−<var>k</var>}</span> schedules of <span class="m"><var>m</var></span> iterations have <span class="m"><var>k</var></span> faulty leaders from the position <span class="m"><var>i</var></span>.</p></div></div>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> Split each count at the first leader. A position after the first leader leaves <span class="m"><var>n</var></span> choices for it. A faulty leader at the first position leaves <span class="m"><var>f</var></span> choices.</p>
+<div class="step" id="k1-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">The claim holds for <span class="m"><var>i</var> = 0</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By induction on <span class="m"><var>k</var></span> <span class="src-ref">[<a class="src-row" href="#src-10" title="countP_faultyRunAt_zero, Probability/FaultyRuns.lean:97">lean:10</a>]</span>. With <span class="m"><var>k</var> = 0</span>, each of the <span class="m"><var>n</var>^<var>m</var></span> schedules counts. For <span class="m"><var>k</var> + 1</span>, split the count over <span class="m"><var>S</var><sub><var>m</var></sub></span> at the first leader <span class="m"><var>p</var></span>. If <span class="m"><var>p</var></span> is faulty, the induction hypothesis gives <span class="m"><var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−1−<var>k</var>}</span> schedules. If <span class="m"><var>p</var></span> is <a class="term" href="model.html#def-honest">honest</a>, no schedule counts. Exactly <span class="m"><var>f</var></span> processes are faulty <span class="src-ref">[<a class="src-row" href="#src-11" title="countP_faulty, Probability/FaultyRuns.lean:85">lean:11</a>]</span>, so the sum is <span class="m"><var>f</var>^{<var>k</var>+1} · <var>n</var>^{<var>m</var>−1−<var>k</var>}</span>.</div>
+</div></div>
+<div class="step" id="k1-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">If the claim holds for <span class="m"><var>i</var></span> and each <span class="m"><var>m</var></span>, then it holds for <span class="m"><var>i</var> + 1</span> and each <span class="m"><var>m</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> Split the count over <span class="m"><var>S</var><sub><var>m</var></sub></span> at the first leader <span class="m"><var>p</var></span>. The leaders of <span class="m"><var>p</var>·<var>σ</var></span> from <span class="m"><var>i</var> + 1</span> are the leaders of <span class="m"><var>σ</var></span> from <span class="m"><var>i</var></span> <span class="src-ref">[<a class="src-row" href="#src-12" title="faultyRunAt_succ_cons, Probability/FaultyRuns.lean:67">lean:12</a>]</span>. Thus each of the <span class="m"><var>n</var></span> processes <span class="m"><var>p</var></span> gives <span class="m"><var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−1−<var>k</var>}</span> schedules, and the sum is <span class="m"><var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−<var>k</var>}</span>.</div>
+</div></div>
+<div class="step" id="k1-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By induction on <span class="m"><var>i</var></span>, with <a class="sr" href="#k1-1">1</a> and <a class="sr" href="#k1-2">2</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<h2 id="k2">K2. Faulty leaders in a row (Theorem 4, the count)</h2>
+
+<p>Let <span class="m">1 ≤ <var>k</var> ≤ <var>m</var></span>. At most <span class="m">(<var>m</var> − <var>k</var> + 1) · <var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−<var>k</var>}</span> of the <span class="m"><var>n</var>^<var>m</var></span> <a class="term" href="#def-schedule">schedules</a> have <span class="m"><var>k</var></span> <a class="term" href="model.html#def-faulty">faulty</a> <a class="term" href="model.html#def-leader">leaders</a> in a row at some position.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-13" title="theorem4b_runCount, Probability/RunCount.lean:67">lean:13</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">1 ≤ <var>k</var> ≤ <var>m</var></span> <span class="mpart">⇒</span> <span class="mpart">#{<var>σ</var> ∈ <var>S</var><sub><var>m</var></sub> :</span> <span class="mpart">∃ <var>i</var> :</span> <span class="mpart"><var>σ</var><sub><var>i</var></sub>, …, <var>σ</var><sub><var>i</var>+<var>k</var>−1</sub> ∈ FP}</span> <span class="mpart">≤</span> <span class="mpart">(<var>m</var> − <var>k</var> + 1) · <var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−<var>k</var>}</span></span></div>
+<p>Let <span class="m">1 ≤ <var>k</var> ≤ <var>m</var></span>. Then at most <span class="m">(<var>m</var> − <var>k</var> + 1) · <var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−<var>k</var>}</span> schedules of <span class="m"><var>m</var></span> <a class="term" href="model.html#def-iterations">iterations</a> have <span class="m"><var>k</var></span> faulty leaders in a row.</p></div></div>
+
+<p>A division by <span class="m"><var>n</var>^<var>m</var></span> gives the probability of <span class="m"><var>k</var></span> faulty leaders in a row: at most <span class="m">(<var>m</var> − <var>k</var> + 1) · (<var>f</var>/<var>n</var>)^<var>k</var></span>. This <a class="term" href="model.html#def-step">step</a> is not in the Lean files. With <span class="m">3<var>f</var> &lt; <var>n</var></span>, this is less than <span class="m">(<var>m</var> − <var>k</var> + 1)/3^<var>k</var></span>. P7 of the liveness document gives the time bound when one of the next <span class="m"><var>k</var></span> leaders is <a class="term" href="model.html#def-honest">honest</a>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>A schedule <span class="m"><var>σ</var></span> of <span class="m"><var>m</var></span> iterations has the leaders <span class="m"><var>σ</var><sub>0</sub>, …, <var>σ</var><sub><var>m</var>−1</sub></span>. <a class="back" href="#sched" aria-label="Go to the definition">↩</a></li><li>P7: let <span class="m">tx</span> be pending at each honest process by <span class="m"><var>t</var> &gt; GST</span>, and let <span class="m"><var>h</var></span> be the highest iteration that an honest process entered by <span class="m"><var>t</var></span>. If one of <span class="m"><var>L</var><sub><var>h</var>+1</sub>, …, <var>L</var><sub><var>h</var>+<var>k</var></sub></span> is honest, each honest process has an output with <span class="m">tx</span> by <span class="m"><var>t</var> + 4<var>δ</var> + <var>k</var>(3Δ + <var>δ</var>)</span>. <a class="back" href="liveness.html#p7" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The <span class="m"><var>k</var></span> faulty leaders in a row start at one of the <span class="m"><var>m</var> − <var>k</var> + 1</span> positions <span class="m">0, …, <var>m</var> − <var>k</var></span>. Count the schedules for each position with <a class="sr" href="#k1">K1</a>, and add the counts.</p>
+<div class="step" id="k2-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">If <span class="m"><var>σ</var> ∈ <var>S</var><sub><var>m</var></sub></span> has <span class="m"><var>k</var></span> faulty leaders from the position <span class="m"><var>i</var></span>, then <span class="m"><var>i</var> ≤ <var>m</var> − <var>k</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The entry <span class="m"><var>σ</var><sub><var>i</var>+<var>k</var>−1</sub></span> exists, because <span class="m"><var>k</var> ≥ 1</span> <span class="src-ref">[<a class="src-row" href="#src-14" title="le_length_of_faultyRunAt, Probability/FaultyRuns.lean:74">lean:14</a>]</span>. Thus <span class="m"><var>i</var> + <var>k</var> ≤ <var>m</var></span>.</div>
+</div></div>
+<div class="step" id="k2-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">The count of the claim is at most <span class="m">Σ<sub><var>i</var>=0</sub>^{<var>m</var>−<var>k</var>} #{<var>σ</var> ∈ <var>S</var><sub><var>m</var></sub> : <var>σ</var><sub><var>i</var></sub>, …, <var>σ</var><sub><var>i</var>+<var>k</var>−1</sub> ∈ FP}</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#k2-1">1</a>, each schedule of the claim is in one of the sets of the sum. The size of a union is at most the sum of the sizes <span class="src-ref">[<a class="src-row" href="#src-15" title="countP_le_sum_countP, Probability/RunCount.lean:37">lean:15</a>]</span>.</div>
+</div></div>
+<div class="step" id="k2-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#k1">K1</a>, each of the <span class="m"><var>m</var> − <var>k</var> + 1</span> terms of <a class="sr" href="#k2-2">2</a> is <span class="m"><var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−<var>k</var>}</span>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The bound counts a schedule one time for each position where <span class="m"><var>k</var></span> faulty leaders in a row start. Thus it is not exact, but it is sufficient for a small probability.</li></ul><div class="blk-end"></div></aside>
+
+<div class="paper"><p>The paper counts sequences of <span class="m"><var>m</var></span> coin flips with <span class="m"><var>k</var></span> tails in a row, and it gets the bound <span class="m">(<var>m</var> − <var>k</var> + 1)/2^<var>k</var></span>. Then it uses that a leader is faulty with a probability less than <span class="m">1/2</span>. K2 counts the schedules, so its bound <span class="m">(<var>m</var> − <var>k</var> + 1) · (<var>f</var>/<var>n</var>)^<var>k</var></span> is smaller. The paper then makes the probability negligible with <span class="m"><var>k</var> = <var>ω</var>(log <var>λ</var>)</span>. This last step is not in the Lean files.</p></div>
+
+<h2 id="k3">K3. Faulty leaders from the start</h2>
+
+<p>The count of the <a class="term" href="#def-schedule">schedules</a> whose first <span class="m"><var>j</var></span> <a class="term" href="model.html#def-leader">leaders</a> are <a class="term" href="model.html#def-faulty">faulty</a> gives a formula for the sum of <span class="m"><var>X</var></span> over the schedules.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-16" title="countP_le_leadingFaulty, Probability/LeadingFaulty.lean:112">lean:16</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>j</var> ≤ <var>m</var></span> <span class="mpart">⇒</span> <span class="mpart">#{<var>σ</var> ∈ <var>S</var><sub><var>m</var></sub> :</span> <span class="mpart"><var>X</var>(<var>σ</var>) ≥ <var>j</var>}</span> <span class="mpart">=</span> <span class="mpart"><var>f</var>^<var>j</var> · <var>n</var>^{<var>m</var>−<var>j</var>}</span></span></div>
+<p>Let <span class="m"><var>j</var> ≤ <var>m</var></span>. Then <span class="m"><var>f</var>^<var>j</var> · <var>n</var>^{<var>m</var>−<var>j</var>}</span> schedules of <span class="m"><var>m</var></span> <a class="term" href="model.html#def-iterations">iterations</a> have at least <span class="m"><var>j</var></span> faulty leaders in a row from the first iteration.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#k1">K1</a>: if <span class="m"><var>i</var> + <var>k</var> ≤ <var>m</var></span>, then <span class="m"><var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−<var>k</var>}</span> schedules of <span class="m"><var>m</var></span> iterations have <span class="m"><var>k</var></span> faulty leaders from the position <span class="m"><var>i</var></span>. <a class="back" href="#k1" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p><span class="m"><var>X</var>(<var>σ</var>) ≥ <var>j</var></span> exactly when <span class="m"><var>σ</var><sub>0</sub>, …, <var>σ</var><sub><var>j</var>−1</sub></span> are faulty <span class="src-ref">[<a class="src-row" href="#src-17" title="le_leadingFaulty_iff, Probability/LeadingFaulty.lean:56">lean:17</a>]</span>. <a class="sr" href="#k1">K1</a> with <span class="m"><var>i</var> = 0</span> and <span class="m"><var>k</var> = <var>j</var></span> gives the count.</p><div class="qed" aria-hidden="true">∎</div></div>
+
+<h2 id="k4">K4. The sum of X</h2>
+
+<p>The sum of <span class="m"><var>X</var>(<var>σ</var>)</span> over the <span class="m"><var>n</var>^<var>m</var></span> <a class="term" href="#def-schedule">schedules</a> is <span class="m"><var>G</var><sub><var>m</var></sub> = Σ<sub><var>j</var>=1</sub>^{<var>m</var>} <var>f</var>^<var>j</var> · <var>n</var>^{<var>m</var>−<var>j</var>}</span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-18" title="sum_leadingFaulty, Probability/SumCount.lean:121">lean:18</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-19" title="geomSum, Probability/SumCount.lean:22">lean:19</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">Σ<sub><var>σ</var> ∈ <var>S</var><sub><var>m</var></sub></sub></span> <span class="mpart"><var>X</var>(<var>σ</var>)</span> <span class="mpart">=</span> <span class="mpart"><var>G</var><sub><var>m</var></sub></span> <span class="mpart">where</span> <span class="mpart"><var>G</var><sub><var>m</var></sub></span> <span class="mpart">=</span> <span class="mpart">Σ<sub><var>j</var>=1</sub>^{<var>m</var>}</span> <span class="mpart"><var>f</var>^<var>j</var> · <var>n</var>^{<var>m</var>−<var>j</var>}</span></span></div>
+<p>The sum of <span class="m"><var>X</var>(<var>σ</var>)</span> over the schedules of <span class="m"><var>m</var></span> <a class="term" href="model.html#def-iterations">iterations</a> is the sum of <span class="m"><var>f</var>^<var>j</var> · <var>n</var>^{<var>m</var>−<var>j</var>}</span> for <span class="m"><var>j</var></span> from 1 to <span class="m"><var>m</var></span>.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><span class="m"><var>X</var>(<var>σ</var>) ≤ <var>m</var></span> for each <span class="m"><var>σ</var> ∈ <var>S</var><sub><var>m</var></sub></span>. <a class="back" href="#xdef" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> Write each <span class="m"><var>X</var>(<var>σ</var>)</span> as the number of <span class="m"><var>j</var></span> from 1 to <span class="m"><var>m</var></span> with <span class="m"><var>j</var> ≤ <var>X</var>(<var>σ</var>)</span>. Then sum over <span class="m"><var>j</var></span> first, and use <a class="sr" href="#k3">K3</a> for each <span class="m"><var>j</var></span>.</p>
+<div class="step" id="k4-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">For each <span class="m"><var>σ</var> ∈ <var>S</var><sub><var>m</var></sub></span>, <span class="m"><var>X</var>(<var>σ</var>)</span> is the number of <span class="m"><var>j</var> ∈ {1, …, <var>m</var>}</span> with <span class="m"><var>j</var> ≤ <var>X</var>(<var>σ</var>)</span>.</div><div class="pf"><span class="pf-label">Proof:</span> Because <span class="m"><var>X</var>(<var>σ</var>) ≤ <var>m</var></span> <span class="src-ref">[<a class="src-row" href="#src-20" title="sum_range'_ite, Probability/SumCount.lean:88">lean:20</a>]</span>.</div>
+</div></div>
+<div class="step" id="k4-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="m">Σ<sub><var>σ</var> ∈ <var>S</var><sub><var>m</var></sub></sub> <var>X</var>(<var>σ</var>) = Σ<sub><var>j</var>=1</sub>^{<var>m</var>} #{<var>σ</var> ∈ <var>S</var><sub><var>m</var></sub> : <var>X</var>(<var>σ</var>) ≥ <var>j</var>}</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#k4-1">1</a>, with the two sums in the other order <span class="src-ref">[<a class="src-row" href="#src-21" title="sum_eq_sum_countP, Probability/SumCount.lean:100">lean:21</a>]</span>.</div>
+</div></div>
+<div class="step" id="k4-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#k4-2">2</a> and <a class="sr" href="#k3">K3</a> for each <span class="m"><var>j</var></span>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<h2 id="k5">K5. The mean of X is at most 1/2</h2>
+
+<p>With <span class="m">3<var>f</var> &lt; <var>n</var></span>, twice the sum <span class="m"><var>G</var><sub><var>m</var></sub></span> is at most the number <span class="m"><var>n</var>^<var>m</var></span> of <a class="term" href="#def-schedule">schedules</a>. By <a class="sr" href="#k4">K4</a>, the mean of <span class="m"><var>X</var></span> over the schedules is at most <span class="m">1/2</span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-22" title="two_mul_geomSum_le, Probability/SumCount.lean:63">lean:22</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">3<var>f</var> &lt; <var>n</var></span> <span class="mpart">⇒</span> <span class="mpart">2 · <var>G</var><sub><var>m</var></sub></span> <span class="mpart">≤</span> <span class="mpart"><var>n</var>^<var>m</var></span></span></div>
+<p>Let <span class="m">3<var>f</var> &lt; <var>n</var></span>. Then <span class="m">2 · <var>G</var><sub><var>m</var></sub> ≤ <var>n</var>^<var>m</var></span>.</p></div></div>
+
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> Multiply <span class="m"><var>G</var><sub><var>m</var></sub></span> by <span class="m"><var>n</var> − <var>f</var></span>. The terms cancel in pairs, and the result is less than <span class="m"><var>f</var> · <var>n</var>^<var>m</var></span>. With <span class="m">2<var>f</var> &lt; <var>n</var> − <var>f</var></span>, this gives the claim.</p>
+<div class="step" id="k5-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="m">(<var>n</var> − <var>f</var>) · <var>G</var><sub><var>m</var></sub> + <var>f</var>^{<var>m</var>+1} = <var>f</var> · <var>n</var>^<var>m</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By induction on <span class="m"><var>m</var></span> <span class="src-ref">[<a class="src-row" href="#src-23" title="geomSum_sub_mul_add, Probability/SumCount.lean:50">lean:23</a>]</span>, with <span class="m"><var>G</var><sub><var>m</var>+1</sub> = <var>n</var> · <var>G</var><sub><var>m</var></sub> + <var>f</var>^{<var>m</var>+1}</span> <span class="src-ref">[<a class="src-row" href="#src-24" title="geomSum_succ, Probability/SumCount.lean:28">lean:24</a>]</span>.</div>
+</div></div>
+<div class="step" id="k5-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">If <span class="m"><var>f</var> = 0</span>, then <span class="m"><var>G</var><sub><var>m</var></sub> = 0</span>.</div><div class="pf"><span class="pf-label">Proof:</span> Each term of <span class="m"><var>G</var><sub><var>m</var></sub></span> has the factor <span class="m"><var>f</var>^<var>j</var></span> with <span class="m"><var>j</var> ≥ 1</span>.</div>
+</div></div>
+<div class="step" id="k5-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">If <span class="m"><var>f</var> &gt; 0</span>, then <span class="m"><var>f</var> · 2<var>G</var><sub><var>m</var></sub> ≤ <var>f</var> · <var>n</var>^<var>m</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> <span class="m">3<var>f</var> &lt; <var>n</var></span> gives <span class="m">2<var>f</var> ≤ <var>n</var> − <var>f</var></span>. Thus <span class="m">2<var>f</var> · <var>G</var><sub><var>m</var></sub> ≤ (<var>n</var> − <var>f</var>) · <var>G</var><sub><var>m</var></sub> ≤ <var>f</var> · <var>n</var>^<var>m</var></span>, by <a class="sr" href="#k5-1">1</a>.</div>
+</div></div>
+<div class="step" id="k5-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#k5-2">2</a> if <span class="m"><var>f</var> = 0</span>. Else divide <a class="sr" href="#k5-3">3</a> by <span class="m"><var>f</var></span>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>In probability, <span class="m"><var>G</var><sub><var>m</var></sub>/<var>n</var>^<var>m</var></span> is <span class="m">Σ<sub><var>j</var>=1</sub>^{<var>m</var>} (<var>f</var>/<var>n</var>)^<var>j</var></span>. This sum is less than <span class="m">(<var>f</var>/<var>n</var>)/(1 − <var>f</var>/<var>n</var>)</span>, which is less than <span class="m">1/2</span> because <span class="m"><var>f</var>/<var>n</var> &lt; 1/3</span>.</li><li>The proof uses only natural numbers, so it multiplies by <span class="m"><var>n</var> − <var>f</var></span> in place of a division.</li></ul><div class="blk-end"></div></aside>
+
+<div class="paper"><p>The paper writes <span class="m"><var>E</var>[<var>X</var>] ≤ 3/2 − 1 = 1/2</span>. It gets this bound from the probability <span class="m">(<var>n</var> − <var>f</var>)/<var>n</var> ≥ 2/3</span> that a <a class="term" href="model.html#def-leader">leader</a> is <a class="term" href="model.html#def-honest">honest</a>. K5 gives the same bound for <span class="m"><var>m</var></span> <a class="term" href="model.html#def-iterations">iterations</a>, with <span class="m"><var>X</var> ≤ <var>m</var></span>.</p></div>
+
+<h2 id="k6">K6. The sum of the delays</h2>
+
+<p>Let <span class="m">3<var>f</var> &lt; <var>n</var></span>, and let each <a class="term" href="#def-schedule">schedule</a> <span class="m"><var>σ</var></span> have a <a class="term" href="#def-delay">delay</a> <span class="m"><var>D</var>(<var>σ</var>)</span> at most <span class="m">3<var>δ</var> + <var>X</var>(<var>σ</var>)(3Δ + <var>δ</var>)</span>. Then the mean of <span class="m"><var>D</var></span> over the schedules is at most <span class="m">3.5<var>δ</var> + 1.5Δ</span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-25" title="theorem5_countingCore, Probability/SumCount.lean:157">lean:25</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">3<var>f</var> &lt; <var>n</var></span> <span class="mpart">∧</span> <span class="mpart">(∀ <var>σ</var> ∈ <var>S</var><sub><var>m</var></sub> :</span> <span class="mpart"><var>D</var>(<var>σ</var>)</span> <span class="mpart">≤</span> <span class="mpart">3<var>δ</var> + <var>X</var>(<var>σ</var>)(3Δ + <var>δ</var>))</span> <span class="mpart">⇒</span> <span class="mpart">2 · Σ<sub><var>σ</var> ∈ <var>S</var><sub><var>m</var></sub></sub> <var>D</var>(<var>σ</var>)</span> <span class="mpart">≤</span> <span class="mpart"><var>n</var>^<var>m</var> (7<var>δ</var> + 3Δ)</span></span></div>
+<p>Let <span class="m">3<var>f</var> &lt; <var>n</var></span>, and let <span class="m"><var>D</var>(<var>σ</var>) ≤ 3<var>δ</var> + <var>X</var>(<var>σ</var>)(3Δ + <var>δ</var>)</span> for each schedule <span class="m"><var>σ</var></span> of <span class="m"><var>m</var></span> <a class="term" href="model.html#def-iterations">iterations</a>. Then <span class="m">2 · Σ <var>D</var>(<var>σ</var>) ≤ <var>n</var>^<var>m</var> (7<var>δ</var> + 3Δ)</span>.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#k4">K4</a>: <span class="m">Σ<sub><var>σ</var> ∈ <var>S</var><sub><var>m</var></sub></sub> <var>X</var>(<var>σ</var>) = <var>G</var><sub><var>m</var></sub></span>. <a class="back" href="#k4" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="k6-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="m">Σ<sub><var>σ</var> ∈ <var>S</var><sub><var>m</var></sub></sub> <var>D</var>(<var>σ</var>) ≤ <var>n</var>^<var>m</var> · 3<var>δ</var> + (3Δ + <var>δ</var>) · <var>G</var><sub><var>m</var></sub></span>.</div><div class="pf"><span class="pf-label">Proof:</span> Add the hypothesis over the <span class="m"><var>n</var>^<var>m</var></span> schedules, and use <a class="sr" href="#k4">K4</a>.</div>
+</div></div>
+<div class="step" id="k6-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#k5">K5</a>, <span class="m">(3Δ + <var>δ</var>) · 2<var>G</var><sub><var>m</var></sub> ≤ (3Δ + <var>δ</var>) · <var>n</var>^<var>m</var></span>. With <a class="sr" href="#k6-1">1</a>, <span class="m">2 · Σ <var>D</var>(<var>σ</var>) ≤ <var>n</var>^<var>m</var> · 6<var>δ</var> + <var>n</var>^<var>m</var> (3Δ + <var>δ</var>) = <var>n</var>^<var>m</var> (7<var>δ</var> + 3Δ)</span>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<h2 id="k7">K7. The expected delay (Theorem 5)</h2>
+
+<p>Fix an iteration <span class="m"><var>v</var></span> and a number <span class="m"><var>m</var></span> of <a class="term" href="model.html#def-iterations">iterations</a>. For each <a class="term" href="#def-schedule">schedule</a> <span class="m"><var>σ</var></span> of the <a class="term" href="model.html#def-leader">leaders</a> of <span class="m"><var>v</var>, …, <var>v</var> + <var>m</var> − 1</span>, the adversary picks an <a class="term" href="model.html#def-execution">execution</a>. Let each execution satisfy the first three hypotheses of P8, and let <span class="m">3<var>f</var> &lt; <var>n</var></span>. Then the mean of the <a class="term" href="#def-delay">delays</a> is at most <span class="m">3.5<var>δ</var> + 1.5Δ</span>.</p>
+
+<p>Let <span class="m"><var>T</var>(<var>σ</var>)</span> be the least time by which each <a class="term" href="model.html#def-honest">honest</a> process has an output with <span class="m">tx</span> in the execution of <span class="m"><var>σ</var></span>. Here <span class="m"><var>t</var><sub><var>v</var></sub>(<var>σ</var>)</span> is a time by which each honest process entered <span class="m"><var>v</var></span> <span class="src-ref">[<a class="src-row" href="#src-26" title="EnteredAllBy, Probability/Theorem5Sum.lean:80">lean:26</a>]</span>. Let <span class="m"><var>c</var><sub><var>m</var></sub> = 3<var>δ</var> + <var>m</var>(3Δ + <var>δ</var>)</span>. The delay <span class="m"><var>D</var>(<var>σ</var>)</span> is the least of <span class="m"><var>c</var><sub><var>m</var></sub></span> and the time from <span class="m"><var>t</var><sub><var>v</var></sub>(<var>σ</var>)</span> to <span class="m"><var>T</var>(<var>σ</var>)</span> <span class="src-ref">[<a class="src-row" href="#src-27" title="OutputBy, Probability/Theorem5Sum.lean:84">lean:27</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-28" title="IsLeastTime, Probability/Theorem5Sum.lean:54">lean:28</a>]</span>. It is <span class="m"><var>c</var><sub><var>m</var></sub></span> if <span class="m"><var>T</var>(<var>σ</var>)</span> does not exist, and it is 0 if <span class="m"><var>T</var>(<var>σ</var>) &lt; <var>t</var><sub><var>v</var></sub>(<var>σ</var>)</span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-29" title="theorem5_sum, Probability/Theorem5Sum.lean:95">lean:29</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">3<var>f</var> &lt; <var>n</var></span> <span class="mpart">∧</span> <span class="mpart">(∀ <var>σ</var> ∈ <var>S</var><sub><var>m</var></sub> :</span> <span class="mpart">the execution of <var>σ</var> satisfies the hypotheses 1 to 3 of P8 with <var>t</var><sub><var>v</var></sub>(<var>σ</var>))</span> <span class="mpart">⇒</span> <span class="mpart">2 · Σ<sub><var>σ</var> ∈ <var>S</var><sub><var>m</var></sub></sub> <var>D</var>(<var>σ</var>)</span> <span class="mpart">≤</span> <span class="mpart"><var>n</var>^<var>m</var> (7<var>δ</var> + 3Δ)</span></span></div>
+<p>Let <span class="m">3<var>f</var> &lt; <var>n</var></span>. Let the execution of each schedule <span class="m"><var>σ</var></span> satisfy the first three hypotheses of P8. Thus <span class="m">tx</span> is pending at each honest process from iteration <span class="m"><var>v</var></span> on, and no honest process enters <span class="m"><var>v</var></span> before GST. Also, each honest process entered <span class="m"><var>v</var></span> by <span class="m"><var>t</var><sub><var>v</var></sub>(<var>σ</var>)</span>. Then twice the sum of the delays is at most <span class="m"><var>n</var>^<var>m</var> (7<var>δ</var> + 3Δ)</span>.</p></div></div>
+
+<figure id="fig-theorem5_bound_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 248" width="720" height="248" role="img" aria-label="The delay of one schedule on a time axis. Each honest process entered v by tᵥ. P4 adds one iteration in each 3Δ + δ, up to the honest leader of v + X. P5 gives the output 3δ later, so T is at most tᵥ + 3δ + X(3Δ + δ)."><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">each honest q</text><circle cx="230" cy="54" r="5" class="f-fg"/><text x="230" y="42" text-anchor="middle" class="small t-fg">entered v</text><line x1="237" y1="70" x2="476" y2="70" class="msgline s-time" marker-end="url(#ah-time)"/><text x="355.0" y="84" text-anchor="middle" class="small t-time">X(3Δ + δ)</text><circle cx="480" cy="54" r="5" class="f-fg"/><text x="480" y="42" text-anchor="middle" class="small t-fg">entered v + X</text><line x1="150" y1="116" x2="700" y2="116" class="lane"/><text x="138" y="120" text-anchor="end" class="bold">Lᵥ₊ₓ, honest</text><circle cx="480" cy="116" r="5" class="f-prop"/><text x="480" y="104" text-anchor="middle" class="small t-prop">enters, proposes</text><line x1="487" y1="132" x2="596" y2="132" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="540.0" y="146" text-anchor="middle" class="small t-fin">3δ</text><polygon points="600,108 608,116 600,124 592,116" class="f-goal"/><text x="600" y="102" text-anchor="middle" class="small t-goal bold">T ≤ this time</text><line x1="150" y1="160" x2="700" y2="160" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="230" y1="155" x2="230" y2="165" class="s-time msgline"/><text x="230" y="179" text-anchor="middle" class="small t-time">tᵥ</text><line x1="480" y1="155" x2="480" y2="165" class="s-time msgline"/><text x="480" y="179" text-anchor="middle" class="small t-time">tᵥ + X(3Δ + δ)</text><line x1="600" y1="155" x2="600" y2="165" class="s-time msgline"/><text x="600" y="179" text-anchor="middle" class="small t-time">tᵥ + 3δ + X(3Δ + δ)</text><text x="700" y="151" text-anchor="end" class="small muted">time</text><circle cx="31" cy="236" r="5" class="f-fg"/><text x="48" y="240" class="small">entered</text><line x1="103" y1="236" x2="125" y2="236" class="msgline s-time" marker-end="url(#ah-time)"/><text x="131" y="240" class="small">P4: the next iteration</text><line x1="280" y1="236" x2="302" y2="236" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="308" y="240" class="small">P5: the output 3δ later</text><polygon points="475,230 481,236 475,242 469,236" class="f-goal"/><text x="492" y="240" class="small">the bound of T</text></svg></div><figcaption><b>Figure 2.</b> This figure shows the delay of one schedule. The leaders of <span class="m"><var>v</var>, …, <var>v</var> + <var>X</var> − 1</span> are <a class="term" href="model.html#def-faulty">faulty</a>, and the leader of <span class="m"><var>v</var> + <var>X</var></span> is honest. With <span class="m"><var>X</var> &lt; <var>m</var></span>, P8 gives <span class="m"><var>T</var> ≤ <var>t</var><sub><var>v</var></sub> + 3<var>δ</var> + <var>X</var>(3Δ + <var>δ</var>)</span>.</figcaption></figure>
+
+<p class="spec">The leaders of <span class="m"><var>v</var>, …, <var>v</var> + <var>m</var> − 1</span> are the entries of <span class="m"><var>σ</var></span>, and the other leaders are the constants of the model <span class="src-ref">[<a class="src-row" href="#src-30" title="withSchedule, Probability/Theorem5Sum.lean:42">lean:30</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-31" title="withSchedule_leader, Probability/Theorem5Sum.lean:47">lean:31</a>]</span>. The statement has no hypothesis about the clock. An execution can stop its clock. Then each condition holds by the time <span class="m"><var>t</var><sub><var>v</var></sub>(<var>σ</var>)</span>, so <span class="m"><var>T</var>(<var>σ</var>) ≤ <var>t</var><sub><var>v</var></sub>(<var>σ</var>)</span> and <span class="m"><var>D</var>(<var>σ</var>) = 0</span>. The bound stays true, but it tells nothing about this execution. In the Lean files, <span class="m">3<var>f</var> &lt; <var>n</var></span> is part of the configuration.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>P8: let <span class="m">tx</span> be pending in <span class="m"><var>v</var></span> or later, let no honest process enter <span class="m"><var>v</var></span> before GST, and let each honest process enter <span class="m"><var>v</var></span> by <span class="m"><var>t</var><sub><var>v</var></sub></span>. If <span class="m"><var>L</var><sub><var>v</var>+<var>X</var></sub></span> is honest, each honest process has an output with <span class="m">tx</span> by <span class="m"><var>t</var><sub><var>v</var></sub> + 3<var>δ</var> + <var>X</var>(3Δ + <var>δ</var>)</span>. <a class="back" href="liveness.html#p8" aria-label="Go to the definition">↩</a></li><li><span class="m"><var>σ</var><sub><var>X</var>(<var>σ</var>)</sub></span> is honest or does not exist. <a class="back" href="#xdef" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> If some leader of the schedule is honest, the first honest leader is <span class="m"><var>L</var><sub><var>v</var>+<var>X</var>(<var>σ</var>)</sub></span>, and P8 gives the bound. Else <span class="m"><var>X</var>(<var>σ</var>) = <var>m</var></span>, and the cap <span class="m"><var>c</var><sub><var>m</var></sub></span> gives the same bound. <a class="sr" href="#k6">K6</a> then gives the sum.</p>
+<div class="step" id="k7-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">For each <span class="m"><var>σ</var> ∈ <var>S</var><sub><var>m</var></sub></span>, <span class="m"><var>D</var>(<var>σ</var>) ≤ <var>c</var><sub><var>m</var></sub></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By the definition of the delay.</div>
+</div></div>
+<div class="step" id="k7-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">Let</span> <span class="m"><var>X</var>(<var>σ</var>) &lt; <var>m</var></span>. Then the leader of <span class="m"><var>v</var> + <var>X</var>(<var>σ</var>)</span> is honest in the execution of <span class="m"><var>σ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> This leader is <span class="m"><var>σ</var><sub><var>X</var>(<var>σ</var>)</sub></span>, and it is honest by the definition of <span class="m"><var>X</var></span> <span class="src-ref">[<a class="src-row" href="#src-32" title="notMem_getElem_leadingFaulty, Probability/LeadingFaulty.lean:107">lean:32</a>]</span>.</div>
+</div></div>
+<div class="step" id="k7-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Let</span> <span class="m"><var>X</var>(<var>σ</var>) &lt; <var>m</var></span>. Then <span class="m"><var>D</var>(<var>σ</var>) ≤ 3<var>δ</var> + <var>X</var>(<var>σ</var>)(3Δ + <var>δ</var>)</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#k7-2">2</a> and P8, each honest process has an output with <span class="m">tx</span> by <span class="m"><var>t</var><sub><var>v</var></sub>(<var>σ</var>) + 3<var>δ</var> + <var>X</var>(<var>σ</var>)(3Δ + <var>δ</var>)</span>. Thus <span class="m"><var>T</var>(<var>σ</var>)</span> exists, and it is at most this time.</div>
+</div></div>
+<div class="step" id="k7-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim">For each <span class="m"><var>σ</var> ∈ <var>S</var><sub><var>m</var></sub></span>, <span class="m"><var>D</var>(<var>σ</var>) ≤ 3<var>δ</var> + <var>X</var>(<var>σ</var>)(3Δ + <var>δ</var>)</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#k7-3">3</a> if <span class="m"><var>X</var>(<var>σ</var>) &lt; <var>m</var></span>. Else <span class="m"><var>X</var>(<var>σ</var>) = <var>m</var></span>, and <a class="sr" href="#k7-1">1</a> gives the bound <span class="src-ref">[<a class="src-row" href="#src-33" title="delay_le_of_cases, Probability/SumCount.lean:140">lean:33</a>]</span>.</div>
+</div></div>
+<div class="step" id="k7-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#k7-4">4</a> and <a class="sr" href="#k6">K6</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk repair"><div class="blk-head">✎ Repair: the entry into v before GST</div><p>The paper states Theorem 5 with the hypothesis that each honest process entered <span class="m"><var>v</var></span> by some time <span class="m"><var>t</var> &gt; GST</span>. With this hypothesis, the mean of <span class="m"><var>T</var> − <var>t</var></span> can be more than <span class="m">3.5<var>δ</var> + 1.5Δ</span>. The adversary knows the schedule. If <span class="m"><var>L</var><sub><var>v</var></sub></span> is honest, it makes the honest processes enter <span class="m"><var>v</var></span> long before GST. Then the timers of <span class="m"><var>v</var></span> fire before GST, and no honest process sends a finalize vote for <span class="m"><var>v</var></span>.</p>
+<figure id="fig-theorem5_cex"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 248" width="720" height="248" role="img" aria-label="The counterexample to Theorem 5 of the paper, with δ = 1, Δ = 10, GST = 100, and honest leaders after L₂. In case A, L₂ is honest, the processes enter 2 by time 30, and the timers of 2 fire by 60. They enter 3 at GST with no finalize vote for 2. In case B, L₂ is faulty, the processes enter 2 at GST, and they enter 3 at 131."><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">case A: L₂ honest</text><circle cx="250" cy="54" r="5" class="f-fg"/><text x="250" y="42" text-anchor="middle" class="small t-fg">enter 2</text><line x1="250" y1="72" x2="330" y2="72" class="msgline s-time"/><line x1="250" y1="68" x2="250" y2="76" class="msgline s-time"/><line x1="330" y1="68" x2="330" y2="76" class="msgline s-time"/><text x="290.0" y="66" text-anchor="middle" class="small t-time"></text><text x="290.0" y="88" text-anchor="middle" class="small t-time">timers of 2</text><circle cx="450" cy="54" r="5" class="f-fg"/><text x="450" y="42" text-anchor="middle" class="small t-fg">enter 3</text><line x1="457" y1="70" x2="511" y2="70" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="482.5" y="84" text-anchor="middle" class="small t-fin">3δ</text><polygon points="515,46 523,54 515,62 507,54" class="f-goal"/><text x="515" y="40" text-anchor="middle" class="small t-goal bold">output</text><line x1="150" y1="116" x2="700" y2="116" class="lane"/><text x="138" y="120" text-anchor="end" class="bold">case B: L₂ faulty</text><circle cx="450" cy="116" r="5" class="f-fg"/><text x="450" y="104" text-anchor="middle" class="small t-fg">enter 2</text><line x1="450" y1="134" x2="620" y2="134" class="msgline s-time"/><line x1="450" y1="130" x2="450" y2="138" class="msgline s-time"/><line x1="620" y1="130" x2="620" y2="138" class="msgline s-time"/><text x="535.0" y="128" text-anchor="middle" class="small t-time"></text><text x="535.0" y="150" text-anchor="middle" class="small t-time">timers of 2: 3Δ</text><circle cx="620" cy="116" r="5" class="f-fg"/><text x="620" y="104" text-anchor="middle" class="small t-fg">enter 3</text><line x1="627" y1="132" x2="686" y2="132" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="655.0" y="146" text-anchor="middle" class="small t-fin">3δ</text><polygon points="690,108 698,116 690,124 682,116" class="f-goal"/><text x="690" y="102" text-anchor="middle" class="small t-goal bold">output</text><line x1="150" y1="160" x2="700" y2="160" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="170" y1="155" x2="170" y2="165" class="s-time msgline"/><text x="170" y="179" text-anchor="middle" class="small t-time">0</text><line x1="250" y1="155" x2="250" y2="165" class="s-time msgline"/><text x="250" y="179" text-anchor="middle" class="small t-time">30</text><line x1="330" y1="155" x2="330" y2="165" class="s-time msgline"/><text x="330" y="179" text-anchor="middle" class="small t-time">60</text><line x1="450" y1="155" x2="450" y2="165" class="s-time msgline"/><text x="450" y="179" text-anchor="middle" class="small t-time">GST = 100</text><line x1="515" y1="155" x2="515" y2="165" class="s-time msgline"/><text x="515" y="179" text-anchor="middle" class="small t-time">103</text><line x1="620" y1="155" x2="620" y2="165" class="s-time msgline"/><text x="620" y="179" text-anchor="middle" class="small t-time">131</text><line x1="690" y1="155" x2="690" y2="165" class="s-time msgline"/><text x="690" y="179" text-anchor="middle" class="small t-time">134</text><text x="700" y="151" text-anchor="end" class="small muted">time</text><circle cx="31" cy="236" r="5" class="f-fg"/><text x="48" y="240" class="small">the honest processes enter</text><line x1="221" y1="236" x2="243" y2="236" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="249" y="240" class="small">the output 3δ later</text><polygon points="389,230 395,236 389,242 383,236" class="f-goal"/><text x="406" y="240" class="small">each honest output has tx</text></svg></div><figcaption><b>Figure 3.</b> This figure shows the two cases of the counterexample, with <span class="m"><var>n</var> = 4</span>, <span class="m"><var>f</var> = 1</span>, <span class="m"><var>δ</var> = 1</span>, <span class="m">Δ = 10</span>, <span class="m"><var>v</var> = 2</span>, <span class="m">GST = 100</span>, and <span class="m"><var>t</var> = 101</span>. The leaders after <span class="m"><var>L</var><sub>2</sub></span> are honest in this figure. In case A, the processes enter 2 long before GST. In case B, they enter 2 at GST.</figcaption></figure>
+<p>Each honest process has <span class="m">tx</span> at time 0, and in both cases each honest process entered 2 by <span class="m"><var>t</var> = 101</span>. Let <span class="m"><var>X</var>′</span> be the number of faulty leaders in a row from <span class="m"><var>L</var><sub>3</sub></span>. Each leader is faulty with the probability <span class="m">1/4</span>, so the mean of <span class="m"><var>X</var>′</span> is <span class="m">1/4 + 1/16 + … = 1/3</span>. Each faulty leader adds <span class="m">3Δ + <var>δ</var></span>, which is 31, to the time.</p>
+<ul>
+<li>Case A, <span class="m"><var>L</var><sub>2</sub></span> honest, with the probability <span class="m">3/4</span>. The honest processes enter 2 by time 30, and their timers of 2 fire by time 60. The adversary holds each message until GST. At time 100, each honest process enters 3 with no finalize vote for 2. With <span class="m"><var>X</var>′ = 0</span>, the output is at time 103, so <span class="m"><var>T</var> − <var>t</var> = 2 + 31<var>X</var>′</span>.</li>
+<li>Case B, <span class="m"><var>L</var><sub>2</sub></span> faulty, with the probability <span class="m">1/4</span>. The honest processes enter 2 at time 100 and 3 at time 131. With <span class="m"><var>X</var>′ = 0</span>, the output is at time 134, so <span class="m"><var>T</var> − <var>t</var> = 33 + 31<var>X</var>′</span>.</li>
+</ul>
+<p>The mean of <span class="m"><var>T</var> − <var>t</var></span> is <span class="m">3/4 · 2 + 1/4 · 33 + 31/3 ≈ 20.08</span>. The bound of the paper is <span class="m">3.5 + 15 = 18.5</span>.</p>
+<p>K7 has the repaired statement, with the hypothesis of P8: no honest process enters <span class="m"><var>v</var></span> before GST. Case A does not satisfy it. Case B satisfies it, with <span class="m"><var>t</var><sub><var>v</var></sub> = 100</span> and <span class="m"><var>X</var> = 1 + <var>X</var>′</span>.</p><div class="blk-end"></div></aside>
+
+<p class="spec">No model checker found this counterexample. It comes from the design document of the proofs, Section 6.1.2, which also gives a form with a finite number of iterations. The mean of that form is <span class="m">19.4375</span>.</p>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The adversary picks the execution after it knows the schedule. The proof does not need the execution to be the same for each schedule. It needs only the bound of P8 for each schedule.</li><li>The cap <span class="m"><var>c</var><sub><var>m</var></sub></span> covers the schedules with no honest leader. Their number is <span class="m"><var>f</var>^<var>m</var></span>, so their share goes to 0 as <span class="m"><var>m</var></span> grows.</li></ul><div class="blk-end"></div></aside>
+
+<div class="paper"><p>The paper takes the expected value over an infinite sequence of leaders. K7 takes the mean over <span class="m"><var>m</var></span> iterations, with the cap <span class="m"><var>c</var><sub><var>m</var></sub></span>. The bound <span class="m">3.5<var>δ</var> + 1.5Δ</span> does not depend on <span class="m"><var>m</var></span>, so it holds for each <span class="m"><var>m</var></span>.</p></div>
+
+<h2 id="differences">Differences from the paper</h2>
+
+<table>
+<tr><th>Topic</th><th>The paper</th><th>The machine-checked proof</th></tr>
+<tr><td>Probability</td><td>Each <a class="term" href="model.html#def-leader">leader</a> is random, from a random oracle.</td><td>The proofs count the <a class="term" href="#def-schedule">schedules</a>. The <a class="term" href="model.html#def-step">step</a> from a count to a probability is not in the Lean files.</td></tr>
+<tr><td>Theorem 4</td><td>At most <span class="m">(<var>m</var> − <var>k</var> + 1)/2^<var>k</var></span>, from a count of coin flips.</td><td>At most <span class="m">(<var>m</var> − <var>k</var> + 1) · <var>f</var>^<var>k</var> · <var>n</var>^{<var>m</var>−<var>k</var>}</span> of <span class="m"><var>n</var>^<var>m</var></span> schedules, in <a class="sr" href="#k2">K2</a>.</td></tr>
+<tr><td>The security parameter</td><td>The probability is negligible with <span class="m"><var>k</var> = <var>ω</var>(log <var>λ</var>)</span>.</td><td>Not in the Lean files.</td></tr>
+<tr><td>Theorem 5</td><td>Each <a class="term" href="model.html#def-honest">honest</a> process entered <span class="m"><var>v</var></span> by <span class="m"><var>t</var> &gt; GST</span>.</td><td>No honest process enters <span class="m"><var>v</var></span> before GST, in <a class="sr" href="#k7">K7</a>. The statement of the paper is false.</td></tr>
+<tr><td>The <a class="term" href="model.html#def-iterations">iterations</a></td><td>An infinite sequence of leaders.</td><td><span class="m"><var>m</var></span> iterations, with the <a class="term" href="#def-delay">delay</a> at most <span class="m"><var>c</var><sub><var>m</var></sub></span>.</td></tr>
+<tr><td>The clock</td><td>The expected time of the output.</td><td>The delay <span class="m"><var>D</var>(<var>σ</var>)</span>, with the upper limit <span class="m"><var>c</var><sub><var>m</var></sub></span>. The statement has no hypothesis about the clock.</td></tr>
+</table>
+
+<h2 id="appendix">Appendix: names in the Lean files</h2>
+
+<div class="table-wrap"><table class="appx"><thead><tr><th>Reference</th><th>Part of this document</th><th>Lean name</th><th>Definition</th></tr></thead><tbody><tr id="src-1"><td class="src-n">lean:1</td><td class="grp" rowspan="8"><a href="#schedules">Schedules and counts</a></td><td><code>schedules</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/Schedules.lean#L74">Probability/Schedules.lean:74</a>]</span></td></tr><tr id="src-2"><td class="src-n">lean:2</td><td><code>length_schedules</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/Schedules.lean#L113">Probability/Schedules.lean:113</a>]</span></td></tr><tr id="src-3"><td class="src-n">lean:3</td><td><code>countP_schedules_succ</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/Schedules.lean#L142">Probability/Schedules.lean:142</a>]</span></td></tr><tr id="src-4"><td class="src-n">lean:4</td><td><code>nodup_schedules</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/Schedules.lean#L95">Probability/Schedules.lean:95</a>]</span></td></tr><tr id="src-5"><td class="src-n">lean:5</td><td><code>mem_schedules</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/Schedules.lean#L85">Probability/Schedules.lean:85</a>]</span></td></tr><tr id="src-6"><td class="src-n">lean:6</td><td><code>leadingFaulty</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/LeadingFaulty.lean#L36">Probability/LeadingFaulty.lean:36</a>]</span></td></tr><tr id="src-7"><td class="src-n">lean:7</td><td><code>eq_leadingFaulty_iff</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/LeadingFaulty.lean#L87">Probability/LeadingFaulty.lean:87</a>]</span></td></tr><tr id="src-8"><td class="src-n">lean:8</td><td><code>leadingFaulty_le_length</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/LeadingFaulty.lean#L48">Probability/LeadingFaulty.lean:48</a>]</span></td></tr><tr id="src-9"><td class="src-n">lean:9</td><td class="grp" rowspan="4"><a href="#k1">K1. Faulty leaders from a position</a></td><td><code>countP_faultyRunAt</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/FaultyRuns.lean#L119">Probability/FaultyRuns.lean:119</a>]</span></td></tr><tr id="src-10"><td class="src-n">lean:10</td><td><code>countP_faultyRunAt_zero</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/FaultyRuns.lean#L97">Probability/FaultyRuns.lean:97</a>]</span></td></tr><tr id="src-11"><td class="src-n">lean:11</td><td><code>countP_faulty</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/FaultyRuns.lean#L85">Probability/FaultyRuns.lean:85</a>]</span></td></tr><tr id="src-12"><td class="src-n">lean:12</td><td><code>faultyRunAt_succ_cons</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/FaultyRuns.lean#L67">Probability/FaultyRuns.lean:67</a>]</span></td></tr><tr id="src-13"><td class="src-n">lean:13</td><td class="grp" rowspan="3"><a href="#k2">K2. Faulty leaders in a row (Theorem 4, the count)</a></td><td><code>theorem4b_runCount</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/RunCount.lean#L67">Probability/RunCount.lean:67</a>]</span></td></tr><tr id="src-14"><td class="src-n">lean:14</td><td><code>le_length_of_faultyRunAt</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/FaultyRuns.lean#L74">Probability/FaultyRuns.lean:74</a>]</span></td></tr><tr id="src-15"><td class="src-n">lean:15</td><td><code>countP_le_sum_countP</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/RunCount.lean#L37">Probability/RunCount.lean:37</a>]</span></td></tr><tr id="src-16"><td class="src-n">lean:16</td><td class="grp" rowspan="2"><a href="#k3">K3. Faulty leaders from the start</a></td><td><code>countP_le_leadingFaulty</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/LeadingFaulty.lean#L112">Probability/LeadingFaulty.lean:112</a>]</span></td></tr><tr id="src-17"><td class="src-n">lean:17</td><td><code>le_leadingFaulty_iff</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/LeadingFaulty.lean#L56">Probability/LeadingFaulty.lean:56</a>]</span></td></tr><tr id="src-18"><td class="src-n">lean:18</td><td class="grp" rowspan="4"><a href="#k4">K4. The sum of X</a></td><td><code>sum_leadingFaulty</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/SumCount.lean#L121">Probability/SumCount.lean:121</a>]</span></td></tr><tr id="src-19"><td class="src-n">lean:19</td><td><code>geomSum</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/SumCount.lean#L22">Probability/SumCount.lean:22</a>]</span></td></tr><tr id="src-20"><td class="src-n">lean:20</td><td><code>sum_range'_ite</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/SumCount.lean#L88">Probability/SumCount.lean:88</a>]</span></td></tr><tr id="src-21"><td class="src-n">lean:21</td><td><code>sum_eq_sum_countP</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/SumCount.lean#L100">Probability/SumCount.lean:100</a>]</span></td></tr><tr id="src-22"><td class="src-n">lean:22</td><td class="grp" rowspan="3"><a href="#k5">K5. The mean of X is at most 1/2</a></td><td><code>two_mul_geomSum_le</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/SumCount.lean#L63">Probability/SumCount.lean:63</a>]</span></td></tr><tr id="src-23"><td class="src-n">lean:23</td><td><code>geomSum_sub_mul_add</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/SumCount.lean#L50">Probability/SumCount.lean:50</a>]</span></td></tr><tr id="src-24"><td class="src-n">lean:24</td><td><code>geomSum_succ</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/SumCount.lean#L28">Probability/SumCount.lean:28</a>]</span></td></tr><tr id="src-25"><td class="src-n">lean:25</td><td class="grp" rowspan="1"><a href="#k6">K6. The sum of the delays</a></td><td><code>theorem5_countingCore</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/SumCount.lean#L157">Probability/SumCount.lean:157</a>]</span></td></tr><tr id="src-26"><td class="src-n">lean:26</td><td class="grp" rowspan="8"><a href="#k7">K7. The expected delay (Theorem 5)</a></td><td><code>EnteredAllBy</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/Theorem5Sum.lean#L80">Probability/Theorem5Sum.lean:80</a>]</span></td></tr><tr id="src-27"><td class="src-n">lean:27</td><td><code>OutputBy</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/Theorem5Sum.lean#L84">Probability/Theorem5Sum.lean:84</a>]</span></td></tr><tr id="src-28"><td class="src-n">lean:28</td><td><code>IsLeastTime</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/Theorem5Sum.lean#L54">Probability/Theorem5Sum.lean:54</a>]</span></td></tr><tr id="src-29"><td class="src-n">lean:29</td><td><code>theorem5_sum</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/Theorem5Sum.lean#L95">Probability/Theorem5Sum.lean:95</a>]</span></td></tr><tr id="src-30"><td class="src-n">lean:30</td><td><code>withSchedule</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/Theorem5Sum.lean#L42">Probability/Theorem5Sum.lean:42</a>]</span></td></tr><tr id="src-31"><td class="src-n">lean:31</td><td><code>withSchedule_leader</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/Theorem5Sum.lean#L47">Probability/Theorem5Sum.lean:47</a>]</span></td></tr><tr id="src-32"><td class="src-n">lean:32</td><td><code>notMem_getElem_leadingFaulty</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/LeadingFaulty.lean#L107">Probability/LeadingFaulty.lean:107</a>]</span></td></tr><tr id="src-33"><td class="src-n">lean:33</td><td><code>delay_le_of_cases</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Probability/SumCount.lean#L140">Probability/SumCount.lean:140</a>]</span></td></tr></tbody></table></div>
+
+</main>
+<footer>The links go to the Lean files in <a href="https://github.com/hvanz/consensus-proofs/tree/main/simplex/lean">simplex/lean</a> on the branch main. A script made this document from its source file in <code>gen/src/</code>.</footer>
+</body>
+</html>

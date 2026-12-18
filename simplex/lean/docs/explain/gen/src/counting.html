@@ -1,0 +1,273 @@
+<p class="lead">This document explains the machine-checked counting proofs of Simplex. They count the choices of the leaders that give a long wait for an honest leader. With the liveness document, they prove the counting part of Theorems 4 and 5.</p>
+
+<toc/>
+
+<h2 id="plan">The theorems and the plan of the proof</h2>
+
+<p>A <dfn>schedule</dfn> gives the leaders of some iterations. The liveness document proves each time bound for one schedule. Theorem 4 needs an honest leader in the next <m>k</m> iterations. Theorem 5 waits <m>X</m> iterations for the first honest leader. This document counts the schedules with these properties.</p>
+
+<p>Simplex picks each leader at random, with the same probability for each process, and independently. Thus each schedule of <m>m</m> iterations has the probability <m>1/n^m</m>. A set of <m>N</m> schedules has the probability <m>N/n^m</m>, and the mean of a value over the schedules is its expected value. The Lean files count the schedules and sum the values. The step from a count to a probability is not in the Lean files.</p>
+
+<p>The proof has seven claims:</p>
+
+<ul>
+<li>K1 counts the schedules with <m>k</m> faulty leaders in a row from a given position.</li>
+<li>K2 is the count of Theorem 4: the schedules with <m>k</m> faulty leaders in a row at some position.</li>
+<li>K3, K4, and K5 give the sum of <m>X</m> over the schedules. Its mean is at most <m>1/2</m>.</li>
+<li>K6 and K7 give the sum of the delays of Theorem 5. The <dfn>delay</dfn> starts when each honest process is in an iteration. It ends at the output with the transaction, and it has an upper limit. Its mean is at most <m>3.5δ + 1.5Δ</m>.</li>
+</ul>
+
+<fig name="counting_claims">This figure shows the claims of the counting proofs. An arrow goes from a claim to each claim whose proof uses it. K7 also uses P8 of the liveness document.</fig>
+
+<div class="paper"><p>The proofs follow the proofs of Theorems 4 and 5 in Section 3.3 of the paper. Theorem 5 of the paper is false as it states it, and K7 repairs it.</p></div>
+
+<h3 id="schedules">Schedules and counts</h3>
+
+<stmt label="Definition" id="sched">
+<mb>S_m   =   Π^m</mb><src name="schedules"/>
+<p>A schedule <m>σ</m> of <m>m</m> iterations is a list of <m>m</m> processes, <m>σ_0, …, σ_{m−1}</m>. The entry <m>σ_i</m> is the leader of the iteration <m>i</m> of the schedule. <m>S_m</m> is the set of the schedules of <m>m</m> iterations.</p>
+</stmt>
+
+<p>The set <m>S_m</m> has <m>n^m</m> schedules <src name="length_schedules"/>. For a property <m>R</m>, <m>#{σ ∈ S_m : R(σ)}</m> is the number of schedules that have the property <m>R</m>. A count over the schedules of <m>m + 1</m> iterations splits at the first leader <src name="countP_schedules_succ"/>:</p>
+
+<mb>#{σ ∈ S_{m+1} : R(σ)}   =   Σ_{p ∈ Π}   #{σ ∈ S_m : R(p·σ)}</mb>
+
+<p>Here <m>p·σ</m> is the schedule with the first leader <m>p</m>, followed by the leaders of <m>σ</m>.</p>
+
+<p class="spec">In the Lean files, <m>S_m</m> is a list that holds each schedule one time <src name="nodup_schedules"/> <src name="mem_schedules"/>. A count is a count over this list.</p>
+
+<stmt label="Definition" id="xdef">
+<mb>X(σ)   =   the number of faulty leaders in a row from σ_0</mb><src name="leadingFaulty"/>
+<p>For a schedule <m>σ</m>, <m>X(σ)</m> is the number <m>x</m> such that <m>σ_0, …, σ_{x−1}</m> are faulty, and <m>σ_x</m> is honest or does not exist <src name="eq_leadingFaulty_iff"/>. Thus <m>X(σ) ≤ m</m> <src name="leadingFaulty_le_length"/>.</p>
+</stmt>
+
+<h2 id="k1">K1. Faulty leaders from a position</h2>
+
+<p>Fix a position <m>i</m> and a number <m>k</m> of iterations. The number of schedules with <m>k</m> faulty leaders from <m>i</m> is <m>f^k · n^{m−k}</m>, because each of these <m>k</m> leaders has <m>f</m> choices.</p>
+
+<stmt label="Claim">
+<mb>i + k ≤ m     ⇒     #{σ ∈ S_m :   σ_i, …, σ_{i+k−1} ∈ FP}   =   f^k · n^{m−k}</mb><src name="countP_faultyRunAt"/>
+<p>Let <m>i + k ≤ m</m>. Then <m>f^k · n^{m−k}</m> schedules of <m>m</m> iterations have <m>k</m> faulty leaders from the position <m>i</m>.</p>
+</stmt>
+
+<proof>
+<sketch>Split each count at the first leader. A position after the first leader leaves <m>n</m> choices for it. A faulty leader at the first position leaves <m>f</m> choices.</sketch>
+<step n="1">The claim holds for <m>i = 0</m>.
+<pf>By induction on <m>k</m> <src name="countP_faultyRunAt_zero"/>. With <m>k = 0</m>, each of the <m>n^m</m> schedules counts. For <m>k + 1</m>, split the count over <m>S_m</m> at the first leader <m>p</m>. If <m>p</m> is faulty, the induction hypothesis gives <m>f^k · n^{m−1−k}</m> schedules. If <m>p</m> is honest, no schedule counts. Exactly <m>f</m> processes are faulty <src name="countP_faulty"/>, so the sum is <m>f^{k+1} · n^{m−1−k}</m>.</pf>
+</step>
+<step n="2">If the claim holds for <m>i</m> and each <m>m</m>, then it holds for <m>i + 1</m> and each <m>m</m>.
+<pf>Split the count over <m>S_m</m> at the first leader <m>p</m>. The leaders of <m>p·σ</m> from <m>i + 1</m> are the leaders of <m>σ</m> from <m>i</m> <src name="faultyRunAt_succ_cons"/>. Thus each of the <m>n</m> processes <m>p</m> gives <m>f^k · n^{m−1−k}</m> schedules, and the sum is <m>f^k · n^{m−k}</m>.</pf>
+</step>
+<step n="3">Q.E.D.
+<pf>By induction on <m>i</m>, with <sr>1</sr> and <sr>2</sr>.</pf>
+</step>
+</proof>
+
+<h2 id="k2">K2. Faulty leaders in a row (Theorem 4, the count)</h2>
+
+<p>Let <m>1 ≤ k ≤ m</m>. At most <m>(m − k + 1) · f^k · n^{m−k}</m> of the <m>n^m</m> schedules have <m>k</m> faulty leaders in a row at some position.</p>
+
+<stmt label="Claim">
+<mb>1 ≤ k ≤ m     ⇒     #{σ ∈ S_m :   ∃ i :   σ_i, …, σ_{i+k−1} ∈ FP}   ≤   (m − k + 1) · f^k · n^{m−k}</mb><src name="theorem4b_runCount"/>
+<p>Let <m>1 ≤ k ≤ m</m>. Then at most <m>(m − k + 1) · f^k · n^{m−k}</m> schedules of <m>m</m> iterations have <m>k</m> faulty leaders in a row.</p>
+</stmt>
+
+<p>A division by <m>n^m</m> gives the probability of <m>k</m> faulty leaders in a row: at most <m>(m − k + 1) · (f/n)^k</m>. This step is not in the Lean files. With <m>3f &lt; n</m>, this is less than <m>(m − k + 1)/3^k</m>. P7 of the liveness document gives the time bound when one of the next <m>k</m> leaders is honest.</p>
+
+<reminder>
+<li ref="#sched">A schedule <m>σ</m> of <m>m</m> iterations has the leaders <m>σ_0, …, σ_{m−1}</m>.</li>
+<li ref="liveness.html#p7">P7: let <m>tx</m> be pending at each honest process by <m>t &gt; GST</m>, and let <m>h</m> be the highest iteration that an honest process entered by <m>t</m>. If one of <m>L_{h+1}, …, L_{h+k}</m> is honest, each honest process has an output with <m>tx</m> by <m>t + 4δ + k(3Δ + δ)</m>.</li>
+</reminder>
+
+<proof>
+<sketch>The <m>k</m> faulty leaders in a row start at one of the <m>m − k + 1</m> positions <m>0, …, m − k</m>. Count the schedules for each position with K1, and add the counts.</sketch>
+<step n="1">If <m>σ ∈ S_m</m> has <m>k</m> faulty leaders from the position <m>i</m>, then <m>i ≤ m − k</m>.
+<pf>The entry <m>σ_{i+k−1}</m> exists, because <m>k ≥ 1</m> <src name="le_length_of_faultyRunAt"/>. Thus <m>i + k ≤ m</m>.</pf>
+</step>
+<step n="2">The count of the claim is at most <m>Σ_{i=0}^{m−k} #{σ ∈ S_m : σ_i, …, σ_{i+k−1} ∈ FP}</m>.
+<pf>By <sr>1</sr>, each schedule of the claim is in one of the sets of the sum. The size of a union is at most the sum of the sizes <src name="countP_le_sum_countP"/>.</pf>
+</step>
+<step n="3">Q.E.D.
+<pf>By K1, each of the <m>m − k + 1</m> terms of <sr>2</sr> is <m>f^k · n^{m−k}</m>.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The bound counts a schedule one time for each position where <m>k</m> faulty leaders in a row start. Thus it is not exact, but it is sufficient for a small probability.</li>
+</insight>
+
+<div class="paper"><p>The paper counts sequences of <m>m</m> coin flips with <m>k</m> tails in a row, and it gets the bound <m>(m − k + 1)/2^k</m>. Then it uses that a leader is faulty with a probability less than <m>1/2</m>. K2 counts the schedules, so its bound <m>(m − k + 1) · (f/n)^k</m> is smaller. The paper then makes the probability negligible with <m>k = ω(log λ)</m>. This last step is not in the Lean files.</p></div>
+
+<h2 id="k3">K3. Faulty leaders from the start</h2>
+
+<p>The count of the schedules whose first <m>j</m> leaders are faulty gives a formula for the sum of <m>X</m> over the schedules.</p>
+
+<stmt label="Claim">
+<mb>j ≤ m     ⇒     #{σ ∈ S_m :   X(σ) ≥ j}   =   f^j · n^{m−j}</mb><src name="countP_le_leadingFaulty"/>
+<p>Let <m>j ≤ m</m>. Then <m>f^j · n^{m−j}</m> schedules of <m>m</m> iterations have at least <m>j</m> faulty leaders in a row from the first iteration.</p>
+</stmt>
+
+<reminder>
+<li ref="#k1">K1: if <m>i + k ≤ m</m>, then <m>f^k · n^{m−k}</m> schedules of <m>m</m> iterations have <m>k</m> faulty leaders from the position <m>i</m>.</li>
+</reminder>
+
+<proof>
+<p><m>X(σ) ≥ j</m> exactly when <m>σ_0, …, σ_{j−1}</m> are faulty <src name="le_leadingFaulty_iff"/>. K1 with <m>i = 0</m> and <m>k = j</m> gives the count.</p>
+</proof>
+
+<h2 id="k4">K4. The sum of X</h2>
+
+<p>The sum of <m>X(σ)</m> over the <m>n^m</m> schedules is <m>G_m = Σ_{j=1}^{m} f^j · n^{m−j}</m>.</p>
+
+<stmt label="Claim">
+<mb>Σ_{σ ∈ S_m}   X(σ)   =   G_m     where     G_m   =   Σ_{j=1}^{m}   f^j · n^{m−j}</mb><src name="sum_leadingFaulty"/> <src name="geomSum"/>
+<p>The sum of <m>X(σ)</m> over the schedules of <m>m</m> iterations is the sum of <m>f^j · n^{m−j}</m> for <m>j</m> from 1 to <m>m</m>.</p>
+</stmt>
+
+<reminder>
+<li ref="#xdef"><m>X(σ) ≤ m</m> for each <m>σ ∈ S_m</m>.</li>
+</reminder>
+
+<proof>
+<sketch>Write each <m>X(σ)</m> as the number of <m>j</m> from 1 to <m>m</m> with <m>j ≤ X(σ)</m>. Then sum over <m>j</m> first, and use K3 for each <m>j</m>.</sketch>
+<step n="1">For each <m>σ ∈ S_m</m>, <m>X(σ)</m> is the number of <m>j ∈ {1, …, m}</m> with <m>j ≤ X(σ)</m>.
+<pf>Because <m>X(σ) ≤ m</m> <src name="sum_range'_ite"/>.</pf>
+</step>
+<step n="2"><m>Σ_{σ ∈ S_m} X(σ) = Σ_{j=1}^{m} #{σ ∈ S_m : X(σ) ≥ j}</m>.
+<pf>By <sr>1</sr>, with the two sums in the other order <src name="sum_eq_sum_countP"/>.</pf>
+</step>
+<step n="3">Q.E.D.
+<pf>By <sr>2</sr> and K3 for each <m>j</m>.</pf>
+</step>
+</proof>
+
+<h2 id="k5">K5. The mean of X is at most 1/2</h2>
+
+<p>With <m>3f &lt; n</m>, twice the sum <m>G_m</m> is at most the number <m>n^m</m> of schedules. By K4, the mean of <m>X</m> over the schedules is at most <m>1/2</m>.</p>
+
+<stmt label="Claim">
+<mb>3f &lt; n     ⇒     2 · G_m   ≤   n^m</mb><src name="two_mul_geomSum_le"/>
+<p>Let <m>3f &lt; n</m>. Then <m>2 · G_m ≤ n^m</m>.</p>
+</stmt>
+
+
+<proof>
+<sketch>Multiply <m>G_m</m> by <m>n − f</m>. The terms cancel in pairs, and the result is less than <m>f · n^m</m>. With <m>2f &lt; n − f</m>, this gives the claim.</sketch>
+<step n="1"><m>(n − f) · G_m + f^{m+1} = f · n^m</m>.
+<pf>By induction on <m>m</m> <src name="geomSum_sub_mul_add"/>, with <m>G_{m+1} = n · G_m + f^{m+1}</m> <src name="geomSum_succ"/>.</pf>
+</step>
+<step n="2">If <m>f = 0</m>, then <m>G_m = 0</m>.
+<pf>Each term of <m>G_m</m> has the factor <m>f^j</m> with <m>j ≥ 1</m>.</pf>
+</step>
+<step n="3">If <m>f &gt; 0</m>, then <m>f · 2G_m ≤ f · n^m</m>.
+<pf><m>3f &lt; n</m> gives <m>2f ≤ n − f</m>. Thus <m>2f · G_m ≤ (n − f) · G_m ≤ f · n^m</m>, by <sr>1</sr>.</pf>
+</step>
+<step n="4">Q.E.D.
+<pf>By <sr>2</sr> if <m>f = 0</m>. Else divide <sr>3</sr> by <m>f</m>.</pf>
+</step>
+</proof>
+
+<insight>
+<li>In probability, <m>G_m/n^m</m> is <m>Σ_{j=1}^{m} (f/n)^j</m>. This sum is less than <m>(f/n)/(1 − f/n)</m>, which is less than <m>1/2</m> because <m>f/n &lt; 1/3</m>.</li>
+<li>The proof uses only natural numbers, so it multiplies by <m>n − f</m> in place of a division.</li>
+</insight>
+
+<div class="paper"><p>The paper writes <m>E[X] ≤ 3/2 − 1 = 1/2</m>. It gets this bound from the probability <m>(n − f)/n ≥ 2/3</m> that a leader is honest. K5 gives the same bound for <m>m</m> iterations, with <m>X ≤ m</m>.</p></div>
+
+<h2 id="k6">K6. The sum of the delays</h2>
+
+<p>Let <m>3f &lt; n</m>, and let each schedule <m>σ</m> have a delay <m>D(σ)</m> at most <m>3δ + X(σ)(3Δ + δ)</m>. Then the mean of <m>D</m> over the schedules is at most <m>3.5δ + 1.5Δ</m>.</p>
+
+<stmt label="Claim">
+<mb>3f &lt; n   ∧   (∀ σ ∈ S_m :   D(σ)   ≤   3δ + X(σ)(3Δ + δ))     ⇒     2 · Σ_{σ ∈ S_m} D(σ)   ≤   n^m (7δ + 3Δ)</mb><src name="theorem5_countingCore"/>
+<p>Let <m>3f &lt; n</m>, and let <m>D(σ) ≤ 3δ + X(σ)(3Δ + δ)</m> for each schedule <m>σ</m> of <m>m</m> iterations. Then <m>2 · Σ D(σ) ≤ n^m (7δ + 3Δ)</m>.</p>
+</stmt>
+
+<reminder>
+<li ref="#k4">K4: <m>Σ_{σ ∈ S_m} X(σ) = G_m</m>.</li>
+</reminder>
+
+<proof>
+<step n="1"><m>Σ_{σ ∈ S_m} D(σ) ≤ n^m · 3δ + (3Δ + δ) · G_m</m>.
+<pf>Add the hypothesis over the <m>n^m</m> schedules, and use K4.</pf>
+</step>
+<step n="2">Q.E.D.
+<pf>By K5, <m>(3Δ + δ) · 2G_m ≤ (3Δ + δ) · n^m</m>. With <sr>1</sr>, <m>2 · Σ D(σ) ≤ n^m · 6δ + n^m (3Δ + δ) = n^m (7δ + 3Δ)</m>.</pf>
+</step>
+</proof>
+
+<h2 id="k7">K7. The expected delay (Theorem 5)</h2>
+
+<p>Fix an iteration <m>v</m> and a number <m>m</m> of iterations. For each schedule <m>σ</m> of the leaders of <m>v, …, v + m − 1</m>, the adversary picks an execution. Let each execution satisfy the first three hypotheses of P8, and let <m>3f &lt; n</m>. Then the mean of the delays is at most <m>3.5δ + 1.5Δ</m>.</p>
+
+<p>Let <m>T(σ)</m> be the least time by which each honest process has an output with <m>tx</m> in the execution of <m>σ</m>. Here <m>t_v(σ)</m> is a time by which each honest process entered <m>v</m> <src name="EnteredAllBy"/>. Let <m>c_m = 3δ + m(3Δ + δ)</m>. The delay <m>D(σ)</m> is the least of <m>c_m</m> and the time from <m>t_v(σ)</m> to <m>T(σ)</m> <src name="OutputBy"/> <src name="IsLeastTime"/>. It is <m>c_m</m> if <m>T(σ)</m> does not exist, and it is 0 if <m>T(σ) &lt; t_v(σ)</m>.</p>
+
+<stmt label="Claim">
+<mb>3f &lt; n   ∧   (∀ σ ∈ S_m :   the execution of σ satisfies the hypotheses 1 to 3 of P8 with t_v(σ))     ⇒     2 · Σ_{σ ∈ S_m} D(σ)   ≤   n^m (7δ + 3Δ)</mb><src name="theorem5_sum"/>
+<p>Let <m>3f &lt; n</m>. Let the execution of each schedule <m>σ</m> satisfy the first three hypotheses of P8. Thus <m>tx</m> is pending at each honest process from iteration <m>v</m> on, and no honest process enters <m>v</m> before GST. Also, each honest process entered <m>v</m> by <m>t_v(σ)</m>. Then twice the sum of the delays is at most <m>n^m (7δ + 3Δ)</m>.</p>
+</stmt>
+
+<fig name="theorem5_bound_fig">This figure shows the delay of one schedule. The leaders of <m>v, …, v + X − 1</m> are faulty, and the leader of <m>v + X</m> is honest. With <m>X &lt; m</m>, P8 gives <m>T ≤ t_v + 3δ + X(3Δ + δ)</m>.</fig>
+
+<p class="spec">The leaders of <m>v, …, v + m − 1</m> are the entries of <m>σ</m>, and the other leaders are the constants of the model <src name="withSchedule"/> <src name="withSchedule_leader"/>. The statement has no hypothesis about the clock. An execution can stop its clock. Then each condition holds by the time <m>t_v(σ)</m>, so <m>T(σ) ≤ t_v(σ)</m> and <m>D(σ) = 0</m>. The bound stays true, but it tells nothing about this execution. In the Lean files, <m>3f &lt; n</m> is part of the configuration.</p>
+
+<reminder>
+<li ref="liveness.html#p8">P8: let <m>tx</m> be pending in <m>v</m> or later, let no honest process enter <m>v</m> before GST, and let each honest process enter <m>v</m> by <m>t_v</m>. If <m>L_{v+X}</m> is honest, each honest process has an output with <m>tx</m> by <m>t_v + 3δ + X(3Δ + δ)</m>.</li>
+<li ref="#xdef"><m>σ_{X(σ)}</m> is honest or does not exist.</li>
+</reminder>
+
+<proof>
+<sketch>If some leader of the schedule is honest, the first honest leader is <m>L_{v+X(σ)}</m>, and P8 gives the bound. Else <m>X(σ) = m</m>, and the cap <m>c_m</m> gives the same bound. K6 then gives the sum.</sketch>
+<step n="1">For each <m>σ ∈ S_m</m>, <m>D(σ) ≤ c_m</m>.
+<pf>By the definition of the delay.</pf>
+</step>
+<step n="2">Let <m>X(σ) &lt; m</m>. Then the leader of <m>v + X(σ)</m> is honest in the execution of <m>σ</m>.
+<pf>This leader is <m>σ_{X(σ)}</m>, and it is honest by the definition of <m>X</m> <src name="notMem_getElem_leadingFaulty"/>.</pf>
+</step>
+<step n="3">Let <m>X(σ) &lt; m</m>. Then <m>D(σ) ≤ 3δ + X(σ)(3Δ + δ)</m>.
+<pf>By <sr>2</sr> and P8, each honest process has an output with <m>tx</m> by <m>t_v(σ) + 3δ + X(σ)(3Δ + δ)</m>. Thus <m>T(σ)</m> exists, and it is at most this time.</pf>
+</step>
+<step n="4">For each <m>σ ∈ S_m</m>, <m>D(σ) ≤ 3δ + X(σ)(3Δ + δ)</m>.
+<pf>By <sr>3</sr> if <m>X(σ) &lt; m</m>. Else <m>X(σ) = m</m>, and <sr>1</sr> gives the bound <src name="delay_le_of_cases"/>.</pf>
+</step>
+<step n="5">Q.E.D.
+<pf>By <sr>4</sr> and K6.</pf>
+</step>
+</proof>
+
+<repair title="the entry into v before GST">
+<p>The paper states Theorem 5 with the hypothesis that each honest process entered <m>v</m> by some time <m>t &gt; GST</m>. With this hypothesis, the mean of <m>T − t</m> can be more than <m>3.5δ + 1.5Δ</m>. The adversary knows the schedule. If <m>L_v</m> is honest, it makes the honest processes enter <m>v</m> long before GST. Then the timers of <m>v</m> fire before GST, and no honest process sends a finalize vote for <m>v</m>.</p>
+<fig name="theorem5_cex">This figure shows the two cases of the counterexample, with <m>n = 4</m>, <m>f = 1</m>, <m>δ = 1</m>, <m>Δ = 10</m>, <m>v = 2</m>, <m>GST = 100</m>, and <m>t = 101</m>. The leaders after <m>L_2</m> are honest in this figure. In case A, the processes enter 2 long before GST. In case B, they enter 2 at GST.</fig>
+<p>Each honest process has <m>tx</m> at time 0, and in both cases each honest process entered 2 by <m>t = 101</m>. Let <m>X′</m> be the number of faulty leaders in a row from <m>L_3</m>. Each leader is faulty with the probability <m>1/4</m>, so the mean of <m>X′</m> is <m>1/4 + 1/16 + … = 1/3</m>. Each faulty leader adds <m>3Δ + δ</m>, which is 31, to the time.</p>
+<ul>
+<li>Case A, <m>L_2</m> honest, with the probability <m>3/4</m>. The honest processes enter 2 by time 30, and their timers of 2 fire by time 60. The adversary holds each message until GST. At time 100, each honest process enters 3 with no finalize vote for 2. With <m>X′ = 0</m>, the output is at time 103, so <m>T − t = 2 + 31X′</m>.</li>
+<li>Case B, <m>L_2</m> faulty, with the probability <m>1/4</m>. The honest processes enter 2 at time 100 and 3 at time 131. With <m>X′ = 0</m>, the output is at time 134, so <m>T − t = 33 + 31X′</m>.</li>
+</ul>
+<p>The mean of <m>T − t</m> is <m>3/4 · 2 + 1/4 · 33 + 31/3 ≈ 20.08</m>. The bound of the paper is <m>3.5 + 15 = 18.5</m>.</p>
+<p>K7 has the repaired statement, with the hypothesis of P8: no honest process enters <m>v</m> before GST. Case A does not satisfy it. Case B satisfies it, with <m>t_v = 100</m> and <m>X = 1 + X′</m>.</p>
+</repair>
+
+<p class="spec">No model checker found this counterexample. It comes from the design document of the proofs, Section 6.1.2, which also gives a form with a finite number of iterations. The mean of that form is <m>19.4375</m>.</p>
+
+<insight>
+<li>The adversary picks the execution after it knows the schedule. The proof does not need the execution to be the same for each schedule. It needs only the bound of P8 for each schedule.</li>
+<li>The cap <m>c_m</m> covers the schedules with no honest leader. Their number is <m>f^m</m>, so their share goes to 0 as <m>m</m> grows.</li>
+</insight>
+
+<div class="paper"><p>The paper takes the expected value over an infinite sequence of leaders. K7 takes the mean over <m>m</m> iterations, with the cap <m>c_m</m>. The bound <m>3.5δ + 1.5Δ</m> does not depend on <m>m</m>, so it holds for each <m>m</m>.</p></div>
+
+<h2 id="differences">Differences from the paper</h2>
+
+<table>
+<tr><th>Topic</th><th>The paper</th><th>The machine-checked proof</th></tr>
+<tr><td>Probability</td><td>Each leader is random, from a random oracle.</td><td>The proofs count the schedules. The step from a count to a probability is not in the Lean files.</td></tr>
+<tr><td>Theorem 4</td><td>At most <m>(m − k + 1)/2^k</m>, from a count of coin flips.</td><td>At most <m>(m − k + 1) · f^k · n^{m−k}</m> of <m>n^m</m> schedules, in K2.</td></tr>
+<tr><td>The security parameter</td><td>The probability is negligible with <m>k = ω(log λ)</m>.</td><td>Not in the Lean files.</td></tr>
+<tr><td>Theorem 5</td><td>Each honest process entered <m>v</m> by <m>t &gt; GST</m>.</td><td>No honest process enters <m>v</m> before GST, in K7. The statement of the paper is false.</td></tr>
+<tr><td>The iterations</td><td>An infinite sequence of leaders.</td><td><m>m</m> iterations, with the delay at most <m>c_m</m>.</td></tr>
+<tr><td>The clock</td><td>The expected time of the output.</td><td>The delay <m>D(σ)</m>, with the upper limit <m>c_m</m>. The statement has no hypothesis about the clock.</td></tr>
+</table>
+
+<h2 id="appendix">Appendix: names in the Lean files</h2>
+
+<appendix/>

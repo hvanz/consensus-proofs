@@ -1,0 +1,503 @@
+<p class="lead">This document explains the machine-checked proofs of the time bounds of Simplex: after GST, each honest process soon enters the next iteration, and a transaction soon gets into the outputs. It uses the partially synchronous model of the model document.</p>
+
+<toc/>
+
+<h2 id="plan">The theorems and the plan of the proof</h2>
+
+<p>Simplex has a liveness property in the partially synchronous model. Let a transaction <m>tx</m> be pending at each honest process. Then soon after GST, each honest process has an output that contains <m>tx</m>. Three theorems give bounds of this time:</p>
+
+<ul>
+<li>Theorem 3: with no faulty process, the bound is <m>5δ</m>.</li>
+<li>Theorem 4: the bound is <m>4δ + k(3Δ + δ)</m>, when one of the next <m>k</m> leaders is honest.</li>
+<li>Theorem 5: the bound is <m>3δ + X(3Δ + δ)</m> after the entry into an iteration, when the first honest leader comes <m>X</m> iterations later.</li>
+</ul>
+
+<p>This document proves each bound for one schedule of the leaders. The counting document gives the probability that the leaders give a small <m>k</m> or <m>X</m>.</p>
+
+<p>The proof has nine claims in three parts:</p>
+
+<ul>
+<li>Part A has four claims about the iterations. P1 is Lemma 4: the honest processes enter an iteration at most <m>δ</m> apart. P2 and P3 are Lemma 5, about an honest leader. P4 is Lemma 6, about a faulty leader.</li>
+<li>Part B has P5: the output gets the transaction when an honest leader proposes it.</li>
+<li>Part C has the three theorems P6, P7, and P8, and P9 gives their forms with <m>◇</m>.</li>
+</ul>
+
+<fig name="liveness_claims">This figure shows the claims of the liveness proof. An arrow goes from a claim to each claim whose proof uses it. P1 is also used by P3, P6, P7, and P8, and P2 is also used by P6. These uses have no arrow.</fig>
+
+<div class="paper"><p>The proof follows Section 3.3 of the paper. Lemma 5 of the paper has two claims. The second claim is false as the paper states it, and P3 repairs it. Theorem 5 of the paper is also false as it states it. The counting document repairs it, and P8 has the new hypothesis.</p></div>
+
+<h3 id="terms">Executions and time bounds</h3>
+
+<p>The liveness claims are about infinite executions. An <dfn>execution</dfn> <m>ρ</m> is an infinite sequence of states <m>ρ_0, ρ_1, …</m> of the partially synchronous model <src name="Run"/>. The state <m>ρ_0</m> is an initial state, and <m>ρ_{i+1}</m> comes from <m>ρ_i</m> by one step. Each state of an execution is reachable. For a variable <m>x</m> and a state <m>s</m>, <m>x[s]</m> is the value of <m>x</m> in <m>s</m>.</p>
+
+<p>An execution has no fairness condition. An execution can stop the clock, for example with Deliver steps for ever. Thus each time bound has a weak form, which is true also when the clock stops:</p>
+
+<stmt label="Definition" id="by">
+<mb>by τ : P     ≡     ∀ i :   now[ρ_i] &gt; τ   ⇒   P(ρ_i)</mb><src name="By"/>
+<p>A property <m>P</m> holds <dfn>by the time</dfn> <m>τ</m> when <m>P</m> holds in each state of the execution with a clock above <m>τ</m>.</p>
+</stmt>
+
+<p>If the clock never passes <m>τ</m>, then each property holds by the time <m>τ</m>. P9 removes this case with one more hypothesis. An execution is <dfn>non-Zeno</dfn> when its clock passes each time: for each <m>τ</m>, some state has <m>now &gt; τ</m> <src name="NonZeno"/>.</p>
+
+<fig name="by_fig">This figure shows a property that holds by the time <m>τ</m>. The property must hold in each state after the clock passes <m>τ</m>. Before that, it can be false.</fig>
+
+<p>The claims also talk about the entry times. For a process <m>p</m> and an iteration <m>h</m>, <m>enteredAt_p(h) ≤ t</m> means that <m>p</m> entered <m>h</m> at a time <m>e ≤ t</m> <src name="EnteredBy"/>. A state where <m>p</m> did not enter <m>h</m> has no value of <m>enteredAt_p(h)</m>, and there the formula is false. A process <dfn>entered</dfn> <m>h</m> by <m>t</m> when some state of the execution has <m>enteredAt_p(h)[ρ_i] ≤ t</m> <src name="Entered"/>. A later state keeps each entry time.</p>
+
+<h3 id="end">The end of a time</h3>
+
+<p>The proofs read the state at the end of a time <m>τ</m>. This state <m>ρ_j</m> is the last state with <m>now = τ</m>: <m>now[ρ_j] = τ</m> and <m>now[ρ_{j+1}] &gt; τ</m> <src name="IsSnap"/>. Only Tick changes the clock, so the step after <m>ρ_j</m> is a Tick step. Thus the condition of Tick is true in <m>ρ_j</m> <src name="TickGuard"/>, and it gives two facts:</p>
+
+<ul>
+<li>Each honest process has each message whose deadline is at most <m>τ</m> <src name="IsSnap.delivered"/>.</li>
+<li>No honest process can do a CheckProposal, FireTimer, or NextIteration step <src name="IsSnap.noCheck"/> <src name="IsSnap.noNext"/>. In particular, the timer of each honest process with an expiry time at most <m>τ</m> fired <src name="IsSnap.timerFired"/>.</li>
+</ul>
+
+<p>If the clock passes <m>τ</m>, then the end of <m>τ</m> exists <src name="snap_exists"/>. Each state with <m>now &gt; τ</m> comes after it. Thus a property that holds at the end of <m>τ</m>, and that each later state keeps, holds by the time <m>τ</m> <src name="by_of_snap"/>.</p>
+
+<h3 id="invariants">Two invariants of the entries</h3>
+
+<p>The proofs use two invariants of the partially synchronous model. The first invariant gives facts about the clock <src name="TimeInv"/>. Each send time is at most <m>now</m>. The timer of a process expires <m>3Δ</m> after its entry into its iteration. Each process entered each iteration from 1 up to its own. The second invariant gives the messages that a process sends when it enters an iteration <m>h</m> at the time <m>e</m> <src name="EntryInv"/>:</p>
+
+<ol>
+<li>If <m>h ≥ 2</m>, the process sent a notarized blockchain of height <m>h − 1</m>, at a time at most <m>e</m>.</li>
+<li>If the process is the honest leader <m>L_h</m>, it sent its proposal for <m>h</m> at the time <m>e</m>.</li>
+<li>If the process entered <m>h + 1</m> at <m>e′ &lt; e + 3Δ</m>, it sent <m>⟨finalize, h⟩</m> at a time at most <m>e′</m>.</li>
+</ol>
+
+<p>Part 3 holds because the timer of <m>h</m> expires at <m>e + 3Δ</m>, so it did not fire before <m>e′</m>. NextIteration then sends the finalize vote.</p>
+
+<insight>
+<li>A time bound in the weak form is true in each execution. The execution decides how much time passes, and the claims say what is true when the clock passes a time.</li>
+<li>Each proof of a time bound shows the claim at the end of the time. There, the condition of Tick says that the deliveries and the steps of the honest processes are done.</li>
+</insight>
+
+<h2 id="partA">Part A: the iterations after GST</h2>
+
+<h3 id="p1">P1. Synchronized iterations (Lemma 4)</h3>
+
+<p>Let a process <m>p</m> enter the iteration <m>h</m> by the time <m>t</m>. Then each honest process entered <m>h</m> by the time <m>max(GST, t + δ)</m>.</p>
+
+<stmt label="Claim">
+<mb>(∃ i :   enteredAt_p(h)[ρ_i] ≤ t)   ∧   q ∈ HP     ⇒     by τ :   enteredAt_q(h) ≤ τ,     with   τ = max(GST, t + δ)</mb><src name="lemma4_syncIterations"/>
+<p>Let some state have an entry of <m>p</m> into <m>h</m> at a time at most <m>t</m>. Then by the time <m>τ</m>, the honest process <m>q</m> entered <m>h</m> at a time at most <m>τ</m>.</p>
+</stmt>
+
+<fig name="lemma4_fig">This figure shows P1 when <m>t + δ</m> is after GST. The process <m>p</m> enters <m>h</m> at <m>e</m> and forwards a notarized blockchain. Each honest process has it by <m>t + δ</m>, and it then entered <m>h</m>.</fig>
+
+<p class="spec">The core of the proof is a claim about the end of the time <m>τ</m> <src name="lemma4_snap"/>.</p>
+
+<div class="paper"><p>Lemma 4 of the paper is about an honest process <m>p</m>. The claim is true for each process <m>p</m>, because a faulty process has no entry other than the entry into iteration 1.</p></div>
+
+<reminder>
+<li ref="#end">The end of the time <m>τ</m>: each honest process has each message with a deadline at most <m>τ</m>, and no honest process can do a NextIteration step.</li>
+<li ref="model.html#rules">NextIteration needs a notarized blockchain of height <m>iteration_p</m> in <m>view_p</m>.</li>
+</reminder>
+
+<proof>
+<sketch>At the end of <m>τ</m>, each honest process has the notarized blockchain that <m>p</m> forwarded. A process below <m>h</m> could then enter the next iteration, which the condition of Tick excludes.</sketch>
+<step n="1">It suffices to assume
+<hyp n="H1"><m>ρ_j</m> is the end of the time <m>τ</m>,</hyp>
+<hyp n="H2"><m>enteredAt_p(h)[ρ_j] = e</m> with <m>e ≤ t</m>,</hyp>
+and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
+<pf>A later state keeps the entry times, so the end of <m>τ</m> suffices. The entry of <m>p</m> happened at the time <m>e ≤ τ</m>. The state <m>ρ_j</m> is the last state with the clock <m>τ</m>, so it comes after the state of this entry.</pf>
+</step>
+<step n="2">Case: <m>iteration_q[ρ_j] ≥ h</m>.
+<pf>Then <m>q</m> entered <m>h</m> at a time at most <m>now[ρ_j] = τ</m>, by the invariant of the clock.</pf>
+</step>
+<step n="3">Case: <m>iteration_q[ρ_j] &lt; h</m>.
+<step n="3.1"><m>h ≥ 2</m>.
+<pf>Each iteration is at least 1.</pf>
+</step>
+<step n="3.2"><m>p</m> sent a message <m>⟨notarized, c, S⟩</m> with a notarized blockchain <m>c</m> of height <m>h − 1</m>, at a time at most <m>e</m>.
+<pf>By <sr>H2</sr>, <sr>3.1</sr>, and EntryInv (1).</pf>
+</step>
+<step n="3.3"><m>view_q</m> has this message, and <m>c</m> is a notarized blockchain in <m>view_q</m>.
+<pf>The deadline of the message is at most <m>max(GST, e + δ) ≤ τ</m>. By <sr>H1</sr>, <m>q</m> received it. Deliver adds the votes in <m>S</m> to <m>view_q</m> <src name="notarizedChain_of_forwarded"/>.</pf>
+</step>
+<step n="3.4">Q.E.D.
+<pf>By <sr>3.3</sr>, the first <m>iteration_q + 1</m> blocks of <m>c</m> are a notarized blockchain of height <m>iteration_q</m> in <m>view_q</m>. Thus <m>q</m> can do a NextIteration step, and <sr>H1</sr> excludes this. The case is not possible.</pf>
+</step>
+</step>
+<step n="4">Q.E.D.
+<pf>The cases <sr>2</sr> and <sr>3</sr> cover all the cases.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The forwarded notarized blockchain is the reason for the bound. A process that enters an iteration sends the proof that it can enter, and each honest process gets it by its deadline.</li>
+<li>The proof uses no fact about <m>p</m> other than its entry. Thus P1 holds when <m>p</m> is honest and when <m>p</m> is faulty.</li>
+</insight>
+
+<h3 id="p2">P2. An honest leader: the next iteration (Lemma 5, subclaim 1)</h3>
+
+<p>Let the leader <m>L_h</m> be honest, and let it enter <m>h</m> by a time <m>t</m> after GST. Then each honest process entered <m>h + 1</m> by <m>t + 2δ</m>.</p>
+
+<stmt label="Claim">
+<mb>L_h ∈ HP   ∧   GST &lt; t   ∧   (∃ i :   enteredAt<sub>L_h</sub>(h)[ρ_i] ≤ t)   ∧   q ∈ HP     ⇒     by t + 2δ :   enteredAt_q(h + 1) ≤ t + 2δ</mb><src name="lemma5a_nextIteration"/>
+<p>Let the honest leader of <m>h</m> enter <m>h</m> by a time <m>t</m> after GST. Then by <m>t + 2δ</m>, the honest process <m>q</m> entered <m>h + 1</m> at a time at most <m>t + 2δ</m>.</p>
+</stmt>
+
+<fig name="lemma5a_fig">This figure shows P2. The honest leader proposes when it enters <m>h</m>. Each honest process has the proposal by <m>t + δ</m> and votes for its block. Each honest process has the votes by <m>t + 2δ</m>.</fig>
+
+<p class="spec">The core of the proof is a claim about the end of the time <m>t + 2δ</m>, with <m>GST ≤ t</m> <src name="lemma5a_snap"/>.</p>
+
+<div class="paper"><p>The paper proves Lemma 5 with two subclaims. P2 is subclaim 1, and P3 is subclaim 2.</p></div>
+
+<reminder>
+<li ref="#invariants">EntryInv (2): the honest leader <m>L_h</m> sent its proposal for <m>h</m> when it entered <m>h</m>.</li>
+<li ref="model.html#rules">CheckProposal votes for the block of a proposal that passes the checks, and NextIteration needs a notarized blockchain of height <m>iteration_p</m>.</li>
+<li ref="consistency.html#c1d">C1 (d): each message of an honest process in the view of an honest process was sent by its sender.</li>
+</reminder>
+
+<proof>
+<sketch>At the end of <m>t + δ</m>, some honest process is in <m>h + 1</m> or later, or each honest process is in <m>h</m>. In the first case, P1 gives the claim. In the second case, each honest process voted for the block of <m>L_h</m>, and the votes arrive by <m>t + 2δ</m>.</sketch>
+<step n="1">Let <m>ρ_{j_1}</m> be the end of <m>t + δ</m>, and <m>ρ_{j_2}</m> the end of <m>t + 2δ</m>. It suffices to prove <m>enteredAt_q(h + 1)[ρ_{j_2}] ≤ t + 2δ</m>.
+<pf>As in the first step of the proof of P1.</pf>
+</step>
+<step n="2">Case: some honest process <m>q_0</m> has <m>iteration<sub>q_0</sub>[ρ_{j_1}] ≥ h + 1</m>.
+<pf><m>q_0</m> entered <m>h + 1</m> by <m>t + δ</m>, which is after GST. By P1, <m>q</m> entered <m>h + 1</m> by <m>t + 2δ</m>.</pf>
+</step>
+<step n="3">Case: each honest process has an iteration at most <m>h</m> in <m>ρ_{j_1}</m>.
+<step n="3.1">Each honest process is in <m>h</m> in <m>ρ_{j_1}</m>.
+<pf>By P1, each honest process entered <m>h</m> by <m>max(GST, t + δ) = t + δ</m>.</pf>
+</step>
+<step n="3.2">Pick the proposal <m>⟨propose, h, c, S⟩</m> that <m>L_h</m> sent when it entered <m>h</m>, at a time at most <m>t</m>.
+<pf>By EntryInv (2).</pf>
+</step>
+<step n="3.3">Each honest process sent a vote for the last block of <m>c</m> by <m>t + δ</m>.
+<pf>The deadline of the proposal is at most <m>t + δ</m>, so each honest process has it in <m>ρ_{j_1}</m>. By <sr>3.1</sr>, it can check the proposal unless it already checked one. At the end of <m>t + δ</m>, no honest process can do a CheckProposal step, so each honest process checked a proposal of <m>h</m>. By C1 (d), the proposal that <m>q</m> checked was sent by <m>L_h</m>. An honest leader sends one proposal for <m>h</m> (see <a href="model.html#rules">the rules</a>), so it is the proposal of <sr>3.2</sr>. The proposal of an honest leader passes the checks <src name="checkedInv_of_reachable"/> <src name="propUnique_of_reachable"/> <src name="PropInv"/>.</pf>
+</step>
+<step n="3.4">Q.E.D.
+<pf>The votes of <sr>3.3</sr> have deadlines at most <m>t + 2δ</m>. Thus at the end of <m>t + 2δ</m>, each honest process has a notarization for the block of <m>L_h</m>. Then <m>c</m> is a notarized blockchain of height <m>h</m> in its view. If <m>q</m> were still in <m>h</m>, it could do a NextIteration step, which the condition of Tick excludes.</pf>
+</step>
+</step>
+<step n="4">Q.E.D.
+<pf>The cases <sr>2</sr> and <sr>3</sr> cover all the cases.</pf>
+</step>
+</proof>
+
+<insight>
+<li>Case 2 of the proof is case 2 of the paper, and case 3 of the proof is case 1 of the paper. Case 2 can occur, for example, when an honest process sees a notarization before it sees the proposal.</li>
+<li>The hypothesis <m>GST &lt; t</m> makes the deadline of each message of the proof at most <m>t + δ</m> or <m>t + 2δ</m>. Before GST, a message can wait until GST.</li>
+</insight>
+
+<h3 id="p3">P3. An honest leader: the finalized block (Lemma 5, subclaim 2)</h3>
+
+<p>Let the leader <m>L_h</m> be honest, and let it enter <m>h</m> at a time <m>t</m> after GST. Then by <m>t + 3δ</m>, the view of each honest process has a finalized blockchain of height <m>h</m>. This blockchain is the blockchain of the proposal of <m>L_h</m>.</p>
+
+<stmt label="Claim">
+<mb>L_h ∈ HP   ∧   GST &lt; t   ∧   (∃ i :   enteredAt<sub>L_h</sub>(h)[ρ_i] = t)     ⇒     by t + 3δ :   ∃ c, S :   ⟨propose, h, c, S⟩ from L_h was sent   ∧   ∀ q ∈ HP :   finalized<sub>view_q</sub>(c)   ∧   |c| = h + 1</mb><src name="lemma5b_finalized"/>
+<p>Let the honest leader of <m>h</m> enter <m>h</m> at a time <m>t</m> after GST. Then by <m>t + 3δ</m>, it sent a proposal with a blockchain <m>c</m> of height <m>h</m>, that is, with <m>h + 1</m> blocks. Also, <m>c</m> is finalized in the view of each honest process.</p>
+</stmt>
+
+<fig name="lemma5b_fig">This figure shows P3. Each honest process entered <m>h</m> at <m>t − δ</m> or later. Its timer of <m>h</m> cannot fire by <m>t + 2δ</m>, so it sends a finalize vote when it enters <m>h + 1</m>.</fig>
+
+<p class="spec">The core of the proof has the entry time <m>e ≥ GST</m> and one more hypothesis: each honest process entered <m>h</m> at a time <m>e′</m> with <m>e ≤ e′ + δ</m> <src name="lemma5b_by"/> <src name="lemma5b_snap"/>. With <m>GST &lt; e</m>, P1 gives this hypothesis <src name="entry_early"/>. The core form also states that the proposal has the send time <m>e</m>. Theorem 5 uses the core with <m>GST ≤ e</m>.</p>
+
+<repair title="the entry time of the leader">
+<p>The paper states Lemma 5 for a leader that “entered iteration <m>h</m> by some time <m>t &gt; GST</m>”. For the second claim, this is false: the leader can enter <m>h</m> long before GST. Then the timers of <m>h</m> can fire before GST, and no honest process sends a finalize vote for <m>h</m>.</p>
+<fig name="lemma5_cex">This figure shows a counterexample that the model checker TLC found for the second claim of the paper. The leader <m>L_1</m> entered iteration 1 at time 0, thus by <m>t = 7 &gt; GST</m>. Its proposal arrives at time 6, when the timers fire. Each process enters iteration 2 with no finalize vote for 1, and at time 11 no blockchain of height 1 is finalized.</fig>
+<p>The execution has four honest processes, <m>δ = 1</m>, <m>Δ = 2</m>, and <m>GST = 6</m>. The messages of time 0 wait until GST. At time 0, <m>L_1</m> proposes and votes for <m>b_1</m>. At time 6, the other three processes receive the proposal and vote for <m>b_1</m>. The timer of each process fires, so each process also votes for <m>⊥_1</m>. At time 7, each process enters iteration 2 with the notarized blockchain <m>b_0, b_1</m>, but it sends no finalize vote for 1. Thus no blockchain of height 1 is finalized by <m>t + 3δ = 10</m>.</p>
+<p>P3 has the repaired statement: the leader enters <m>h</m> at the time <m>t</m>, not by <m>t</m>. The first claim of the paper stays true with “by <m>t</m>”, and it is P2.</p>
+</repair>
+
+<p class="spec">The execution is the trace of TLC for the TLA+ model of the same protocol, with the configuration <a href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLemma5Counterexample.cfg">SimplexPartialSyncLemma5Counterexample.cfg</a>. TLC reports a violation of the invariant <code>Lemma5ClaimTwoPaper</code>, which states the second claim of Lemma 5 with “by <m>t</m>”.</p>
+
+<reminder>
+<li ref="#invariants">EntryInv (3): a process that entered <m>h</m> at <m>e</m> and <m>h + 1</m> at <m>e′ &lt; e + 3Δ</m> sent <m>⟨finalize, h⟩</m> by <m>e′</m>.</li>
+<li ref="consistency.html#c4">C4: if <m>HV</m> has a finalization for <m>h</m>, then <m>HV</m> has no notarization for <m>⊥_h</m>.</li>
+<li ref="model.html#views">A finalized blockchain of height <m>h</m> is a notarized blockchain with a finalization for <m>h</m>.</li>
+<li ref="consistency.html#c1d">C1 (d): each message of an honest process in the view of an honest process was sent by its sender.</li>
+</reminder>
+
+<proof>
+<sketch>The honest processes enter <m>h</m> close to <m>t</m>, so their timers of <m>h</m> do not fire before <m>t + 2δ</m>. Thus each honest process sends a finalize vote for <m>h</m> when it enters <m>h + 1</m>, by P2. The blockchain that an honest process forwards then ends with the block of <m>L_h</m>.</sketch>
+<step n="1">Let <m>ρ_{j_2}</m> be the end of <m>t + 2δ</m>, and <m>ρ_{j_3}</m> the end of <m>t + 3δ</m>. It suffices to prove the claim in <m>ρ_{j_3}</m>.
+<pf>As in the first step of the proof of P1. A later state keeps the sent messages and the views.</pf>
+</step>
+<step n="2">Each honest process <m>q</m> entered <m>h</m> at a time <m>e″ ≥ t − δ</m>.
+<pf>By P1 for <m>q</m> and <m>L_h</m>: if <m>q</m> entered <m>h</m> at <m>e″</m>, then <m>L_h</m> entered <m>h</m> by <m>max(GST, e″ + δ)</m>. The leader entered <m>h</m> only at <m>t</m>, and <m>t &gt; GST</m>. Thus <m>t ≤ e″ + δ</m>.</pf>
+</step>
+<step n="3">Each honest process <m>q</m> sent <m>⟨finalize, h⟩</m> by <m>t + 2δ</m>.
+<pf>By P2, <m>q</m> entered <m>h + 1</m> at a time <m>e′ ≤ t + 2δ</m>. By <sr>2</sr>, <m>e′ ≤ e″ + 3δ &lt; e″ + 3Δ</m>, because <m>δ &lt; Δ</m>. EntryInv (3) gives the finalize vote, sent by <m>e′</m>.</pf>
+</step>
+<step n="4">In <m>ρ_{j_3}</m>, the view of each honest process has a finalization for <m>h</m>.
+<pf>The finalize votes of <sr>3</sr> have deadlines at most <m>t + 3δ</m>, and a quorum of processes is honest.</pf>
+</step>
+<step n="5">Pick an honest process <m>q_1</m>. It sent a notarized blockchain <m>c_1</m> of height <m>h</m> by <m>t + 2δ</m>. In <m>ρ_{j_3}</m>, <m>c_1</m> is a notarized blockchain in the view of each honest process.
+<pf>By P2 and EntryInv (1) for the entry of <m>q_1</m> into <m>h + 1</m>. The deadline of the message is at most <m>t + 3δ</m>.</pf>
+</step>
+<step n="6">The last block of <m>c_1</m> is the last block of the blockchain <m>c</m> of the proposal of <m>L_h</m>.
+<pf>The last block <m>b</m> of <m>c_1</m> has a notarization at height <m>h</m>. By <sr>4</sr> and C4, <m>b ≠ ⊥_h</m>. A quorum has an honest process <m>r</m>, and C1 (d) says that <m>r</m> sent its vote for <m>b</m>. An honest process votes for a block other than <m>⊥_h</m> only in a proposal that passes the checks. By C1 (d), <m>L_h</m> sent that proposal, and an honest leader sends one proposal for <m>h</m> (see <a href="model.html#rules">the rules</a>).</pf>
+</step>
+<step n="7">Q.E.D.
+<pf>A block holds its parent blockchain, so <sr>6</sr> gives <m>c_1 = c</m>. By <sr>4</sr> and <sr>5</sr>, <m>c</m> is a finalized blockchain in the view of each honest process.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The finalize vote needs a timer that did not fire. Thus the bound needs all honest processes to enter <m>h</m> after GST, or close to the entry of the leader.</li>
+<li>The core form of P3 also gives the send time of the proposal: it is the entry time <m>t</m> of the leader. P5 uses this time to show that the proposal has the pending transaction.</li>
+</insight>
+
+<h3 id="p4">P4. A faulty leader (Lemma 6)</h3>
+
+<p>Let each honest process enter <m>h</m> by a time <m>t</m> after GST. Then each honest process entered <m>h + 1</m> by <m>t + 3Δ + δ</m>, also when the leader of <m>h</m> is faulty.</p>
+
+<stmt label="Claim">
+<mb>GST &lt; t   ∧   (∀ p ∈ HP :   ∃ i :   enteredAt_p(h)[ρ_i] ≤ t)   ∧   q ∈ HP     ⇒     by t + 3Δ + δ :   enteredAt_q(h + 1) ≤ t + 3Δ + δ</mb><src name="lemma6_faultyLeader"/>
+<p>Let each honest process enter <m>h</m> by a time <m>t</m> after GST. Then by <m>t + 3Δ + δ</m>, the honest process <m>q</m> entered <m>h + 1</m> at a time at most <m>t + 3Δ + δ</m>.</p>
+</stmt>
+
+<fig name="lemma6_fig">This figure shows P4. The timer of each honest process for <m>h</m> fires by <m>t + 3Δ</m>, and the process votes for <m>⊥_h</m>. Each honest process has the votes by <m>t + 3Δ + δ</m>.</fig>
+
+<p class="spec">The core of the proof is a claim about the end of the time <m>t + 3Δ + δ</m>, with <m>GST ≤ t</m> <src name="lemma6_snap"/> <src name="lemma6_by"/>.</p>
+
+<reminder>
+<li ref="#p1">P1: if a process entered <m>h</m> by <m>t</m>, each honest process entered <m>h</m> by <m>max(GST, t + δ)</m>.</li>
+<li ref="#end">The end of the time <m>τ</m>: the timer of each honest process with an expiry time at most <m>τ</m> fired.</li>
+<li ref="model.html#rules">FireTimer votes for <m>⊥_h</m>.</li>
+</reminder>
+
+<proof>
+<sketch>At the end of <m>t + 3Δ</m>, some honest process is in <m>h + 1</m> or later, and P1 gives the claim, or each honest process is in <m>h</m>. Then each timer of <m>h</m> fired, and the votes for <m>⊥_h</m> arrive by <m>t + 3Δ + δ</m>.</sketch>
+<step n="1">Let <m>ρ_{j_1}</m> be the end of <m>t + 3Δ</m>, and <m>ρ_{j_2}</m> the end of <m>t + 3Δ + δ</m>. It suffices to prove <m>enteredAt_q(h + 1)[ρ_{j_2}] ≤ t + 3Δ + δ</m>.
+<pf>As in the first step of the proof of P1.</pf>
+</step>
+<step n="2">Case: some honest process has an iteration at least <m>h + 1</m> in <m>ρ_{j_1}</m>.
+<pf>That process entered <m>h + 1</m> by <m>t + 3Δ</m>. By P1, <m>q</m> entered <m>h + 1</m> by <m>t + 3Δ + δ</m>.</pf>
+</step>
+<step n="3">Case: each honest process is in <m>h</m> in <m>ρ_{j_1}</m>.
+<step n="3.1">Each honest process sent <m>⟨vote, h, ⊥_h⟩</m> by <m>t + 3Δ</m>.
+<pf>Its timer of <m>h</m> expires at its entry time plus <m>3Δ</m>, at most <m>t + 3Δ</m>. By the end of <m>t + 3Δ</m>, the timer fired. A timer that fired in <m>h</m> sent the vote for <m>⊥_h</m> <src name="timerVote_of_reachable"/>.</pf>
+</step>
+<step n="3.2">Q.E.D.
+<pf>The votes of <sr>3.1</sr> have deadlines at most <m>t + 3Δ + δ</m>. Thus at the end of <m>t + 3Δ + δ</m>, <m>view_q</m> has a notarization for <m>⊥_h</m>. With the notarized blockchain of height <m>h − 1</m> of <m>q</m>, this gives a notarized blockchain of height <m>h</m>. If <m>q</m> were still in <m>h</m>, it could do a NextIteration step, which the condition of Tick excludes.</pf>
+</step>
+</step>
+<step n="4">Q.E.D.
+<pf>The cases <sr>2</sr> and <sr>3</sr> cover all the cases.</pf>
+</step>
+</proof>
+
+<insight>
+<li>A faulty leader costs <m>3Δ + δ</m>: the timer, and one delay of the votes for the dummy block.</li>
+<li>The proof does not use the kind of the leader. Thus P4 holds when the leader of <m>h</m> is faulty and when it is honest.</li>
+</insight>
+
+<h2 id="partB">Part B: the output gets the transaction</h2>
+
+<h3 id="p5">P5. The proposal of an honest leader</h3>
+
+<p>Let an honest leader <m>L_h</m> enter <m>h</m> at a time <m>e ≥ GST</m>, when <m>tx</m> is pending at <m>L_h</m>. Let each honest process enter <m>h</m> at <m>e − δ</m> or later. Then by <m>e + 3δ</m>, each honest process has an output that contains <m>tx</m>.</p>
+
+<p>The theorems give the condition “<m>tx</m> is pending at the entry” in two forms. Thus the claim has a condition <m>Q(h, τ)</m> on an iteration <m>h</m> and a time <m>τ</m>. The claim uses these hypotheses:</p>
+
+<ul>
+<li><m>pend(Q)</m>: after each step, let an honest process <m>p</m> be in an iteration <m>h′</m>, and let <m>τ</m> be the clock before the step. If <m>Q(h′, τ)</m>, then <m>tx</m> is pending at <m>p</m> after the step.</li>
+<li><m>Q(1, 0)</m> is false.</li>
+<li><dfn>early</dfn><m>(h, e)</m>: each entry of an honest process into <m>h</m> is at a time <m>e′</m> with <m>e ≤ e′ + δ</m>.</li>
+</ul>
+
+<p>The proof uses <m>pend(Q)</m> only for the steps that enter an iteration.</p>
+
+<stmt label="Claim">
+<mb>pend(Q)   ∧   ¬Q(1, 0)   ∧   L_h ∈ HP   ∧   GST ≤ e   ∧   (∃ i :   enteredAt<sub>L_h</sub>(h)[ρ_i] = e)   ∧   Q(h, e)   ∧   early(h, e)     ⇒     by e + 3δ :   ∀ q ∈ HP :   ∃ l ∈ outputs_q :   tx ∈ l</mb><src name="confirm_core"/>
+<p>Let <m>pend(Q)</m> hold, and let <m>Q(1, 0)</m> be false. Let the honest leader <m>L_h</m> enter <m>h</m> at a time <m>e ≥ GST</m>, with <m>Q(h, e)</m> and <m>early(h, e)</m>. Then by <m>e + 3δ</m>, each honest process has an output that contains <m>tx</m>.</p>
+</stmt>
+
+<fig name="confirm_fig">This figure shows P5. The honest leader enters <m>h</m> at <m>e</m>, and <m>tx</m> is pending at it. By <m>e + 3δ</m>, the blockchain of its proposal is finalized in each honest view, and the output has <m>tx</m>.</fig>
+
+<p class="spec">Theorems 3 and 4 use <m>Q(h, τ) = (t &lt; τ)</m>, and Theorem 5 uses <m>Q(h, τ) = (v ≤ h)</m> <src name="confirm_after"/>.</p>
+
+<reminder>
+<li ref="#p3">P3 (core form): by <m>e + 3δ</m>, the blockchain of the proposal of <m>L_h</m>, sent at <m>e</m>, is finalized in each honest view.</li>
+<li ref="model.html#rules">The new block of a proposal holds each pending transaction of the leader that is not in the parent blockchain.</li>
+</reminder>
+
+<proof>
+<step n="1">Each proposal that was sent, with an iteration <m>h′</m> and a send time <m>τ</m> such that <m>Q(h′, τ)</m>, has <m>tx</m> in its blockchain <src name="propTx"/>.
+<pf>By induction on the execution. The proposals of the initial state have the iteration 1 and the send time 0, and <m>Q(1, 0)</m> is false. A new proposal comes from a NextIteration step into <m>h′</m> at the time <m>τ</m>. By <m>pend(Q)</m>, <m>tx</m> is pending at the leader. Thus <m>tx</m> is in the parent blockchain or in the new block.</pf>
+</step>
+<step n="2">Q.E.D.
+<pf>Apply P3 (core form), with <m>GST ≤ e</m> and <m>early(h, e)</m>. Then the proposal of <m>L_h</m> has the send time <m>e</m>, and its blockchain <m>c</m> is finalized in each honest view by <m>e + 3δ</m>. By <m>Q(h, e)</m> and <sr>1</sr>, <m>tx</m> is in <m>c</m>. Thus <m>linearize(c)</m> is an output of each honest process, and it contains <m>tx</m>.</pf>
+</step>
+</proof>
+
+<h2 id="partC">Part C: the theorems</h2>
+
+<p>In each theorem, the transaction <m>tx</m> is pending at a process when <m>tx</m> is in <m>pending_p</m>.</p>
+
+<h3 id="p6">P6. Optimistic confirmation time (Theorem 3)</h3>
+
+<p>Let no process be faulty, and let <m>t</m> be after GST. If <m>tx</m> is pending at each process by <m>t</m>, then by <m>t + 5δ</m> each process has an output that contains <m>tx</m>.</p>
+
+<stmt label="Claim">
+<mb>f = 0   ∧   GST &lt; t   ∧   (by t :   ∀ p :   tx ∈ pending_p)     ⇒     by t + 5δ :   ∀ q :   ∃ l ∈ outputs_q :   tx ∈ l</mb><src name="theorem3_optimistic"/>
+<p>Let no process be faulty, and let <m>tx</m> be pending at each process by a time <m>t</m> after GST. Then by <m>t + 5δ</m>, each process has an output that contains <m>tx</m>.</p>
+</stmt>
+
+<fig name="theorem3_fig">This figure shows the two cases of the proof of Theorem 3. In each case, a leader enters its iteration after <m>t</m>, and P5 gives the output <m>3δ</m> later.</fig>
+
+<div class="paper"><p>The paper defines the optimistic confirmation time as the bound when no process is faulty, with <m>f = 0</m>. P6 has the same hypothesis.</p></div>
+
+<reminder>
+<li ref="#p1">P1: if a process entered <m>h</m> by <m>t</m>, each honest process entered <m>h</m> by <m>max(GST, t + δ)</m>.</li>
+<li ref="#p2">P2: if the honest <m>L_h</m> entered <m>h</m> by <m>t &gt; GST</m>, each honest process entered <m>h + 1</m> by <m>t + 2δ</m>.</li>
+</reminder>
+
+<proof>
+<sketch>Take the highest iteration <m>h</m> at the end of <m>t</m>. The first leader that enters its iteration after <m>t</m> does it by <m>t + 2δ</m>, and <m>tx</m> is pending at it.</sketch>
+<step n="1">Let <m>ρ_j</m> be the end of <m>t</m>, and pick the highest iteration <m>h</m> of a process in <m>ρ_j</m> <src name="exists_max_point"/>.
+<pf>The iterations of a reachable state are bounded.</pf>
+</step>
+<step n="2">It suffices to prove: some leader <m>L</m> of an iteration <m>h′</m> enters <m>h′</m> at a time <m>e</m> with <m>t &lt; e ≤ t + 2δ</m>.
+<pf>P5 with <m>Q(h, τ) = (t &lt; τ)</m> gives the outputs by <m>e + 3δ ≤ t + 5δ</m>. <m>pend(Q)</m> holds because <m>tx</m> is pending at each process after <m>t</m>. <m>early(h′, e)</m> holds by P1, because <m>GST &lt; e</m>. Each process is honest.</pf>
+</step>
+<step n="3">Case: <m>L_h</m> entered <m>h</m> by <m>t</m>.
+<pf>By P2, <m>L_{h+1}</m> entered <m>h + 1</m> at a time <m>e ≤ t + 2δ</m>. No process is in <m>h + 1</m> in <m>ρ_j</m>, so <m>e &gt; t</m>. Pick <m>L = L_{h+1}</m>.</pf>
+</step>
+<step n="4">Case: <m>L_h</m> did not enter <m>h</m> by <m>t</m>.
+<pf>Some process entered <m>h</m> by <m>t</m>. By P1, <m>L_h</m> entered <m>h</m> at a time <m>e ≤ t + δ</m>, and <m>e &gt; t</m>. Pick <m>L = L_h</m>.</pf>
+</step>
+<step n="5">Q.E.D.
+<pf>The cases <sr>3</sr> and <sr>4</sr> cover all the cases, and <sr>2</sr> gives the claim.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The leader enters its iteration after <m>t</m>, so its new block has <m>tx</m>, if <m>tx</m> is not already in the parent blockchain.</li>
+<li>Each leader is honest, so the first leader that enters its iteration after <m>t</m> proposes <m>tx</m>. No faulty leader adds <m>3Δ + δ</m>.</li>
+</insight>
+
+<h3 id="p7">P7. Worst-case confirmation time (Theorem 4, one schedule)</h3>
+
+<p>Let <m>t</m> be after GST, and let <m>tx</m> be pending at each honest process by <m>t</m>. Let <m>h</m> be the highest iteration that an honest process entered by <m>t</m>. If one of the leaders <m>L_{h+1}, …, L_{h+k}</m> is honest, then by <m>t + 4δ + k(3Δ + δ)</m> each honest process has an output that contains <m>tx</m>.</p>
+
+<stmt label="Claim">
+<mb>GST &lt; t   ∧   (by t :   ∀ p ∈ HP :   tx ∈ pending_p)   ∧   h = max { h′ :   an honest process entered h′ by t }   ∧   (∃ j :   1 ≤ j ≤ k   ∧   L_{h+j} ∈ HP)     ⇒     by t + 4δ + k(3Δ + δ) :   ∀ q ∈ HP :   ∃ l ∈ outputs_q :   tx ∈ l</mb><src name="theorem4a_worstCase"/>
+<p>Let <m>tx</m> be pending by <m>t</m>, and let one of the next <m>k</m> leaders after <m>h</m> be honest. Then each honest process has an output that contains <m>tx</m> by <m>t + 4δ + k(3Δ + δ)</m>.</p>
+</stmt>
+
+<fig name="theorem4a_fig">This figure shows the proof of P7. Each honest process entered <m>h</m> by <m>t + δ</m>. P4 adds one iteration in each <m>3Δ + δ</m>. The honest leader of <m>h + j</m> enters after <m>t</m>, and P5 gives the output <m>3δ</m> later.</fig>
+
+<p class="spec">The Lean theorem states the maximum with two hypotheses: an honest process entered <m>h</m> by <m>t</m>, and each iteration that an honest process entered by <m>t</m> is at most <m>h</m>.</p>
+
+<reminder>
+<li ref="#p1">P1: if a process entered <m>h</m> by <m>t</m>, each honest process entered <m>h</m> by <m>max(GST, t + δ)</m>.</li>
+<li ref="#p4">P4: if each honest process entered <m>h</m> by <m>t &gt; GST</m>, each honest process entered <m>h + 1</m> by <m>t + 3Δ + δ</m>.</li>
+<li ref="#p5">P5: if an honest leader enters <m>h</m> at <m>e ≥ GST</m> with <m>Q(h, e)</m> and <m>early(h, e)</m>, each honest process has an output with <m>tx</m> by <m>e + 3δ</m>.</li>
+</reminder>
+
+<proof>
+<sketch>P1 and P4 bring each honest process into <m>h + j</m> by <m>t + δ + j(3Δ + δ)</m>. The honest leader of <m>h + j</m> enters after <m>t</m>, and P5 gives the output <m>3δ</m> later.</sketch>
+<step n="1">Each honest process entered <m>h</m> by <m>t + δ</m>.
+<pf>By P1, because <m>max(GST, t + δ) = t + δ</m>.</pf>
+</step>
+<step n="2">For each <m>i ≥ 0</m>, each honest process entered <m>h + i</m> by <m>t + δ + i(3Δ + δ)</m>.
+<pf>By induction on <m>i</m>, with <sr>1</sr> and P4.</pf>
+</step>
+<step n="3">The honest leader <m>L_{h+j}</m> entered <m>h + j</m> at a time <m>e</m> with <m>t &lt; e ≤ t + δ + j(3Δ + δ)</m>.
+<pf>By <sr>2</sr>. An entry at <m>e ≤ t</m> contradicts the choice of <m>h</m>, because <m>j ≥ 1</m>.</pf>
+</step>
+<step n="4">Q.E.D.
+<pf>P5 with <m>Q(h, τ) = (t &lt; τ)</m> gives the outputs by <m>e + 3δ ≤ t + 4δ + j(3Δ + δ)</m>, and <m>j ≤ k</m>. P1 gives <m>early(h + j, e)</m>, because <m>GST &lt; e</m>.</pf>
+</step>
+</proof>
+
+<insight>
+<li>P4 does not use the kind of the leader. Thus the bound counts <m>3Δ + δ</m> for each iteration from <m>h</m> up to <m>h + j − 1</m>, also for an honest leader. Thus P7 needs only one honest leader among the next <m>k</m>.</li>
+<li>The counting document gives the number of schedules with no honest leader among <m>k</m> leaders in a row.</li>
+</insight>
+
+<h3 id="p8">P8. Theorem 5 for one schedule</h3>
+
+<p>Fix an iteration <m>v</m>. Let <m>tx</m> be pending at each honest process in <m>v</m> or later, and let no honest process enter <m>v</m> before GST. Let each honest process enter <m>v</m> by <m>t_v</m>. If <m>L_{v+X}</m> is honest, then by <m>t_v + 3δ + X(3Δ + δ)</m> each honest process has an output that contains <m>tx</m>.</p>
+
+<stmt label="Claim">
+<mb>(□ ∀ p ∈ HP :   iteration_p ≥ v   ⇒   tx ∈ pending_p)   ∧   (□ ∀ p ∈ HP :   enteredAt_p(v) ≥ GST)   ∧   (by t_v :   ∀ p ∈ HP :   enteredAt_p(v) ≤ t_v)   ∧   L_{v+X} ∈ HP     ⇒     by t_v + 3δ + X(3Δ + δ) :   ∀ q ∈ HP :   ∃ l ∈ outputs_q :   tx ∈ l</mb><src name="theorem5_oneSchedule"/>
+<p>Let <m>tx</m> be pending at each honest process in iteration <m>v</m> or later. Let the other three hypotheses be true: no honest process enters <m>v</m> before GST, each honest process entered <m>v</m> by <m>t_v</m>, and <m>L_{v+X}</m> is honest. Then each honest process has an output with <m>tx</m> by <m>t_v + 3δ + X(3Δ + δ)</m>.</p>
+</stmt>
+
+<fig name="theorem5_fig">This figure shows the proof of Theorem 5 for one schedule. P4 adds one iteration in each <m>3Δ + δ</m>, up to the honest leader of <m>v + X</m>. P5 gives the output <m>3δ</m> later.</fig>
+
+<p class="spec">The formula <m>□ P</m> reads “always <m>P</m>”: <m>P</m> is true in each state of the execution. The second hypothesis is true also in a state where <m>p</m> did not enter <m>v</m>.</p>
+
+<div class="paper"><p>Theorem 5 of the paper assumes only that each honest process entered <m>v</m> by some time <m>t &gt; GST</m>. This allows an entry before GST. Without the new hypothesis, the theorem is false, and K7 of the counting document gives the counterexample. In the paper, <m>X</m> is the number of faulty leaders in a row from <m>v</m>. The proof does not use that <m>L_v, …, L_{v+X−1}</m> are faulty, so the claim does not have this hypothesis.</p></div>
+
+<reminder>
+<li ref="#p1">P1: if a process entered <m>h</m> by <m>t</m>, each honest process entered <m>h</m> by <m>max(GST, t + δ)</m>.</li>
+<li ref="#p4">P4 (core form): if each honest process entered <m>h</m> by <m>t ≥ GST</m>, each honest process entered <m>h + 1</m> by <m>t + 3Δ + δ</m>.</li>
+<li ref="#p5">P5: if an honest leader enters <m>h</m> at <m>e ≥ GST</m> with <m>Q(h, e)</m> and <m>early(h, e)</m>, each honest process has an output with <m>tx</m> by <m>e + 3δ</m>.</li>
+</reminder>
+
+<proof>
+<sketch>P4 adds one iteration in each <m>3Δ + δ</m>, from <m>v</m> up to <m>v + X</m>. The entries are after GST, so P5 gives the output <m>3δ</m> after the entry of <m>L_{v+X}</m>.</sketch>
+<step n="1"><m>GST ≤ t_v</m>.
+<pf>An honest process entered <m>v</m> at a time at most <m>t_v</m>, and at least GST.</pf>
+</step>
+<step n="2">For each <m>i ≥ 0</m>, each honest process entered <m>v + i</m> by <m>t_v + i(3Δ + δ)</m>.
+<pf>By induction on <m>i</m>, with the core form of P4 and <sr>1</sr>.</pf>
+</step>
+<step n="3">The leader <m>L_{v+X}</m> entered <m>v + X</m> at a time <m>e</m> with <m>GST ≤ e ≤ t_v + X(3Δ + δ)</m>.
+<pf>By <sr>2</sr>. The entry into <m>v + X</m> is not before the entry into <m>v</m>, which is not before GST.</pf>
+</step>
+<step n="4"><m>early(v + X, e)</m>.
+<pf>Each honest process <m>q</m> entered <m>v</m> at a time at least GST, so it entered <m>v + X</m> at a time <m>e′ ≥ GST</m>. By P1 for <m>q</m> and <m>L_{v+X}</m>, <m>e ≤ max(GST, e′ + δ) = e′ + δ</m> <src name="entry_early"/>.</pf>
+</step>
+<step n="5">Q.E.D.
+<pf>P5 with <m>Q(h, τ) = (v ≤ h)</m> gives the outputs by <m>e + 3δ</m>. The first hypothesis gives <m>pend(Q)</m>. <m>Q(1, 0)</m> is false, because the first hypothesis for the initial state, where no transaction is pending, gives <m>v ≥ 2</m>.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The new hypothesis gives the entries after GST that P3 needs. Without it, the honest processes can enter <m>v</m> long before GST, and the leader of <m>v</m> cannot finalize its block.</li>
+<li>The counting document gives the mean of <m>X</m> over the schedules, and the mean of the time bound.</li>
+</insight>
+
+<h3 id="p9">P9. The forms with ◇</h3>
+
+<p>The claims P6, P7, and P8 are time bounds in the weak form. In a non-Zeno execution, the clock passes each time, so each of them gives a state where each honest process has an output with <m>tx</m>.</p>
+
+<stmt label="Claim">
+<mb>non-Zeno(ρ)   ∧   (hypotheses of P6, P7, or P8)     ⇒     ◇ (∀ q ∈ HP :   ∃ l ∈ outputs_q :   tx ∈ l)</mb><src name="theorem3_eventually"/> <src name="theorem4a_eventually"/> <src name="theorem5_eventually"/>
+<p>Let the clock of the execution pass each time. Then the hypotheses of P6, P7, or P8 give a state where each honest process has an output that contains <m>tx</m>. The formula <m>◇ P</m> reads “eventually <m>P</m>”: some state of the execution satisfies <m>P</m>.</p>
+</stmt>
+
+<fig name="eventually_fig">This figure shows the step from a time bound to <m>◇</m>. A non-Zeno execution has a state with a clock above the bound, and the property holds in that state.</fig>
+
+<p class="spec">A non-Zeno execution exists: the Lean file has an execution with four processes, <m>δ = 1</m>, <m>Δ = 2</m>, and <m>GST = 0</m>, whose clock passes each time <src name="nonZeno_run"/>. This execution does not satisfy the other hypotheses of P6, P7, and P8.</p>
+
+<reminder>
+<li ref="#by">A property holds by <m>τ</m> when it holds in each state of the execution with <m>now &gt; τ</m>.</li>
+</reminder>
+
+<proof>
+<step n="1">Let <m>τ</m> be the bound of the theorem. Pick a state <m>ρ_i</m> with <m>now[ρ_i] &gt; τ</m>.
+<pf>The execution is non-Zeno.</pf>
+</step>
+<step n="2">Q.E.D.
+<pf>By P6, P7, or P8, the property holds by <m>τ</m>, so it holds in <m>ρ_i</m> <src name="eventually_of_by"/>.</pf>
+</step>
+</proof>
+
+<insight>
+<li>Non-Zeno is a hypothesis about the execution, not about the protocol. Tick needs a sent message that an honest process does not have, or an honest timer that has not fired. Thus the clock stops when each honest process has each message and each honest timer fired.</li>
+</insight>
+
+<h2 id="differences">Differences from the paper</h2>
+
+<table>
+<tr><th>Topic</th><th>The paper</th><th>The machine-checked proof</th></tr>
+<tr><td>Probability</td><td>Lemma 5 is true except with a negligible probability.</td><td>Each claim is true in each execution.</td></tr>
+<tr><td>Time bounds</td><td>“By time <m>t</m>” in each execution.</td><td>The weak form “by <m>τ</m>” in each execution, and the form with <m>◇</m> in each non-Zeno execution.</td></tr>
+<tr><td>Lemma 4</td><td>The process <m>p</m> is honest.</td><td>Each process <m>p</m>, in P1.</td></tr>
+<tr><td>Lemma 5</td><td>One lemma, with the leader that entered <m>h</m> by <m>t &gt; GST</m>.</td><td>P2 with “by <m>t</m>”, and P3 with “at <m>t</m>”. The second claim of the paper is false.</td></tr>
+<tr><td>Theorems 3 and 4</td><td>The transaction is not yet in an output at <m>t</m>.</td><td>The proofs do not use this hypothesis, so P6 and P7 do not have it.</td></tr>
+<tr><td>Theorem 4</td><td>A bound with <m>ω(log λ)</m> iterations.</td><td>P7 for one schedule. The counting document gives the probability of the schedules.</td></tr>
+<tr><td>Theorem 5</td><td>An expected bound, with <m>X</m> faulty leaders in a row from <m>v</m>.</td><td>P8 for one schedule, with the new hypothesis that no honest process enters <m>v</m> before GST. P8 has no hypothesis that <m>L_v, …, L_{v+X−1}</m> are faulty.</td></tr>
+</table>
+
+<h2 id="appendix">Appendix: names in the Lean files</h2>
+
+<appendix/>

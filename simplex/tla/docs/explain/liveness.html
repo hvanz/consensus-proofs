@@ -1,0 +1,1121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liveness proofs (Simplex in TLA+, explained)</title>
+<style>
+/* Light theme first. On screens, the dark theme follows the setting of the
+   system. Print always uses the light theme.
+   Give each token of project.py (each kind, and each figure token) a color in
+   both themes. build.py makes its classes: k-<token> for text, and s-, f-,
+   t-, tint-, and qfill-<token> for the figures. build.py --check tests the
+   contrast and the distance of the colors, and build.py --palette helps to
+   choose a new color. */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --fg: #1d2127;
+  --muted: #5b6470;
+  --rule: #dfe2e6;
+  --rule-strong: #9aa3ad;
+  --link: #0b5fb5;
+  --card: #f3f4f6;
+  --code-bg: #eef0f3;
+  --insight: #8a5a00;
+  --insight-bg: #fcf5e3;
+  --reminder: #0f6b7a;
+  --reminder-bg: #e9f3f4;
+  --band: #eef1f4;
+  --band-strong: #e2e7ec;
+  --repair: #a3323f;
+  --repair-bg: #fbeff0;
+  --paper: #6b5e4a;
+  --paper-bg: #f5f2ec;
+  --src-ref: #6b4f8a;
+  --goal: #1b7f3a;
+  --time: #6b7480;
+  --math-word: #556b2f;
+  /* The kinds of project.py */
+  --prop: #a21caf;
+  --vote: #be185d;
+  --fin: #831843;
+  --ntz: #4338ca;
+  --state: #556b2f;
+  --view: #92400e;
+  --pend: #7f6a00;
+  --model: #7b5034;
+  --honest: #334155;
+  --faulty: #b91c1c;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418;
+    --fg: #e3e7ec;
+    --muted: #9aa4b1;
+    --rule: #2a3139;
+    --rule-strong: #5b6673;
+    --link: #6cb2ff;
+    --card: #171c22;
+    --code-bg: #1d232b;
+    --insight: #e3b341;
+    --insight-bg: #262014;
+    --reminder: #9fb3c8;
+    --reminder-bg: #1a2027;
+    --band: #182029;
+    --band-strong: #212b36;
+    --repair: #ff8f96;
+    --repair-bg: #2c1a1c;
+    --paper: #c9b99a;
+    --paper-bg: #221f19;
+    --src-ref: #c9b3e8;
+    --goal: #56d364;
+    --time: #8b949e;
+    --math-word: #a3b86c;
+    --prop: #e879f9;
+    --vote: #f9a8d4;
+    --fin: #ec4899;
+    --ntz: #a5b4fc;
+    --state: #a3b86c;
+    --view: #fb923c;
+    --pend: #facc15;
+    --model: #d6a77a;
+    --honest: #cbd5e1;
+    --faulty: #f87171;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 0 16px 4rem;
+}
+
+a { color: var(--link); }
+
+h1, h2, h3 {
+  font-family: var(--sans);
+  line-height: 1.25;
+  font-weight: 650;
+}
+h1 { font-size: 2rem; margin: 2rem 0 0.5rem; }
+h2 {
+  font-size: 1.45rem;
+  margin: 3rem 0 0.8rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--rule);
+}
+h3 { font-size: 1.15rem; margin: 2rem 0 0.6rem; }
+
+p.lead { font-size: 1.1rem; color: var(--muted); }
+
+dfn { font-style: italic; font-weight: 600; }
+
+/* A word with a note: a dashed underline. The word is a label with a hidden
+   check box, so a click on the word opens or closes the note. CSS only.
+   On a narrow screen, the note opens above the word on hover, on keyboard
+   focus, or after a click. On a wide screen, an icon in the right margin, at
+   the line of the word, marks the note. A click on the word or on the icon
+   shows the note next to the icon. In print, each note shows in the margin. */
+.tip {
+  position: relative;
+  text-decoration: underline dashed var(--reminder);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.tip-box {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.tip:has(> .tip-box:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+.tip-icon { display: none; }
+.tip-text {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(100% + 0.5rem);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 0.55rem 0.75rem;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font: normal 0.85rem/1.45 var(--sans);
+  text-align: left;
+  text-indent: 0;
+  white-space: normal;
+}
+.tip:hover, .tip:has(> .tip-box:checked) { color: var(--reminder); }
+.tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text, .tip-box:checked ~ .tip-text { display: block; color: var(--fg); }
+
+/* Margin notes. The main column gets a second column at its right. Each note
+   and each icon is placed against the right edge of the main column. Its top
+   is its static position, that is, the line of the word, because it is an
+   inline box with no top. */
+@media print, screen and (min-width: 1200px) {
+  main, footer { max-width: calc(47rem + 17rem); padding-right: calc(16px + 17rem); }
+  main { position: relative; }
+  .tip { position: static; }
+  .tip-text {
+    left: auto;
+    right: 16px;
+    bottom: auto;
+    transform: none;
+    width: 15rem;
+    max-width: none;
+    padding: 0.1rem 0 0.1rem 0.7rem;
+    background: none;
+    border: 0;
+    border-left: 2px solid var(--reminder);
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+  .tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text { display: none; }
+  .tip-box:checked ~ .tip-text { display: inline; color: var(--muted); }
+  .tip:hover .tip-box:checked ~ .tip-text { color: var(--fg); }
+}
+@media screen and (min-width: 1200px) {
+  .tip-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: calc(16px + 15rem + 0.4rem);
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+    box-sizing: border-box;
+    border: 1.5px solid var(--reminder);
+    border-radius: 50%;
+    color: var(--reminder);
+    font: italic 700 0.7rem/1 var(--serif);
+  }
+  .tip-icon::before { content: "i"; }
+  .tip:hover .tip-icon, .tip-box:checked ~ .tip-icon { background: var(--reminder); color: var(--bg); }
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  background: var(--code-bg);
+  padding: 0.05em 0.3em;
+  border-radius: 3px;
+}
+
+/* Top bar */
+header.top {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.6rem 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  align-items: baseline;
+}
+header.top .site { font-weight: 650; }
+header.top nav { color: var(--muted); }
+header.top .here { font-weight: 600; color: var(--fg); }
+header.top .todo { color: var(--muted); opacity: 0.7; }
+
+/* Table of contents */
+nav.toc {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  background: var(--card);
+  border-radius: 6px;
+  padding: 0.6rem 1.2rem 0.8rem;
+  margin: 1.5rem 0 2rem;
+}
+nav.toc h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 0;
+  margin: 0.3rem 0 0.4rem;
+  padding: 0;
+}
+nav.toc ul { margin: 0; padding-left: 1.1rem; }
+nav.toc li { margin: 0.15rem 0; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+/* Math */
+.m, .mb { font-family: var(--serif); }
+.m { white-space: nowrap; }
+.mb .mpart { display: inline-block; white-space: nowrap; margin: 0 0.12em; }
+var { font-style: italic; }
+.msg { font-size: 0.82em; letter-spacing: 0.04em; }
+/* A math word of project.py, for example a step name */
+.math-word { font-style: italic; color: var(--math-word); }
+/* One font for the temporal operators, so that their sizes agree. */
+.op {
+  font-family: "STIX Two Math", "Cambria Math", "Noto Sans Math", "Apple Symbols", "DejaVu Sans", serif;
+  font-style: normal;
+  padding: 0 0.08em;
+}
+.mb {
+  margin: 0.8rem 0;
+  padding: 0.5rem 0.8rem;
+  text-align: center;
+  overflow-x: auto;
+  font-size: 1.05rem;
+}
+sub { font-size: 0.72em; line-height: 0; }
+.mb-label {
+  float: left;
+  color: var(--muted);
+  font-size: 0.95rem;
+  padding-right: 0.6rem;
+}
+
+/* References to the formal source: [label:N] goes to row N of the appendix, and the row links to the file */
+.src-ref {
+  font-family: var(--mono);
+  font-size: 0.72em;
+  color: var(--src-ref);
+  white-space: nowrap;
+}
+a.src-row { color: inherit; text-decoration: none; }
+a.src-row:hover { text-decoration: underline; }
+.src-n { font-family: var(--mono); font-size: 0.85em; color: var(--src-ref); white-space: nowrap; }
+table.appx tr:target { background: var(--band); }
+a.src { color: inherit; text-decoration-style: dotted; }
+a.src::after { content: " ↗"; }
+a.src:hover { color: var(--link); }
+
+/* Lists of definitions */
+ul.defs { padding-left: 1.2rem; }
+ul.defs li { margin: 0.35rem 0; }
+
+p.rule {
+  margin: 1rem 0;
+  padding: 0.6rem 1rem;
+  border-left: 3px solid var(--goal);
+  background: var(--card);
+}
+
+/* Insight, Reminder, and Repair blocks */
+aside.blk {
+  margin: 1.6rem 0;
+  padding: 0.1rem 1rem 0.2rem;
+  border-radius: 6px;
+}
+aside.blk ul { margin: 0.5rem 0 0.4rem; padding-left: 1.2rem; }
+aside.blk li { margin: 0.35rem 0; }
+.blk-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.blk-head::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid currentColor;
+  opacity: 0.55;
+}
+.blk-end { border-top: 1px solid currentColor; opacity: 0.55; margin: 0.3rem 0 0.5rem; }
+aside.insight { background: var(--insight-bg); }
+aside.insight .blk-head, aside.insight .blk-end { color: var(--insight); }
+aside.reminder { background: var(--reminder-bg); }
+aside.reminder .blk-head, aside.reminder .blk-end { color: var(--reminder); }
+aside.repair { background: var(--repair-bg); padding-bottom: 0.4rem; }
+aside.repair .blk-head, aside.repair .blk-end { color: var(--repair); }
+aside.repair figure { margin: 1.2rem 0; }
+a.back { text-decoration: none; font-family: var(--sans); }
+
+/* A paragraph that talks only about the formal files */
+p.spec {
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  border-left: 2px solid var(--rule);
+  padding-left: 0.8rem;
+}
+
+/* A comparison of the proof with the paper */
+div.paper {
+  margin: 1.2rem 0;
+  padding: 0.05rem 1rem;
+  background: var(--paper-bg);
+  border-left: 3px solid var(--paper);
+  border-radius: 0 6px 6px 0;
+}
+div.paper ul { padding-left: 1.2rem; }
+
+/* Notes */
+div.note {
+  margin: 1.4rem 0;
+  padding: 0.5rem 1rem;
+  background: var(--card);
+  border-left: 3px solid var(--rule-strong);
+  border-radius: 0 6px 6px 0;
+}
+div.note p.note-title {
+  font-family: var(--sans);
+  font-weight: 650;
+  font-size: 0.9rem;
+  margin: 0.4rem 0;
+}
+div.note ul { padding-left: 1.2rem; }
+
+/* Statements in two forms */
+div.stmt {
+  margin: 0.9rem 0;
+  padding: 0.4rem 1rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+div.stmt-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.stmt-part { text-transform: none; }
+span.stmt-name, span.stmt-lead {
+  margin-left: 0.6em;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+span.stmt-lead { margin-left: 0.4em; font-weight: 400; }
+div.stmt .mb {
+  position: relative;
+  text-align: left;
+  margin: 0.55rem 0 0;
+  padding: 0.15rem 0 0.1rem 2.4rem;
+}
+div.stmt .mb .mb-label { position: absolute; left: 0; top: 0.4rem; float: none; padding: 0; }
+/* The references of a formula stay on its right, also when the formula wraps. */
+div.stmt .mb:has(> .mb-ref) { display: flex; align-items: flex-start; gap: 0.6rem; }
+.mb-ref { flex: none; white-space: nowrap; }
+.mb-ref .src-ref + .src-ref { margin-left: 0.3em; }
+/* With several formulas, the reference is on the line of the label (a), at the right edge of the box. */
+div.stmt .mb > .mb-ref { margin-left: auto; padding-top: 0.3rem; }
+/* With one formula, the reference is on the label line of the box, at the right. */
+div.stmt-label .mb-ref {
+  float: right;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+div.stmt p { margin: 0.35rem 0; }
+/* In a statement, the formula is on a shaded panel, and its words are below
+   it in a different font, so that the reader sees which line is which. */
+div.stmt .mb .mbody {
+  display: inline-block;
+  background: var(--band);
+  border-radius: 4px;
+  padding: 0.2rem 0.6rem;
+}
+/* In a claim with parts, a line with "and" separates the parts. */
+div.stmt-and {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: -0.3rem 0 0;
+  padding-left: 2.4rem;
+}
+div.stmt .mb + p {
+  font-family: var(--sans);
+  font-size: calc(0.9rem + 1pt);
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0.3rem 0 0.8rem;
+  padding-left: 2.4rem;
+}
+
+/* Proofs */
+div.proof {
+  margin: 1rem 0 1.4rem;
+  padding: 0.1rem 0 0.1rem 1rem;
+  border-left: 2px solid var(--rule-strong);
+}
+div.proof-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-top: 0.3rem;
+}
+div.proof ol, div.proof ul { padding-left: 1.3rem; }
+div.proof li { margin: 0.3rem 0; }
+div.qed { text-align: right; color: var(--muted); line-height: 1; margin: -0.6rem 0 0.2rem; }
+
+/* Structured proofs: numbered steps, and a <details> element for each lower level */
+p.sketch { margin: 0.4rem 0 0.6rem; }
+.sketch-label, .pf-label, .kw { font-variant: small-caps; letter-spacing: 0.04em; }
+.sketch-label, .pf-label { color: var(--muted); }
+.step { margin: 0.45rem 0; }
+div.step, details.step > summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.55rem;
+}
+.step-num { font-weight: 600; font-variant-numeric: tabular-nums; }
+details.step > summary { list-style: none; cursor: pointer; position: relative; }
+details.step > summary::-webkit-details-marker { display: none; }
+details.step > summary::before {
+  content: "▾";
+  position: absolute;
+  left: -0.85rem;
+  top: 0.1rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+details.step:not([open]) > summary::before { content: "▸"; }
+details.step > .step-sub {
+  margin: 0.2rem 0 0.4rem 0.35rem;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--rule);
+}
+div.pf { margin-top: 0.15rem; }
+.hyp { display: block; margin: 0.15rem 0 0.15rem 1rem; }
+.hyp-name { font-weight: 600; }
+a.sr { text-decoration: none; font-variant-numeric: tabular-nums; }
+a.sr:hover { text-decoration: underline; }
+/* The first use of a defined term in a section: a link to its definition */
+a.term { text-decoration: none; }
+a.term:hover { text-decoration: underline; }
+
+/* Lists of rules */
+ul.rules { padding-left: 1.2rem; }
+ul.rules li { margin: 0.5rem 0; }
+ul.rules .mb { margin: 0.3rem 0; }
+
+/* Pseudo-code */
+.pseudo-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table.pseudo {
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  min-width: 34rem;
+  width: 100%;
+}
+table.pseudo th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.2rem 0.5rem;
+}
+table.pseudo th var { text-transform: none; }
+table.pseudo td { padding: 0.05rem 0.5rem; vertical-align: top; }
+table.pseudo td.pl {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-align: right;
+  padding-top: 0.2rem;
+  border-right: 1px solid var(--rule);
+}
+table.pseudo tr.gap td { height: 0.5rem; }
+table.pseudo .anchor { scroll-margin-top: 1.5rem; }
+table.pseudo tbody:has(.anchor:target) td { background: var(--band-strong); }
+table.pseudo td.d1 { padding-left: 2rem; }
+table.pseudo td.d2 { padding-left: 3.5rem; }
+table.pseudo td.d3 { padding-left: 5rem; }
+
+/* The legend of the pseudo-code: one item for each kind of project.py */
+p.pseudo-legend {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  margin: 1.2rem 0 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.1rem;
+}
+p.pseudo-legend span::before { content: "■"; margin-right: 0.35em; }
+p.pseudo-legend + .pseudo-wrap { margin-top: 0; }
+
+/* Figures */
+figure { margin: 1.8rem 0; }
+.fig-scroll { overflow-x: auto; }
+figure svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+figcaption {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 0.6rem;
+}
+
+/* SVG diagrams. build.py adds the classes of each color token. */
+svg.dg { font-family: var(--sans); font-size: 13px; }
+svg.dg text { fill: var(--fg); }
+svg.dg .small { font-size: 11px; }
+svg.dg .bold { font-weight: 650; }
+svg.dg .muted, svg.dg tspan.muted { fill: var(--muted); }
+svg.dg .band { fill: var(--band); }
+svg.dg .band2 { fill: var(--band-strong); }
+svg.dg .grid { stroke: var(--rule); stroke-width: 1; }
+svg.dg .lane { stroke: var(--rule-strong); stroke-width: 1.5; }
+svg.dg .msgline { fill: none; stroke-width: 1.4; }
+svg.dg .dash { stroke-dasharray: 6 4; }
+svg.dg text.t-math-word, svg.dg tspan.t-math-word { fill: var(--math-word); font-style: italic; }
+svg.dg .f-none { fill: none; }
+svg.dg .badge { fill: var(--bg); font-size: 10.5px; font-weight: 700; }
+svg.dg .box { fill: var(--bg); stroke-width: 1.5; }
+svg.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Appendix tables, and the table of the differences from the paper */
+.table-wrap { overflow-x: auto; }
+table.appx {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+  margin: 1rem 0;
+}
+table.appx th, table.appx td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+table.appx th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+table.appx .src-ref { font-size: 0.75em; }
+table.appx td.grp { font-family: var(--sans); font-size: 0.85rem; }
+table.diff td:first-child { font-family: var(--sans); font-size: 0.85rem; }
+table.diff { table-layout: fixed; }
+table.diff th:nth-child(1) { width: 17%; }
+table.diff th:nth-child(2) { width: 29%; }
+table.diff th:nth-child(3) { width: 36%; }
+table.diff .m { white-space: normal; }
+
+footer {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 1.5rem 16px 3rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  body { font-size: 17px; }
+  /* A long file name can be wider than a list item on a phone. */
+  .src-ref { white-space: normal; overflow-wrap: anywhere; }
+  h1 { font-size: 1.6rem; }
+}
+
+@media print {
+  header.top, nav.toc { display: none; }
+  a.src::after { content: ""; }
+  aside.blk, div.stmt, figure, div.step { break-inside: avoid; }
+  details.step > summary::before { content: ""; }
+  aside.repair { break-inside: auto; }
+  h2, h3 { break-after: avoid; }
+  main, footer { max-width: none; padding-right: 12rem; }
+  .tip-text, .tip-box:checked ~ .tip-text { display: inline; right: 0; width: 10.5rem; font-size: 7.5pt; color: #333; }
+}
+.k-fg { color: var(--fg); }
+svg.dg .s-fg { stroke: var(--fg); }
+svg.dg .f-fg, svg.dg text.t-fg, svg.dg tspan.t-fg { fill: var(--fg); }
+svg.dg .tint-fg { fill: var(--fg); fill-opacity: 0.10; }
+svg.dg .qfill-fg { fill: var(--fg); fill-opacity: 0.08; stroke: var(--fg); stroke-width: 1.4; }
+.k-time { color: var(--time); }
+svg.dg .s-time { stroke: var(--time); }
+svg.dg .f-time, svg.dg text.t-time, svg.dg tspan.t-time { fill: var(--time); }
+svg.dg .tint-time { fill: var(--time); fill-opacity: 0.10; }
+svg.dg .qfill-time { fill: var(--time); fill-opacity: 0.08; stroke: var(--time); stroke-width: 1.4; }
+.k-goal { color: var(--goal); }
+svg.dg .s-goal { stroke: var(--goal); }
+svg.dg .f-goal, svg.dg text.t-goal, svg.dg tspan.t-goal { fill: var(--goal); }
+svg.dg .tint-goal { fill: var(--goal); fill-opacity: 0.10; }
+svg.dg .qfill-goal { fill: var(--goal); fill-opacity: 0.08; stroke: var(--goal); stroke-width: 1.4; }
+.k-prop { color: var(--prop); }
+svg.dg .s-prop { stroke: var(--prop); }
+svg.dg .f-prop, svg.dg text.t-prop, svg.dg tspan.t-prop { fill: var(--prop); }
+svg.dg .tint-prop { fill: var(--prop); fill-opacity: 0.10; }
+svg.dg .qfill-prop { fill: var(--prop); fill-opacity: 0.08; stroke: var(--prop); stroke-width: 1.4; }
+.k-vote { color: var(--vote); }
+svg.dg .s-vote { stroke: var(--vote); }
+svg.dg .f-vote, svg.dg text.t-vote, svg.dg tspan.t-vote { fill: var(--vote); }
+svg.dg .tint-vote { fill: var(--vote); fill-opacity: 0.10; }
+svg.dg .qfill-vote { fill: var(--vote); fill-opacity: 0.08; stroke: var(--vote); stroke-width: 1.4; }
+.k-fin { color: var(--fin); }
+svg.dg .s-fin { stroke: var(--fin); }
+svg.dg .f-fin, svg.dg text.t-fin, svg.dg tspan.t-fin { fill: var(--fin); }
+svg.dg .tint-fin { fill: var(--fin); fill-opacity: 0.10; }
+svg.dg .qfill-fin { fill: var(--fin); fill-opacity: 0.08; stroke: var(--fin); stroke-width: 1.4; }
+.k-ntz { color: var(--ntz); }
+svg.dg .s-ntz { stroke: var(--ntz); }
+svg.dg .f-ntz, svg.dg text.t-ntz, svg.dg tspan.t-ntz { fill: var(--ntz); }
+svg.dg .tint-ntz { fill: var(--ntz); fill-opacity: 0.10; }
+svg.dg .qfill-ntz { fill: var(--ntz); fill-opacity: 0.08; stroke: var(--ntz); stroke-width: 1.4; }
+.k-state { color: var(--state); }
+svg.dg .s-state { stroke: var(--state); }
+svg.dg .f-state, svg.dg text.t-state, svg.dg tspan.t-state { fill: var(--state); }
+svg.dg .tint-state { fill: var(--state); fill-opacity: 0.10; }
+svg.dg .qfill-state { fill: var(--state); fill-opacity: 0.08; stroke: var(--state); stroke-width: 1.4; }
+.k-view { color: var(--view); }
+svg.dg .s-view { stroke: var(--view); }
+svg.dg .f-view, svg.dg text.t-view, svg.dg tspan.t-view { fill: var(--view); }
+svg.dg .tint-view { fill: var(--view); fill-opacity: 0.10; }
+svg.dg .qfill-view { fill: var(--view); fill-opacity: 0.08; stroke: var(--view); stroke-width: 1.4; }
+.k-pend { color: var(--pend); }
+svg.dg .s-pend { stroke: var(--pend); }
+svg.dg .f-pend, svg.dg text.t-pend, svg.dg tspan.t-pend { fill: var(--pend); }
+svg.dg .tint-pend { fill: var(--pend); fill-opacity: 0.10; }
+svg.dg .qfill-pend { fill: var(--pend); fill-opacity: 0.08; stroke: var(--pend); stroke-width: 1.4; }
+.k-model { color: var(--model); }
+svg.dg .s-model { stroke: var(--model); }
+svg.dg .f-model, svg.dg text.t-model, svg.dg tspan.t-model { fill: var(--model); }
+svg.dg .tint-model { fill: var(--model); fill-opacity: 0.10; }
+svg.dg .qfill-model { fill: var(--model); fill-opacity: 0.08; stroke: var(--model); stroke-width: 1.4; }
+.k-honest { color: var(--honest); }
+svg.dg .s-honest { stroke: var(--honest); }
+svg.dg .f-honest, svg.dg text.t-honest, svg.dg tspan.t-honest { fill: var(--honest); }
+svg.dg .tint-honest { fill: var(--honest); fill-opacity: 0.10; }
+svg.dg .qfill-honest { fill: var(--honest); fill-opacity: 0.08; stroke: var(--honest); stroke-width: 1.4; }
+.k-faulty { color: var(--faulty); }
+svg.dg .s-faulty { stroke: var(--faulty); }
+svg.dg .f-faulty, svg.dg text.t-faulty, svg.dg tspan.t-faulty { fill: var(--faulty); }
+svg.dg .tint-faulty { fill: var(--faulty); fill-opacity: 0.10; }
+svg.dg .qfill-faulty { fill: var(--faulty); fill-opacity: 0.08; stroke: var(--faulty); stroke-width: 1.4; }
+</style>
+</head>
+<body>
+<svg class="dg defs" aria-hidden="true" focusable="false"><defs><marker id="ah-fg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fg"/></marker><marker id="ah-time" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-time"/></marker><marker id="ah-goal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-goal"/></marker><marker id="ah-prop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-prop"/></marker><marker id="ah-vote" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-vote"/></marker><marker id="ah-fin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fin"/></marker><marker id="ah-ntz" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-ntz"/></marker><marker id="ah-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-state"/></marker><marker id="ah-view" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-view"/></marker><marker id="ah-pend" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-pend"/></marker><marker id="ah-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-model"/></marker><marker id="ah-honest" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-honest"/></marker><marker id="ah-faulty" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-faulty"/></marker></defs></svg>
+<header class="top"><span class="site">Simplex in TLA+, explained</span><nav aria-label="Documents"><a href="model.html">Protocol and model</a> · <a href="consistency.html">Consistency proof</a> · <span class="here">Liveness proofs</span></nav></header>
+<main>
+<h1>Liveness proofs</h1>
+<p class="lead">This document explains the machine-checked proofs of the time bounds of Simplex: after GST, each honest process soon enters the next iteration, and a transaction soon gets into the outputs. It uses the partially synchronous model of <a class="sr" href="model.html">the model document</a>.</p>
+
+<nav class="toc" aria-label="Contents"><h2>Contents</h2><ul><li><a href="#plan">The theorems and the plan of the proof</a><ul><li><a href="#terms">Executions and time bounds</a></li><li><a href="#end">The end of a time</a></li><li><a href="#invariants">Two invariants of the clock and the entries</a></li></ul></li><li><a href="#partA">Part A: the iterations after GST</a><ul><li><a href="#p1">P1. Synchronized iterations (Lemma 4)</a></li><li><a href="#p2">P2. An honest leader: the next iteration (Lemma 5, subclaim 1)</a></li><li><a href="#p3">P3. An honest leader: the finalized block (Lemma 5, subclaim 2)</a></li><li><a href="#p4">P4. A faulty leader (Lemma 6)</a></li></ul></li><li><a href="#partB">Part B: the output gets the transaction</a><ul><li><a href="#p5">P5. The proposal of an honest leader</a></li></ul></li><li><a href="#partC">Part C: the theorems</a><ul><li><a href="#p6">P6. Optimistic confirmation time (Theorem 3)</a></li><li><a href="#p7">P7. Worst-case confirmation time (Theorem 4, one schedule)</a></li><li><a href="#p8">P8. Theorem 5 for one schedule</a></li><li><a href="#p9">P9. The forms with ◇</a></li></ul></li><li><a href="#differences">Differences from the paper</a></li><li><a href="#appendix">Appendix: names in the TLA+ files</a></li></ul></nav>
+
+<h2 id="plan">The theorems and the plan of the proof</h2>
+
+<p>Simplex has a liveness property in the partially synchronous model. Let a transaction <span class="m">tx</span> be pending at each <a class="term" href="model.html#def-honest">honest</a> process. Then soon after GST, each honest process has an output that contains <span class="m">tx</span>. Three theorems give bounds of this time:</p>
+
+<ul>
+<li>Theorem 3: with no <a class="term" href="model.html#def-faulty">faulty</a> process, the bound is <span class="m">5<var>δ</var></span>.</li>
+<li>Theorem 4: the bound is <span class="m">4<var>δ</var> + <var>k</var>(3Δ + <var>δ</var>)</span>, when one of the next <span class="m"><var>k</var></span> <a class="term" href="model.html#def-leader">leaders</a> is honest.</li>
+<li>Theorem 5: the bound is <span class="m">3<var>δ</var> + <var>X</var>(3Δ + <var>δ</var>)</span> after the entry into an iteration, when the first honest leader comes <span class="m"><var>X</var></span> <a class="term" href="model.html#def-iterations">iterations</a> later.</li>
+</ul>
+
+<p>This document proves each bound for one schedule of the leaders. The TLA+ proofs do not give the probability that the leaders give a small <span class="m"><var>k</var></span> or <span class="m"><var>X</var></span>. Only the Lean proofs of Simplex count the schedules.</p>
+
+<p>The proof has nine claims in three parts:</p>
+
+<ul>
+<li><a class="sr" href="#partA">Part A</a> has four claims about the iterations. <a class="sr" href="#p1">P1</a> is Lemma 4: the honest processes enter an iteration at most <span class="m"><var>δ</var></span> apart. <a class="sr" href="#p2">P2</a> and <a class="sr" href="#p3">P3</a> are Lemma 5, about an honest leader. <a class="sr" href="#p4">P4</a> is Lemma 6, about a faulty leader.</li>
+<li><a class="sr" href="#partB">Part B</a> has <a class="sr" href="#p5">P5</a>: the output gets the transaction when an honest leader proposes it.</li>
+<li><a class="sr" href="#partC">Part C</a> has the three theorems <a class="sr" href="#p6">P6</a>, <a class="sr" href="#p7">P7</a>, and <a class="sr" href="#p8">P8</a>, and <a class="sr" href="#p9">P9</a> gives their forms with <span class="m"><span class="op">◇</span></span>.</li>
+</ul>
+
+<figure id="fig-liveness_claims"><div class="fig-scroll"><svg class="dg" viewBox="0 0 1282 316" width="1282" height="316" role="img" aria-label="The claims of the liveness proof. P2 and P4 use P1, P3 uses P2, and P5 uses P3. The three theorems use P5, and P7 and P8 use P4. P9 uses the three theorems. The figure has no arrow for the other uses of P1 and P2."><rect x="16.0" y="102.0" width="150" height="62" class="box s-fg" rx="6"/><text x="26.0" y="121.0" class="bold">P1</text><text x="26.0" y="139.0" class="small">synchronized</text><text x="26.0" y="155.0" class="small">iterations (Lemma 4)</text><rect x="236.0" y="58.0" width="150" height="62" class="box s-fg" rx="6"/><text x="246.0" y="77.0" class="bold">P2</text><text x="246.0" y="95.0" class="small">honest leader:</text><text x="246.0" y="111.0" class="small">next iteration</text><rect x="236.0" y="146.0" width="150" height="62" class="box s-fg" rx="6"/><text x="246.0" y="165.0" class="bold">P4</text><text x="246.0" y="183.0" class="small">faulty leader</text><text x="246.0" y="199.0" class="small">(Lemma 6)</text><rect x="456.0" y="102.0" width="150" height="62" class="box s-fg" rx="6"/><text x="466.0" y="121.0" class="bold">P3</text><text x="466.0" y="139.0" class="small">honest leader:</text><text x="466.0" y="155.0" class="small">finalized block</text><rect x="676.0" y="102.0" width="150" height="62" class="box s-fg" rx="6"/><text x="686.0" y="121.0" class="bold">P5</text><text x="686.0" y="139.0" class="small">the output</text><text x="686.0" y="155.0" class="small">has the transaction</text><rect x="896.0" y="14.0" width="150" height="62" class="box s-fg" rx="6"/><text x="906.0" y="33.0" class="bold">P6</text><text x="906.0" y="51.0" class="small">Theorem 3</text><rect x="896.0" y="102.0" width="150" height="62" class="box s-fg" rx="6"/><text x="906.0" y="121.0" class="bold">P7</text><text x="906.0" y="139.0" class="small">Theorem 4,</text><text x="906.0" y="155.0" class="small">one schedule</text><rect x="896.0" y="190.0" width="150" height="62" class="box s-fg" rx="6"/><text x="906.0" y="209.0" class="bold">P8</text><text x="906.0" y="227.0" class="small">Theorem 5,</text><text x="906.0" y="243.0" class="small">one schedule</text><rect x="1116.0" y="102.0" width="150" height="62" class="box s-goal" rx="6"/><text x="1126.0" y="121.0" class="bold t-goal">P9</text><text x="1126.0" y="139.0" class="small">the ◇ forms</text><path d="M167.0,127.0 H197.0 V89.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,89.0 H413.0 V133.0 H454.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,139.0 H205.0 V177.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M607.0,133.0 H674.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M827.0,121.0 H845.0 V45.0 H894.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,171.0 H421.0 V262 H853.0 V139.0 H894.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M827.0,133.0 H861.0 V127.0 H894.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,183.0 H429.0 V272 H869.0 V227.0 H894.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M827.0,145.0 H877.0 V215.0 H894.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M1047.0,45.0 H1073.0 V121.0 H1114.0" class="msgline s-goal" marker-end="url(#ah-goal)"/><path d="M1047.0,133.0 H1114.0" class="msgline s-goal" marker-end="url(#ah-goal)"/><path d="M1047.0,221.0 H1089.0 V145.0 H1114.0" class="msgline s-goal" marker-end="url(#ah-goal)"/><line x1="20" y1="302" x2="42" y2="302" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="48" y="306" class="small">the claim at the head of the arrow uses the other claim</text></svg></div><figcaption><b>Figure 1.</b> This figure shows the claims of the liveness proof. An arrow goes from a claim to each claim whose proof uses it. <a class="sr" href="#p1">P1</a> is also used by <a class="sr" href="#p3">P3</a>, <a class="sr" href="#p5">P5</a>, <a class="sr" href="#p6">P6</a>, and <a class="sr" href="#p7">P7</a>, and <a class="sr" href="#p2">P2</a> is also used by <a class="sr" href="#p6">P6</a>. These uses have no arrow.</figcaption></figure>
+
+<div class="paper"><p>The proof follows Section 3.3 of the paper. Lemma 5 of the paper has two claims. The second claim is false as the paper states it, and <a class="sr" href="#p3">P3</a> repairs it. Theorem 5 of the paper is also false as it states it, and <a class="sr" href="#p8">P8</a> has a new hypothesis.</p></div>
+
+<h3 id="terms">Executions and time bounds</h3>
+
+<p>The liveness claims are about the <a class="term" href="model.html#def-execution">executions</a> that satisfy <span class="m"><var>Spec</var><sub>PS</sub></span>, the specification of the partially synchronous model <span class="src-ref">[<a class="src-row" href="#src-1" title="PSSpec, SimplexPartialSync.tla:134">tla:1</a>]</span>. An execution <span class="m"><var>ρ</var></span> is an infinite sequence of states <span class="m"><var>ρ</var><sub>0</sub>, <var>ρ</var><sub>1</sub>, …</span>. Each state of such an execution is <a class="term" href="model.html#def-reachable">reachable</a>. For a variable <span class="m"><var>x</var></span> and a state <span class="m"><var>s</var></span>, <span class="m"><var>x</var>[<var>s</var>]</span> is the value of <span class="m"><var>x</var></span> in <span class="m"><var>s</var></span>.</p>
+
+<p>The specification has no fairness condition. An execution can stop the clock, for example with Deliver <a class="term" href="model.html#def-step">steps</a> for ever. Thus each time bound has a weak form, which is true also when the clock stops:</p>
+
+<div class="stmt" id="by"><div class="stmt-label">Definition<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-2" title="PendingBy, SimplexPartialSync.tla:204">tla:2</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">by <var>τ</var> : <var>P</var></span> <span class="mpart">≡</span> <span class="mpart"><span class="k-model"><var>now</var></span> &gt; <var>τ</var></span> <span class="mpart">⇒</span> <span class="mpart"><var>P</var></span></span></div>
+<p>A property <span class="m"><var>P</var></span> holds <dfn id="def-by-the-time">by the time</dfn> <span class="m"><var>τ</var></span> in a state when <span class="m"><var>P</var></span> holds in it or its clock is at most <span class="m"><var>τ</var></span>. A claim <span class="m"><span class="op">□</span> (by <var>τ</var> : <var>P</var>)</span> says that <span class="m"><var>P</var></span> holds in each state of the execution with a clock above <span class="m"><var>τ</var></span>.</p></div></div>
+
+<p class="spec">The TLA+ files write each time bound as the formula <span class="m"><var>τ</var> &lt; <span class="k-model"><var>now</var></span> ⇒ <var>P</var></span>, for example in the hypothesis <code>PendingBy</code> of Theorems 3 and 4.</p>
+
+<p>If the clock never passes <span class="m"><var>τ</var></span>, then each property holds by the time <span class="m"><var>τ</var></span>. <a class="sr" href="#p9">P9</a> removes this case with one more hypothesis. An execution is <dfn id="def-non-zeno">non-Zeno</dfn> when its clock passes each time: for each number <span class="m"><var>τ</var></span>, <span class="m"><span class="op">◇</span> (<span class="k-model"><var>now</var></span> &gt; <var>τ</var>)</span> <span class="src-ref">[<a class="src-row" href="#src-3" title="NonZeno, SimplexPartialSyncLivenessEventually.tla:16">tla:3</a>]</span>. The formula <span class="m"><span class="op">◇</span> <var>P</var></span> reads “eventually <span class="m"><var>P</var></span>”: some state of the execution satisfies <span class="m"><var>P</var></span>.</p>
+
+<figure id="fig-by_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 186" width="720" height="186" role="img" aria-label="A property that holds by the time τ. Before the clock passes τ, the property can be false. In each state with a clock above τ, the property is true."><line x1="400" y1="32" x2="400" y2="92" class="s-time dash"/><text x="400" y="26" text-anchor="middle" class="small t-time">τ</text><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">property P</text><circle cx="280" cy="54" r="5" class="f-fg"/><text x="280" y="42" text-anchor="middle" class="small t-fg">can be false</text><line x1="407" y1="70" x2="686" y2="70" class="msgline s-goal" marker-end="url(#ah-goal)"/><text x="545.0" y="84" text-anchor="middle" class="small t-goal">true in each state with now &gt; τ</text><line x1="150" y1="98" x2="700" y2="98" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="180" y1="93" x2="180" y2="103" class="s-time msgline"/><text x="180" y="117" text-anchor="middle" class="small t-time">0</text><line x1="400" y1="93" x2="400" y2="103" class="s-time msgline"/><text x="400" y="117" text-anchor="middle" class="small t-time">τ</text><text x="700" y="89" text-anchor="end" class="small muted">time</text><line x1="20" y1="174" x2="42" y2="174" class="msgline s-goal" marker-end="url(#ah-goal)"/><text x="48" y="178" class="small">the property holds</text></svg></div><figcaption><b>Figure 2.</b> This figure shows a property that holds by the time <span class="m"><var>τ</var></span>. The property must hold in each state after the clock passes <span class="m"><var>τ</var></span>. Before that, it can be false.</figcaption></figure>
+
+<p>The claims also talk about the entry times. For a process <span class="m"><var>p</var></span> and an iteration <span class="m"><var>h</var></span>, <span class="m"><span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>h</var>) ≤ <var>t</var></span> means that <span class="m"><var>p</var></span> entered <span class="m"><var>h</var></span> at a time <span class="m"><var>e</var> ≤ <var>t</var></span> <span class="src-ref">[<a class="src-row" href="#src-4" title="EnteredBy, SimplexPartialSync.tla:151">tla:4</a>]</span>. A state where <span class="m"><var>p</var></span> did not enter <span class="m"><var>h</var></span> has no value of <span class="m"><span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>h</var>)</span>, and there the formula is false. Each step keeps each entry time <span class="src-ref">[<a class="src-row" href="#src-5" title="EnteredPersists, SimplexPartialSyncLivenessBase.tla:104">tla:5</a>]</span>.</p>
+
+<h3 id="end">The end of a time</h3>
+
+<p>Each claim of <a class="sr" href="#p1">P1</a>, <a class="sr" href="#p2">P2</a>, <a class="sr" href="#p3">P3</a>, and <a class="sr" href="#p4">P4</a> has the form of an invariant of <span class="m"><var>Spec</var><sub>PS</sub></span>, and its proof is an induction on the <a class="term" href="model.html#def-step">steps</a>. <a class="sr" href="#p6">P6</a>, <a class="sr" href="#p7">P7</a>, and <a class="sr" href="#p8">P8</a> use such claims in a state where the clock is above the bound. The step from a state <span class="m"><var>s</var></span> to a state <span class="m"><var>s</var>′</span> keeps the clock, or it is a Tick step <span class="src-ref">[<a class="src-row" href="#src-6" title="StepOrTick, SimplexPartialSyncLivenessBase.tla:86">tla:6</a>]</span>. A Tick step adds 1 to the clock and changes no other variable.</p>
+
+<p>Let a claim have the bound <span class="m"><var>τ</var></span>, and let a step go from <span class="m"><var>s</var></span> to <span class="m"><var>s</var>′</span> with <span class="m"><span class="k-model"><var>now</var></span>[<var>s</var>′] &gt; <var>τ</var></span>. Two cases are possible:</p>
+
+<ul>
+<li>If <span class="m"><span class="k-model"><var>now</var></span>[<var>s</var>] &gt; <var>τ</var></span>, the claim holds in <span class="m"><var>s</var></span>. The claims are about entry times, sent messages, and <a class="term" href="model.html#def-view">views</a>. No step removes a sent message, an entry time, or a message of a view, so the claim stays true.</li>
+<li>If not, the step is the Tick step from <span class="m"><var>τ</var></span> to <span class="m"><var>τ</var> + 1</span>. The state <span class="m"><var>s</var></span> is the <dfn id="def-end-of-the-time">end of the time</dfn> <span class="m"><var>τ</var></span>, and <span class="m"><var>s</var>′</span> has the same values in each variable other than <span class="m"><span class="k-model"><var>now</var></span></span>.</li>
+</ul>
+
+<p>Thus each proof shows the claim at the end of <span class="m"><var>τ</var></span>. The condition of Tick is true there <span class="src-ref">[<a class="src-row" href="#src-7" title="TickGuard, SimplexPartialSync.tla:72">tla:7</a>]</span>, and it gives two facts:</p>
+
+<ul>
+<li>Each <a class="term" href="model.html#def-honest">honest</a> process has each message whose deadline is at most <span class="m"><var>τ</var></span> <span class="src-ref">[<a class="src-row" href="#src-8" title="DeliveredBy, SimplexPartialSyncLivenessBase.tla:128">tla:8</a>]</span>.</li>
+<li>No honest process can do a CheckProposal, FireTimer, or NextIteration step <span class="src-ref">[<a class="src-row" href="#src-9" title="CanStep, SimplexPartialSync.tla:62">tla:9</a>]</span>. In particular, no <a class="term" href="model.html#def-notarized-blockchain">notarized blockchain</a> in the view of an honest process <span class="m"><var>p</var></span> has a height of <span class="m"><span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span> or more <span class="src-ref">[<a class="src-row" href="#src-10" title="NoStepIteration, SimplexPartialSyncLivenessBase.tla:144">tla:10</a>]</span>. Also, the timer of each honest process with an expiry time at most <span class="m"><var>τ</var></span> fired.</li>
+</ul>
+
+<h3 id="invariants">Two invariants of the clock and the entries</h3>
+
+<p>The proofs use two invariants of the partially synchronous model. The first invariant, <dfn id="def-timeinv">TimeInv</dfn>, gives facts about the clock <span class="src-ref">[<a class="src-row" href="#src-11" title="TimeInv, SimplexPartialSyncLivenessTime.tla:55">tla:11</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-12" title="TimeInvariant, SimplexPartialSyncLivenessTime.tla:505">tla:12</a>]</span>. Each send time is at most <span class="m"><span class="k-model"><var>now</var></span></span>. The timer of a process expires <span class="m">3Δ</span> after its entry into its iteration. Each process entered each iteration from 1 up to its own, and a higher iteration has a later or equal entry time. The second invariant, <dfn id="def-entryinv">EntryInv</dfn>, gives the messages that a process sends when it enters an iteration <span class="m"><var>h</var></span> at the time <span class="m"><var>e</var></span> <span class="src-ref">[<a class="src-row" href="#src-13" title="EntryInv, SimplexPartialSyncLivenessInv.tla:17">tla:13</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-14" title="EntryInvariant, SimplexPartialSyncLivenessInv.tla:338">tla:14</a>]</span>:</p>
+
+<ol>
+<li>If <span class="m"><var>h</var> ≥ 2</span>, the process sent a <a class="term" href="model.html#def-notarized-blockchain">notarized blockchain</a> of height <span class="m"><var>h</var> − 1</span>, at a time at most <span class="m"><var>e</var></span>.</li>
+<li>If the process is the <a class="term" href="model.html#def-honest">honest</a> <a class="term" href="model.html#def-leader">leader</a> <span class="m"><var>L</var><sub><var>h</var></sub></span>, it sent its proposal for <span class="m"><var>h</var></span> at the time <span class="m"><var>e</var></span>.</li>
+<li>If the process entered <span class="m"><var>h</var> + 1</span> at <span class="m"><var>e</var>′ &lt; <var>e</var> + 3Δ</span>, it sent <span class="m">⟨<span class="k-fin"><span class="msg">finalize</span></span>, <var>h</var>⟩</span> at a time at most <span class="m"><var>e</var>′</span>.</li>
+</ol>
+
+<p>EntryInv (3) holds because the timer of <span class="m"><var>h</var></span> expires at <span class="m"><var>e</var> + 3Δ</span>, so it did not fire before <span class="m"><var>e</var>′</span>. NextIteration then sends the finalize vote. The proofs also use one more fact: each process entered iteration 1 at the time 0 <span class="src-ref">[<a class="src-row" href="#src-15" title="EntryOne, SimplexPartialSyncLivenessBase.tla:46">tla:15</a>]</span>.</p>
+
+<p class="spec">The proofs use these invariants and the invariants of the asynchronous model with this fact in one invariant <span class="src-ref">[<a class="src-row" href="#src-16" title="CoreInv, SimplexPartialSyncLivenessBase.tla:60">tla:16</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-17" title="CoreInvariant, SimplexPartialSyncLivenessBase.tla:62">tla:17</a>]</span>.</p>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A time bound in the weak form is true in each <a class="term" href="model.html#def-execution">execution</a>. The execution decides how much time passes, and the claims say what is true when the clock passes a time.</li><li>Each proof of a time bound shows the claim at the <a class="term" href="#def-end-of-the-time">end of the time</a>. There, the condition of Tick says that the deliveries and the <a class="term" href="model.html#def-step">steps</a> of the honest processes are done.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="partA">Part A: the iterations after GST</h2>
+
+<h3 id="p1">P1. Synchronized iterations (Lemma 4)</h3>
+
+<p>Let the <a class="term" href="model.html#def-honest">honest</a> process <span class="m"><var>p</var></span> enter the iteration <span class="m"><var>h</var></span> at the time <span class="m"><var>e</var></span>. Then each honest process entered <span class="m"><var>h</var></span> <a class="term" href="#def-by-the-time">by the time</a> <span class="m">max(GST, <var>e</var> + <var>δ</var>)</span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-18" title="Lemma4SyncIterations, SimplexPartialSync.tla:161">tla:18</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-19" title="Lemma4Inv, SimplexPartialSyncLivenessLemma4.tla:176">tla:19</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var> ∈ HP,</span> <span class="mpart"><var>h</var> :</span> <span class="mpart">by <var>τ</var> :</span> <span class="mpart">∀ <var>q</var> ∈ HP :</span> <span class="mpart"><span class="k-model"><var>enteredAt</var><sub><var>q</var></sub></span>(<var>h</var>) ≤ <var>τ</var>),</span> <span class="mpart">with</span> <span class="mpart"><var>τ</var> = max(GST, <span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>h</var>) + <var>δ</var>)</span></span></div>
+<p>For each honest process <span class="m"><var>p</var></span> and each iteration <span class="m"><var>h</var></span> that <span class="m"><var>p</var></span> entered, let <span class="m"><var>τ</var> = max(GST, <span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>h</var>) + <var>δ</var>)</span>. Then by <span class="m"><var>τ</var></span>, each honest process entered <span class="m"><var>h</var></span> at a time at most <span class="m"><var>τ</var></span>.</p></div></div>
+
+<figure id="fig-lemma4_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 248" width="720" height="248" role="img" aria-label="P1 on a time axis. A process p enters h at e, by t. It forwards a notarized blockchain of height h − 1. Each honest process q has it by max(GST, t + δ), and q entered h by then."><line x1="200" y1="32" x2="200" y2="154" class="s-time dash"/><text x="200" y="26" text-anchor="middle" class="small t-time">GST</text><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">p</text><circle cx="270" cy="54" r="5" class="f-fg"/><text x="270" y="42" text-anchor="middle" class="small t-fg">enters h</text><line x1="277" y1="70" x2="556" y2="70" class="msgline s-ntz" marker-end="url(#ah-ntz)"/><text x="415.0" y="84" text-anchor="middle" class="small t-ntz">notarized blockchain, deadline ≤ max(GST, t + δ)</text><line x1="150" y1="116" x2="700" y2="116" class="lane"/><text x="138" y="120" text-anchor="end" class="bold">each honest q</text><polygon points="560,108 568,116 560,124 552,116" class="f-goal"/><text x="560" y="102" text-anchor="middle" class="small t-goal bold">entered h</text><line x1="150" y1="160" x2="700" y2="160" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="200" y1="155" x2="200" y2="165" class="s-time msgline"/><text x="200" y="179" text-anchor="middle" class="small t-time">GST</text><line x1="270" y1="155" x2="270" y2="165" class="s-time msgline"/><text x="270" y="179" text-anchor="middle" class="small t-time">e</text><line x1="400" y1="155" x2="400" y2="165" class="s-time msgline"/><text x="400" y="179" text-anchor="middle" class="small t-time">t</text><line x1="560" y1="155" x2="560" y2="165" class="s-time msgline"/><text x="560" y="179" text-anchor="middle" class="small t-time">t + δ</text><text x="700" y="151" text-anchor="end" class="small muted">time</text><circle cx="31" cy="236" r="5" class="f-fg"/><text x="48" y="240" class="small">event</text><line x1="91" y1="236" x2="113" y2="236" class="msgline s-ntz" marker-end="url(#ah-ntz)"/><text x="119" y="240" class="small">message until its deadline</text><polygon points="303,230 309,236 303,242 297,236" class="f-goal"/><text x="320" y="240" class="small">the claim</text></svg></div><figcaption><b>Figure 3.</b> This figure shows P1 when <span class="m"><var>t</var> + <var>δ</var></span> is after GST. The process <span class="m"><var>p</var></span> enters <span class="m"><var>h</var></span> at <span class="m"><var>e</var></span> and forwards a <a class="term" href="model.html#def-notarized-blockchain">notarized blockchain</a>. Each honest process has it by <span class="m"><var>t</var> + <var>δ</var></span>, and it then entered <span class="m"><var>h</var></span>.</figcaption></figure>
+
+<p class="spec">The core form of P1 has each process <span class="m"><var>p</var></span> and each time <span class="m"><var>t</var></span> with <span class="m"><span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>h</var>) ≤ <var>t</var></span>, and the bound <span class="m"><var>τ</var> = max(GST, <var>t</var> + <var>δ</var>)</span> <span class="src-ref">[<a class="src-row" href="#src-20" title="L4Core, SimplexPartialSyncLivenessLemma4.tla:19">tla:20</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-21" title="L4CoreInv, SimplexPartialSyncLivenessLemma4.tla:110">tla:21</a>]</span>. The other proofs cite the core form. The proof below is the <a class="term" href="model.html#def-step">step</a> of its induction <span class="src-ref">[<a class="src-row" href="#src-22" title="L4Step, SimplexPartialSyncLivenessLemma4.tla:25">tla:22</a>]</span>.</p>
+
+<div class="paper"><p>Lemma 4 of the paper is about an honest process <span class="m"><var>p</var></span>, as P1. The core form is true for each process <span class="m"><var>p</var></span>, because a <a class="term" href="model.html#def-faulty">faulty</a> process has no entry other than the entry into iteration 1.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>The <a class="term" href="#def-end-of-the-time">end of the time</a> <span class="m"><var>τ</var></span>: each honest process has each message with a deadline at most <span class="m"><var>τ</var></span>, and no honest process can do a NextIteration step. <a class="back" href="#end" aria-label="Go to the definition">↩</a></li><li>NextIteration needs a notarized blockchain of height <span class="m"><span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span> in <span class="m"><span class="k-view"><var><a class="term" href="model.html#def-view">view</a></var><sub><var>p</var></sub></span></span>. <a class="back" href="model.html#rules" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> At the end of <span class="m"><var>τ</var></span>, each honest process has the notarized blockchain that <span class="m"><var>p</var></span> forwarded. A process below <span class="m"><var>h</var></span> could then enter the next iteration, which the condition of Tick excludes.</p>
+<div class="step" id="p1-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to assume
+<span class="hyp" id="p1-H1"><span class="hyp-name">H1:</span> <span class="m"><var>ρ</var><sub><var>j</var></sub></span> is the end of the time <span class="m"><var>τ</var> = max(GST, <var>t</var> + <var>δ</var>)</span>,</span>
+<span class="hyp" id="p1-H2"><span class="hyp-name">H2:</span> <span class="m"><span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>h</var>)[<var>ρ</var><sub><var>j</var></sub>] = <var>e</var></span> with <span class="m"><var>e</var> ≤ <var>t</var></span>,</span>
+and prove <span class="m"><span class="k-model"><var>enteredAt</var><sub><var>q</var></sub></span>(<var>h</var>)[<var>ρ</var><sub><var>j</var></sub>] ≤ <var>τ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By the induction of the end of a time. The Tick step after <span class="m"><var>ρ</var><sub><var>j</var></sub></span> does not change the entry times.</div>
+</div></div>
+<div class="step" id="p1-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><span class="k-state"><var>iteration</var><sub><var>q</var></sub></span>[<var>ρ</var><sub><var>j</var></sub>] ≥ <var>h</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> Then <span class="m"><var>q</var></span> entered <span class="m"><var>h</var></span> at a time at most <span class="m"><span class="k-model"><var>now</var></span>[<var>ρ</var><sub><var>j</var></sub>] = <var>τ</var></span>, by <a class="term" href="#def-timeinv">TimeInv</a>.</div>
+</div></div>
+<details class="step" id="p1-3" open><summary><span class="step-num">3.</span><span class="step-claim"><span class="kw">Case</span>: <span class="m"><span class="k-state"><var>iteration</var><sub><var>q</var></sub></span>[<var>ρ</var><sub><var>j</var></sub>] &lt; <var>h</var></span>.</span></summary><div class="step-sub"><div class="step" id="p1-3-1"><span class="step-num">3.1.</span><div class="step-body"><div class="step-claim"><span class="m"><var>h</var> ≥ 2</span>.</div><div class="pf"><span class="pf-label">Proof:</span> Each iteration is at least 1.</div>
+</div></div>
+<div class="step" id="p1-3-2"><span class="step-num">3.2.</span><div class="step-body"><div class="step-claim"><span class="m"><var>p</var></span> sent a message <span class="m">⟨<span class="k-ntz"><span class="msg">notarized</span></span>, <var>c</var>, <var>S</var>⟩</span> with a notarized blockchain <span class="m"><var>c</var></span> of height <span class="m"><var>h</var> − 1</span>, at a time at most <span class="m"><var>e</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p1-H2">H2</a>, <a class="sr" href="#p1-3-1">3.1</a>, and <a class="term" href="#def-entryinv">EntryInv</a> (1).</div>
+</div></div>
+<div class="step" id="p1-3-3"><span class="step-num">3.3.</span><div class="step-body"><div class="step-claim"><span class="m"><span class="k-view"><var>view</var><sub><var>q</var></sub></span></span> has this message, and <span class="m"><var>c</var></span> is a notarized blockchain in <span class="m"><span class="k-view"><var>view</var><sub><var>q</var></sub></span></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The deadline of the message is at most <span class="m">max(GST, <var>e</var> + <var>δ</var>) ≤ <var>τ</var></span>. By <a class="sr" href="#p1-H1">H1</a>, <span class="m"><var>q</var></span> received it. Deliver adds the votes in <span class="m"><var>S</var></span> to <span class="m"><span class="k-view"><var>view</var><sub><var>q</var></sub></span></span> <span class="src-ref">[<a class="src-row" href="#src-23" title="ForwardedChain, SimplexPartialSyncLivenessBase.tla:178">tla:23</a>]</span>.</div>
+</div></div>
+<div class="step" id="p1-3-4"><span class="step-num">3.4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p1-3-3">3.3</a>, the first <span class="m"><span class="k-state"><var>iteration</var><sub><var>q</var></sub></span> + 1</span> <a class="term" href="model.html#def-block">blocks</a> of <span class="m"><var>c</var></span> are a notarized blockchain of height <span class="m"><span class="k-state"><var>iteration</var><sub><var>q</var></sub></span></span> in <span class="m"><span class="k-view"><var>view</var><sub><var>q</var></sub></span></span>. Thus <span class="m"><var>q</var></span> can do a NextIteration step, and <a class="sr" href="#p1-H1">H1</a> excludes this. The case is not possible.</div>
+</div></div>
+</div></details>
+<div class="step" id="p1-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> The cases <a class="sr" href="#p1-2">2</a> and <a class="sr" href="#p1-3">3</a> cover all the cases.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The forwarded notarized blockchain is the reason for the bound. A process that enters an iteration sends the proof that it can enter, and each honest process gets it by its deadline.</li><li>The proof uses no fact about <span class="m"><var>p</var></span> other than its entry. Thus P1 holds when <span class="m"><var>p</var></span> is honest and when <span class="m"><var>p</var></span> is faulty.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="p2">P2. An honest leader: the next iteration (Lemma 5, subclaim 1)</h3>
+
+<p>Let the <a class="term" href="model.html#def-leader">leader</a> <span class="m"><var>L</var><sub><var>h</var></sub></span> be <a class="term" href="model.html#def-honest">honest</a>, and let it enter <span class="m"><var>h</var></span> at the time <span class="m"><var>e</var></span>. Let <span class="m"><var>t</var></span> be the later of <span class="m"><var>e</var></span> and <span class="m">GST + 1</span>. Then each honest process entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + 2<var>δ</var></span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-24" title="Lemma5aNextIteration, SimplexPartialSync.tla:169">tla:24</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-25" title="Lemma5aInv, SimplexPartialSyncLivenessLemma5a.tla:489">tla:25</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (<var>L</var><sub><var>h</var></sub> ∈ HP</span> <span class="mpart">⇒</span> <span class="mpart">by <var>t</var> + 2<var>δ</var> :</span> <span class="mpart">∀ <var>q</var> ∈ HP :</span> <span class="mpart"><span class="k-model"><var>enteredAt</var><sub><var>q</var></sub></span>(<var>h</var> + 1) ≤ <var>t</var> + 2<var>δ</var>),</span> <span class="mpart">with</span> <span class="mpart"><var>t</var> = max(<span class="k-model"><var>enteredAt</var><sub><var>L</var><sub><var>h</var></sub></span></sub>(<var>h</var>), GST + 1)</span></span></div>
+<p>Let the honest leader of <span class="m"><var>h</var></span> enter <span class="m"><var>h</var></span>, and let <span class="m"><var>t</var></span> be the first time after GST by which it entered <span class="m"><var>h</var></span>. Then by <span class="m"><var>t</var> + 2<var>δ</var></span>, each honest process entered <span class="m"><var>h</var> + 1</span> at a time at most <span class="m"><var>t</var> + 2<var>δ</var></span>.</p></div></div>
+
+<figure id="fig-lemma5a_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 248" width="720" height="248" role="img" aria-label="P2 on a time axis. The honest leader enters h at e, by t, after GST. Its proposal arrives by t + δ, the honest processes vote for its block, and each honest process entered h + 1 by t + 2δ."><line x1="190" y1="32" x2="190" y2="154" class="s-time dash"/><text x="190" y="26" text-anchor="middle" class="small t-time">GST</text><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">Lₕ, honest</text><circle cx="260" cy="54" r="5" class="f-prop"/><text x="260" y="42" text-anchor="middle" class="small t-prop">enters h, proposes</text><line x1="267" y1="70" x2="446" y2="70" class="msgline s-prop" marker-end="url(#ah-prop)"/><text x="355.0" y="84" text-anchor="middle" class="small t-prop">proposal, by t + δ</text><line x1="150" y1="116" x2="700" y2="116" class="lane"/><text x="138" y="120" text-anchor="end" class="bold">each honest q</text><circle cx="450" cy="116" r="5" class="f-vote"/><text x="450" y="104" text-anchor="middle" class="small t-vote">votes, or is in h + 1</text><line x1="457" y1="132" x2="566" y2="132" class="msgline s-vote" marker-end="url(#ah-vote)"/><text x="510.0" y="146" text-anchor="middle" class="small t-vote">votes, by t + 2δ</text><polygon points="570,108 578,116 570,124 562,116" class="f-goal"/><text x="570" y="102" text-anchor="middle" class="small t-goal bold">entered h + 1</text><line x1="150" y1="160" x2="700" y2="160" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="190" y1="155" x2="190" y2="165" class="s-time msgline"/><text x="190" y="179" text-anchor="middle" class="small t-time">GST</text><line x1="260" y1="155" x2="260" y2="165" class="s-time msgline"/><text x="260" y="179" text-anchor="middle" class="small t-time">e</text><line x1="330" y1="155" x2="330" y2="165" class="s-time msgline"/><text x="330" y="179" text-anchor="middle" class="small t-time">t</text><line x1="450" y1="155" x2="450" y2="165" class="s-time msgline"/><text x="450" y="179" text-anchor="middle" class="small t-time">t + δ</text><line x1="570" y1="155" x2="570" y2="165" class="s-time msgline"/><text x="570" y="179" text-anchor="middle" class="small t-time">t + 2δ</text><text x="700" y="151" text-anchor="end" class="small muted">time</text><circle cx="31" cy="236" r="5" class="f-prop"/><text x="48" y="240" class="small">proposal</text><circle cx="120" cy="236" r="5" class="f-vote"/><text x="137" y="240" class="small">vote</text><polygon points="184,230 190,236 184,242 178,236" class="f-goal"/><text x="201" y="240" class="small">the claim</text></svg></div><figcaption><b>Figure 4.</b> This figure shows P2. The honest leader proposes when it enters <span class="m"><var>h</var></span>. Each honest process has the proposal by <span class="m"><var>t</var> + <var>δ</var></span> and votes for its <a class="term" href="model.html#def-block">block</a>. Each honest process has the votes by <span class="m"><var>t</var> + 2<var>δ</var></span>.</figcaption></figure>
+
+<p class="spec">The core form of P2 has each time <span class="m"><var>t</var> ≥ GST</span> with <span class="m"><span class="k-model"><var>enteredAt</var><sub><var>L</var><sub><var>h</var></sub></span></sub>(<var>h</var>) ≤ <var>t</var></span> <span class="src-ref">[<a class="src-row" href="#src-26" title="L5aCore, SimplexPartialSyncLivenessLemma5a.tla:332">tla:26</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-27" title="L5aCoreInv, SimplexPartialSyncLivenessLemma5a.tla:463">tla:27</a>]</span>. A larger <span class="m"><var>t</var></span> gives a weaker claim, so the claim above is the strongest instance. The proof below is the <a class="term" href="model.html#def-step">step</a> of the induction <span class="src-ref">[<a class="src-row" href="#src-28" title="L5aStep, SimplexPartialSyncLivenessLemma5a.tla:346">tla:28</a>]</span>.</p>
+
+<div class="paper"><p>The paper proves Lemma 5 with two subclaims. P2 is subclaim 1, and <a class="sr" href="#p3">P3</a> is subclaim 2.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="term" href="#def-entryinv">EntryInv</a> (2): the honest leader <span class="m"><var>L</var><sub><var>h</var></sub></span> sent its proposal for <span class="m"><var>h</var></span> when it entered <span class="m"><var>h</var></span>. <a class="back" href="#invariants" aria-label="Go to the definition">↩</a></li><li>CheckProposal votes for the block of a proposal that passes the checks, and NextIteration needs a <a class="term" href="model.html#def-notarized-blockchain">notarized blockchain</a> of height <span class="m"><span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span>. <a class="back" href="model.html#rules" aria-label="Go to the definition">↩</a></li><li>C1 (d): each message of an honest process in the <a class="term" href="model.html#def-view">view</a> of an honest process was sent by its sender. <a class="back" href="consistency.html#c1d" aria-label="Go to the definition">↩</a></li><li>The <a class="term" href="#def-end-of-the-time">end of the time</a> <span class="m"><var>τ</var></span>: each honest process has each message with a deadline at most <span class="m"><var>τ</var></span>, and no honest process can do a CheckProposal or NextIteration step. <a class="back" href="#end" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> At the end of <span class="m"><var>t</var> + <var>δ</var></span>, some honest process is in <span class="m"><var>h</var> + 1</span> or later, or each honest process voted for the block of <span class="m"><var>L</var><sub><var>h</var></sub></span>. In the first case, <a class="sr" href="#p1">P1</a> gives the claim. In the second case, the votes arrive by <span class="m"><var>t</var> + 2<var>δ</var></span>.</p>
+<div class="step" id="p2-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">Let</span> <span class="m"><var>ρ</var><sub><var>j</var><sub>1</sub></sub></span> be the end of <span class="m"><var>t</var> + <var>δ</var></span>, and <span class="m"><var>ρ</var><sub><var>j</var><sub>2</sub></sub></span> the end of <span class="m"><var>t</var> + 2<var>δ</var></span>. It suffices to prove <span class="m"><span class="k-model"><var>enteredAt</var><sub><var>q</var></sub></span>(<var>h</var> + 1)[<var>ρ</var><sub><var>j</var><sub>2</sub></sub>] ≤ <var>t</var> + 2<var>δ</var></span>, with <span class="m">GST ≤ <var>t</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> As in the first step of the proof of <a class="sr" href="#p1">P1</a>.</div>
+</div></div>
+<details class="step" id="p2-2" open><summary><span class="step-num">2.</span><span class="step-claim">In <span class="m"><var>ρ</var><sub><var>j</var><sub>1</sub></sub></span>, some honest process entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + <var>δ</var></span>, or the facts (a) and (b) are true <span class="src-ref">[<a class="src-row" href="#src-29" title="Mid5a, SimplexPartialSyncLivenessLemma5a.tla:22">tla:29</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-30" title="Mid5aInv, SimplexPartialSyncLivenessLemma5a.tla:309">tla:30</a>]</span>. Fact (a): <span class="m"><var>L</var><sub><var>h</var></sub></span> sent a proposal <span class="m">⟨<span class="k-prop"><span class="msg">propose</span></span>, <var>h</var>, <var>c</var>, <var>S</var>⟩</span> at a time at most <span class="m"><var>t</var></span>. Fact (b): each honest process sent a vote for the last block of <span class="m"><var>c</var></span> by <span class="m"><var>t</var> + <var>δ</var></span>.</span></summary><div class="step-sub"><div class="step" id="p2-2-1"><span class="step-num">2.1.</span><div class="step-body"><div class="step-claim">If no honest process is in <span class="m"><var>h</var> + 1</span> or later in <span class="m"><var>ρ</var><sub><var>j</var><sub>1</sub></sub></span>, each honest process is in <span class="m"><var>h</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p1">P1</a>, each honest process entered <span class="m"><var>h</var></span> by <span class="m">max(GST, <var>t</var> + <var>δ</var>) = <var>t</var> + <var>δ</var></span>.</div>
+</div></div>
+<div class="step" id="p2-2-2"><span class="step-num">2.2.</span><div class="step-body"><div class="step-claim">The proposal of (a) exists.</div><div class="pf"><span class="pf-label">Proof:</span> By EntryInv (2).</div>
+</div></div>
+<div class="step" id="p2-2-3"><span class="step-num">2.3.</span><div class="step-body"><div class="step-claim">Each honest process sent the vote of (b).</div><div class="pf"><span class="pf-label">Proof:</span> The deadline of the proposal is at most <span class="m"><var>t</var> + <var>δ</var></span>, so each honest process has it in <span class="m"><var>ρ</var><sub><var>j</var><sub>1</sub></sub></span>. By <a class="sr" href="#p2-2-1">2.1</a>, it can check the proposal unless it already checked one. At the end of <span class="m"><var>t</var> + <var>δ</var></span>, no honest process can do a CheckProposal step. Thus each honest process checked a proposal of <span class="m"><var>h</var></span>. By C1 (d), the proposal that <span class="m"><var>q</var></span> checked was sent by <span class="m"><var>L</var><sub><var>h</var></sub></span>. An honest leader sends one proposal for <span class="m"><var>h</var></span> (see <a href="model.html#rules">the rules</a>), so it is <span class="m"><var>m</var></span>. The proposal of an honest leader passes the checks <span class="src-ref">[<a class="src-row" href="#src-31" title="CheckedInvariant, SimplexAsyncLivenessProposals.tla:280">tla:31</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-32" title="ProposalUniqueInv, SimplexAsyncLivenessProposals.tla:193">tla:32</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-33" title="ProposalInvariant, SimplexAsyncLivenessProposals.tla:104">tla:33</a>]</span>.</div>
+</div></div>
+<div class="step" id="p2-2-4"><span class="step-num">2.4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> If some honest process is in <span class="m"><var>h</var> + 1</span> or later in <span class="m"><var>ρ</var><sub><var>j</var><sub>1</sub></sub></span>, it entered <span class="m"><var>h</var> + 1</span> at a time at most <span class="m"><span class="k-model"><var>now</var></span> = <var>t</var> + <var>δ</var></span>, by <a class="term" href="#def-timeinv">TimeInv</a>. If not, <a class="sr" href="#p2-2-1">2.1</a>, <a class="sr" href="#p2-2-2">2.2</a>, and <a class="sr" href="#p2-2-3">2.3</a> give (a) and (b). A later state keeps the sent messages, their send times, and the entry times, so these facts also hold in <span class="m"><var>ρ</var><sub><var>j</var><sub>2</sub></sub></span>.</div>
+</div></div>
+</div></details>
+<div class="step" id="p2-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: some honest process entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + <var>δ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The time <span class="m"><var>t</var> + <var>δ</var></span> is after GST. By <a class="sr" href="#p1">P1</a>, <span class="m"><var>q</var></span> entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + 2<var>δ</var></span>.</div>
+</div></div>
+<div class="step" id="p2-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: (a) and (b).</div><div class="pf"><span class="pf-label">Proof:</span> The votes of (b) have deadlines at most <span class="m"><var>t</var> + 2<var>δ</var></span>. Thus at the end of <span class="m"><var>t</var> + 2<var>δ</var></span>, each honest process has a <a class="term" href="model.html#def-notarization">notarization</a> for the block of <span class="m"><var>L</var><sub><var>h</var></sub></span>. Then <span class="m"><var>c</var></span> is a notarized blockchain of height <span class="m"><var>h</var></span> in its view. If <span class="m"><var>q</var></span> were still in <span class="m"><var>h</var></span>, it could do a NextIteration step, which the condition of Tick excludes.</div>
+</div></div>
+<div class="step" id="p2-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p2-2">2</a>, the cases <a class="sr" href="#p2-3">3</a> and <a class="sr" href="#p2-4">4</a> cover all the cases.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>Case 3 of the proof is case 2 of the paper, and case 4 of the proof is case 1 of the paper. Case 3 can occur, for example, when an honest process sees a notarization before it sees the proposal.</li><li>The hypothesis <span class="m">GST ≤ <var>t</var></span> makes the deadline of each message of the proof at most <span class="m"><var>t</var> + <var>δ</var></span> or <span class="m"><var>t</var> + 2<var>δ</var></span>. Before GST, a message can wait until GST.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="p3">P3. An honest leader: the finalized block (Lemma 5, subclaim 2)</h3>
+
+<p>Let the <a class="term" href="model.html#def-leader">leader</a> <span class="m"><var>L</var><sub><var>h</var></sub></span> be <a class="term" href="model.html#def-honest">honest</a>, and let it enter <span class="m"><var>h</var></span> at a time <span class="m"><var>t</var></span> after GST. Then by <span class="m"><var>t</var> + 3<var>δ</var></span>, the <a class="term" href="model.html#def-view">view</a> of each honest process has a <a class="term" href="model.html#def-finalized-blockchain">finalized blockchain</a> of height <span class="m"><var>h</var></span>. This blockchain is the blockchain of the proposal of <span class="m"><var>L</var><sub><var>h</var></sub></span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-34" title="Lemma5bFinalized, SimplexPartialSync.tla:182">tla:34</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-35" title="Lemma5bInv, SimplexPartialSyncLivenessLemma5b.tla:453">tla:35</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (<var>L</var><sub><var>h</var></sub> ∈ HP</span> <span class="mpart">∧</span> <span class="mpart">GST &lt; <var>t</var></span> <span class="mpart">⇒</span> <span class="mpart">by <var>t</var> + 3<var>δ</var> :</span> <span class="mpart">∀ <var>q</var> ∈ HP :</span> <span class="mpart">∃ <var>c</var>, <var>S</var> :</span> <span class="mpart">⟨<span class="k-prop"><span class="msg">propose</span></span>, <var>h</var>, <var>c</var>, <var>S</var>⟩ from <var>L</var><sub><var>h</var></sub> was <span class="k-model"><var>sent</var></span></span> <span class="mpart">∧</span> <span class="mpart"><var>c</var> is <var>a</var> finalized blockchain in <span class="k-view"><var>view</var><sub><var>q</var></sub></span>),</span> <span class="mpart">with</span> <span class="mpart"><var>t</var> = <span class="k-model"><var>enteredAt</var><sub><var>L</var><sub><var>h</var></sub></span></sub>(<var>h</var>)</span></span></div>
+<p>Let the honest leader of <span class="m"><var>h</var></span> enter <span class="m"><var>h</var></span> at a time <span class="m"><var>t</var></span> after GST. Then by <span class="m"><var>t</var> + 3<var>δ</var></span>, the view of each honest process has the blockchain <span class="m"><var>c</var></span> of a proposal of <span class="m"><var>L</var><sub><var>h</var></sub></span> for <span class="m"><var>h</var></span> as a finalized blockchain.</p></div></div>
+
+<figure id="fig-lemma5b_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 248" width="720" height="248" role="img" aria-label="P3 on a time axis. The honest leader enters h at t, after GST. Each honest process entered h at t − δ or later, so its timer cannot fire before t + 2δ. Each honest process sends a finalize vote by t + 2δ and has the finalized blockchain by t + 3δ."><line x1="170" y1="32" x2="170" y2="154" class="s-time dash"/><text x="170" y="26" text-anchor="middle" class="small t-time">GST</text><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">Lₕ, honest</text><circle cx="330" cy="54" r="5" class="f-prop"/><text x="330" y="42" text-anchor="middle" class="small t-prop">enters h at t</text><line x1="150" y1="116" x2="700" y2="116" class="lane"/><text x="138" y="120" text-anchor="end" class="bold">each honest q</text><line x1="230" y1="134" x2="700" y2="134" class="msgline s-time"/><line x1="230" y1="130" x2="230" y2="138" class="msgline s-time"/><line x1="700" y1="130" x2="700" y2="138" class="msgline s-time"/><text x="465.0" y="128" text-anchor="middle" class="small t-time"></text><text x="465.0" y="150" text-anchor="middle" class="small t-time">timer of h: expires at t − δ + 3Δ or later</text><circle cx="530" cy="116" r="5" class="f-fin"/><text x="530" y="104" text-anchor="middle" class="small t-fin">finalize vote</text><polygon points="630,108 638,116 630,124 622,116" class="f-goal"/><text x="630" y="102" text-anchor="middle" class="small t-goal bold">finalized</text><line x1="150" y1="160" x2="700" y2="160" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="170" y1="155" x2="170" y2="165" class="s-time msgline"/><text x="170" y="179" text-anchor="middle" class="small t-time">GST</text><line x1="230" y1="155" x2="230" y2="165" class="s-time msgline"/><text x="230" y="179" text-anchor="middle" class="small t-time">t − δ</text><line x1="330" y1="155" x2="330" y2="165" class="s-time msgline"/><text x="330" y="179" text-anchor="middle" class="small t-time">t</text><line x1="430" y1="155" x2="430" y2="165" class="s-time msgline"/><text x="430" y="179" text-anchor="middle" class="small t-time">t + δ</text><line x1="530" y1="155" x2="530" y2="165" class="s-time msgline"/><text x="530" y="179" text-anchor="middle" class="small t-time">t + 2δ</text><line x1="630" y1="155" x2="630" y2="165" class="s-time msgline"/><text x="630" y="179" text-anchor="middle" class="small t-time">t + 3δ</text><text x="700" y="151" text-anchor="end" class="small muted">time</text><circle cx="31" cy="236" r="5" class="f-prop"/><text x="48" y="240" class="small">proposal</text><circle cx="120" cy="236" r="5" class="f-fin"/><text x="137" y="240" class="small">finalize vote</text><line x1="229" y1="236" x2="251" y2="236" class="msgline s-time"/><line x1="229" y1="232" x2="229" y2="240" class="msgline s-time"/><line x1="251" y1="232" x2="251" y2="240" class="msgline s-time"/><text x="257" y="240" class="small">timer</text><polygon points="311,230 317,236 311,242 305,236" class="f-goal"/><text x="328" y="240" class="small">the claim</text></svg></div><figcaption><b>Figure 5.</b> This figure shows P3. Each honest process entered <span class="m"><var>h</var></span> at <span class="m"><var>t</var> − <var>δ</var></span> or later. Its timer of <span class="m"><var>h</var></span> cannot fire by <span class="m"><var>t</var> + 2<var>δ</var></span>, so it sends a finalize vote when it enters <span class="m"><var>h</var> + 1</span>.</figcaption></figure>
+
+<p class="spec">The core form of P3 has the entry time <span class="m"><var>e</var> ≥ GST</span> and one more hypothesis: each honest process that entered <span class="m"><var>h</var></span> did it at a time <span class="m"><var>e</var>′</span> with <span class="m"><var>e</var> ≤ <var>e</var>′ + <var>δ</var></span> <span class="src-ref">[<a class="src-row" href="#src-36" title="L5bCore, SimplexPartialSyncLivenessLemma5b.tla:20">tla:36</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-37" title="L5bCoreInv, SimplexPartialSyncLivenessLemma5b.tla:418">tla:37</a>]</span>. With <span class="m">GST &lt; <var>e</var></span>, <a class="sr" href="#p1">P1</a> gives this hypothesis <span class="src-ref">[<a class="src-row" href="#src-38" title="EarlyEntry, SimplexPartialSyncLivenessLemma4.tla:156">tla:38</a>]</span>. The core form also states that the proposal has the send time <span class="m"><var>e</var></span>, and that <span class="m"><var>c</var></span> has <span class="m"><var>h</var> + 1</span> <a class="term" href="model.html#def-block">blocks</a>. <a class="sr" href="#p5">P5</a> uses the core form.</p>
+
+<aside class="blk repair"><div class="blk-head">✎ Repair: the entry time of the leader</div><p>The paper states Lemma 5 for a leader that “entered iteration <span class="m"><var>h</var></span> by some time <span class="m"><var>t</var> &gt; GST</span>”. For the second claim, this is false: the leader can enter <span class="m"><var>h</var></span> long before GST. Then the timers of <span class="m"><var>h</var></span> can fire before GST, and no honest process sends a finalize vote for <span class="m"><var>h</var></span>.</p>
+<figure id="fig-lemma5_cex"><div class="fig-scroll"><svg class="dg" viewBox="0 0 800 330" width="800" height="330" role="img" aria-label="The counterexample of TLC to the second claim of Lemma 5. Four honest processes, with δ = 1, Δ = 2, and GST = 6. The proposal of L₁ at time 0 arrives at time 6, when the timers fire. The processes enter iteration 2 at time 7 with no finalize vote, and no blockchain is finalized at height 1 by time 11."><line x1="110" y1="70" x2="790" y2="70" class="lane"/><text x="98" y="74" text-anchor="end" class="bold">p1 = L₁</text><line x1="110" y1="120" x2="790" y2="120" class="lane"/><text x="98" y="124" text-anchor="end" class="bold">p2 = L₂</text><line x1="110" y1="170" x2="790" y2="170" class="lane"/><text x="98" y="174" text-anchor="end" class="bold">p3 = L₃</text><line x1="110" y1="220" x2="790" y2="220" class="lane"/><text x="98" y="224" text-anchor="end" class="bold">p4</text><line x1="130" y1="36" x2="454" y2="36" class="msgline s-time"/><line x1="130" y1="32" x2="130" y2="40" class="msgline s-time"/><line x1="454" y1="32" x2="454" y2="40" class="msgline s-time"/><text x="292.0" y="30" text-anchor="middle" class="small t-time">timers of iteration 1: 3Δ = 6</text><line x1="454" y1="44" x2="454" y2="270" class="s-time dash"/><line x1="508" y1="44" x2="508" y2="270" class="s-goal dash"/><text x="512" y="54" class="small t-goal">t = 7</text><line x1="670" y1="44" x2="670" y2="270" class="s-goal dash"/><text x="674" y="54" class="small t-goal">t + 3δ = 10</text><rect x="117" y="65" width="10" height="10" class="f-prop"/><circle cx="138" cy="70" r="5" class="f-vote"/><line x1="142" y1="74" x2="424" y2="117" class="msgline s-prop dash" marker-end="url(#ah-prop)"/><circle cx="430" cy="120" r="4" class="f-fg"/><circle cx="444" cy="120" r="5" class="f-vote"/><line x1="142" y1="74" x2="424" y2="167" class="msgline s-prop dash" marker-end="url(#ah-prop)"/><circle cx="430" cy="170" r="4" class="f-fg"/><circle cx="444" cy="170" r="5" class="f-vote"/><line x1="142" y1="74" x2="424" y2="217" class="msgline s-prop dash" marker-end="url(#ah-prop)"/><circle cx="430" cy="220" r="4" class="f-fg"/><circle cx="444" cy="220" r="5" class="f-vote"/><circle cx="462" cy="70" r="5" class="f-vote"/><circle cx="462" cy="120" r="5" class="f-vote"/><circle cx="462" cy="170" r="5" class="f-vote"/><circle cx="462" cy="220" r="5" class="f-vote"/><text x="470" y="240" class="small t-vote">⊥₁</text><text x="442" y="240" text-anchor="middle" class="small t-vote">b₁</text><rect x="513" y="65" width="10" height="10" class="f-ntz"/><rect x="513" y="115" width="10" height="10" class="f-ntz"/><rect x="513" y="165" width="10" height="10" class="f-ntz"/><rect x="513" y="215" width="10" height="10" class="f-ntz"/><rect x="527" y="115" width="10" height="10" class="f-prop"/><circle cx="546" cy="120" r="5" class="f-vote"/><circle cx="562" cy="70" r="5" class="f-vote"/><polygon points="610,64 616,70 610,76 604,70" class="f-fin"/><rect x="619" y="65" width="10" height="10" class="f-ntz"/><circle cx="670" cy="70" r="5" class="f-vote"/><polygon points="610,114 616,120 610,126 604,120" class="f-fin"/><rect x="619" y="115" width="10" height="10" class="f-ntz"/><circle cx="670" cy="120" r="5" class="f-vote"/><circle cx="562" cy="170" r="5" class="f-vote"/><polygon points="610,164 616,170 610,176 604,170" class="f-fin"/><rect x="619" y="165" width="10" height="10" class="f-ntz"/><circle cx="562" cy="220" r="5" class="f-vote"/><polygon points="610,214 616,220 610,226 604,220" class="f-fin"/><rect x="619" y="215" width="10" height="10" class="f-ntz"/><circle cx="670" cy="220" r="5" class="f-vote"/><rect x="633" y="165" width="10" height="10" class="f-prop"/><circle cx="652" cy="170" r="5" class="f-vote"/><line x1="110" y1="282" x2="790" y2="282" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="130" y1="277" x2="130" y2="287" class="s-time msgline"/><text x="130" y="301" text-anchor="middle" class="small t-time">0</text><line x1="184" y1="277" x2="184" y2="287" class="s-time msgline"/><text x="184" y="301" text-anchor="middle" class="small t-time">1</text><line x1="238" y1="277" x2="238" y2="287" class="s-time msgline"/><text x="238" y="301" text-anchor="middle" class="small t-time">2</text><line x1="292" y1="277" x2="292" y2="287" class="s-time msgline"/><text x="292" y="301" text-anchor="middle" class="small t-time">3</text><line x1="346" y1="277" x2="346" y2="287" class="s-time msgline"/><text x="346" y="301" text-anchor="middle" class="small t-time">4</text><line x1="400" y1="277" x2="400" y2="287" class="s-time msgline"/><text x="400" y="301" text-anchor="middle" class="small t-time">5</text><line x1="454" y1="277" x2="454" y2="287" class="s-time msgline"/><text x="454" y="301" text-anchor="middle" class="small t-time">6</text><line x1="508" y1="277" x2="508" y2="287" class="s-time msgline"/><text x="508" y="301" text-anchor="middle" class="small t-time">7</text><line x1="562" y1="277" x2="562" y2="287" class="s-time msgline"/><text x="562" y="301" text-anchor="middle" class="small t-time">8</text><line x1="616" y1="277" x2="616" y2="287" class="s-time msgline"/><text x="616" y="301" text-anchor="middle" class="small t-time">9</text><line x1="670" y1="277" x2="670" y2="287" class="s-time msgline"/><text x="670" y="301" text-anchor="middle" class="small t-time">10</text><line x1="724" y1="277" x2="724" y2="287" class="s-time msgline"/><text x="724" y="301" text-anchor="middle" class="small t-time">11</text><text x="790" y="273" text-anchor="end" class="small muted"></text><text x="104" y="286" text-anchor="end" class="small muted">clock</text><rect x="26" y="313" width="10" height="10" class="f-prop"/><text x="48" y="322" class="small">propose</text><circle cx="114" cy="318" r="5" class="f-vote"/><text x="131" y="322" class="small">vote</text><polygon points="178,312 184,318 178,324 172,318" class="f-fin"/><text x="195" y="322" class="small">finalize</text><rect x="262" y="313" width="10" height="10" class="f-ntz"/><text x="284" y="322" class="small">notarized</text><circle cx="362" cy="318" r="5" class="f-fg"/><text x="379" y="322" class="small">receives</text><line x1="440" y1="318" x2="462" y2="318" class="msgline s-time"/><line x1="440" y1="314" x2="440" y2="322" class="msgline s-time"/><line x1="462" y1="314" x2="462" y2="322" class="msgline s-time"/><text x="468" y="322" class="small">timer</text></svg></div><figcaption><b>Figure 6.</b> This figure shows a counterexample that the model checker TLC found for the second claim of the paper. The leader <span class="m"><var>L</var><sub>1</sub></span> entered iteration 1 at time 0, thus by <span class="m"><var>t</var> = 7 &gt; GST</span>. Its proposal arrives at time 6, when the timers fire. Each process enters iteration 2 with no finalize vote for 1, and at time 11 no blockchain of height 1 is finalized.</figcaption></figure>
+<p>The <a class="term" href="model.html#def-execution">execution</a> has four honest processes, <span class="m"><var>δ</var> = 1</span>, <span class="m">Δ = 2</span>, and <span class="m">GST = 6</span>. The messages of time 0 wait until GST. At time 0, <span class="m"><var>L</var><sub>1</sub></span> proposes and votes for <span class="m"><var>b</var><sub>1</sub></span>. At time 6, the other three processes receive the proposal and vote for <span class="m"><var>b</var><sub>1</sub></span>. The timer of each process fires, so each process also votes for <span class="m">⊥_1</span>. At time 7, each process enters iteration 2 with the <a class="term" href="model.html#def-notarized-blockchain">notarized blockchain</a> <span class="m"><var>b</var><sub>0</sub>, <var>b</var><sub>1</sub></span>, but it sends no finalize vote for 1. Thus no blockchain of height 1 is finalized by <span class="m"><var>t</var> + 3<var>δ</var> = 10</span>.</p>
+<p>P3 has the repaired statement: the leader enters <span class="m"><var>h</var></span> at the time <span class="m"><var>t</var></span>, not by <span class="m"><var>t</var></span>. The first claim of the paper stays true with “by <span class="m"><var>t</var></span>”, and it is <a class="sr" href="#p2">P2</a>.</p><div class="blk-end"></div></aside>
+
+<p class="spec">The execution is the trace of TLC with the configuration <a href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLemma5Counterexample.cfg">SimplexPartialSyncLemma5Counterexample.cfg</a>. TLC reports a violation of the invariant <code>Lemma5ClaimTwoPaper</code>, which states the second claim of Lemma 5 with “by <span class="m"><var>t</var></span>” <span class="src-ref">[<a class="src-row" href="#src-39" title="Lemma5ClaimTwoPaper, SimplexPartialSyncMC.tla:73">tla:39</a>]</span>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="term" href="#def-entryinv">EntryInv</a> (3): a process that entered <span class="m"><var>h</var></span> at <span class="m"><var>e</var></span> and <span class="m"><var>h</var> + 1</span> at <span class="m"><var>e</var>′ &lt; <var>e</var> + 3Δ</span> sent <span class="m">⟨<span class="k-fin"><span class="msg">finalize</span></span>, <var>h</var>⟩</span> by <span class="m"><var>e</var>′</span>. <a class="back" href="#invariants" aria-label="Go to the definition">↩</a></li><li>C4: if <span class="m">HV</span> has a <a class="term" href="model.html#def-finalization">finalization</a> for <span class="m"><var>h</var></span>, then <span class="m">HV</span> has no <a class="term" href="model.html#def-notarization">notarization</a> for <span class="m">⊥_<var>h</var></span>. <a class="back" href="consistency.html#c4" aria-label="Go to the definition">↩</a></li><li>A finalized blockchain of height <span class="m"><var>h</var></span> is a notarized blockchain with a finalization for <span class="m"><var>h</var></span>. <a class="back" href="model.html#views" aria-label="Go to the definition">↩</a></li><li>C1 (d): each message of an honest process in the view of an honest process was sent by its sender. <a class="back" href="consistency.html#c1d" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The honest processes enter <span class="m"><var>h</var></span> close to <span class="m"><var>t</var></span>, so their timers of <span class="m"><var>h</var></span> do not fire before <span class="m"><var>t</var> + 2<var>δ</var></span>. Thus each honest process sends a finalize vote for <span class="m"><var>h</var></span> when it enters <span class="m"><var>h</var> + 1</span>, by <a class="sr" href="#p2">P2</a>. The blockchain that an honest process forwards then ends with the block of <span class="m"><var>L</var><sub><var>h</var></sub></span>.</p>
+<div class="step" id="p3-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">Let</span> <span class="m"><var>ρ</var><sub><var>j</var><sub>3</sub></sub></span> be the end of <span class="m"><var>t</var> + 3<var>δ</var></span>. It suffices to prove the claim in <span class="m"><var>ρ</var><sub><var>j</var><sub>3</sub></sub></span>.</div><div class="pf"><span class="pf-label">Proof:</span> As in the first <a class="term" href="model.html#def-step">step</a> of the proof of <a class="sr" href="#p1">P1</a>. A later state keeps the sent messages and the views <span class="src-ref">[<a class="src-row" href="#src-40" title="L5bAtTick, SimplexPartialSyncLivenessLemma5b.tla:122">tla:40</a>]</span>.</div>
+</div></div>
+<div class="step" id="p3-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">Each honest process <span class="m"><var>q</var></span> entered <span class="m"><var>h</var></span> at a time <span class="m"><var>e</var>″ ≥ <var>t</var> − <var>δ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p1">P1</a> for <span class="m"><var>q</var></span> and <span class="m"><var>L</var><sub><var>h</var></sub></span>: if <span class="m"><var>q</var></span> entered <span class="m"><var>h</var></span> at <span class="m"><var>e</var>″</span>, then <span class="m"><var>L</var><sub><var>h</var></sub></span> entered <span class="m"><var>h</var></span> by <span class="m">max(GST, <var>e</var>″ + <var>δ</var>)</span>. The leader entered <span class="m"><var>h</var></span> only at <span class="m"><var>t</var></span>, and <span class="m"><var>t</var> &gt; GST</span>. Thus <span class="m"><var>t</var> ≤ <var>e</var>″ + <var>δ</var></span>.</div>
+</div></div>
+<div class="step" id="p3-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">Each honest process <span class="m"><var>q</var></span> sent <span class="m">⟨<span class="k-fin"><span class="msg">finalize</span></span>, <var>h</var>⟩</span> by <span class="m"><var>t</var> + 2<var>δ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p2">P2</a>, <span class="m"><var>q</var></span> entered <span class="m"><var>h</var> + 1</span> at a time <span class="m"><var>e</var>′ ≤ <var>t</var> + 2<var>δ</var></span>. By <a class="sr" href="#p3-2">2</a>, <span class="m"><var>e</var>′ ≤ <var>e</var>″ + 3<var>δ</var> &lt; <var>e</var>″ + 3Δ</span>, because <span class="m"><var>δ</var> &lt; Δ</span>. EntryInv (3) gives the finalize vote, sent by <span class="m"><var>e</var>′</span>.</div>
+</div></div>
+<div class="step" id="p3-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim">In <span class="m"><var>ρ</var><sub><var>j</var><sub>3</sub></sub></span>, the view of each honest process has a finalization for <span class="m"><var>h</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The finalize votes of <a class="sr" href="#p3-3">3</a> have deadlines at most <span class="m"><var>t</var> + 3<var>δ</var></span>, and a quorum of processes is honest.</div>
+</div></div>
+<div class="step" id="p3-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim"><span class="kw">Pick</span> an honest process <span class="m"><var>q</var><sub>1</sub></span>. It sent a notarized blockchain <span class="m"><var>c</var><sub>1</sub></span> of height <span class="m"><var>h</var></span> by <span class="m"><var>t</var> + 2<var>δ</var></span>. In <span class="m"><var>ρ</var><sub><var>j</var><sub>3</sub></sub></span>, <span class="m"><var>c</var><sub>1</sub></span> is a notarized blockchain in the view of each honest process.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p2">P2</a> and EntryInv (1) for the entry of <span class="m"><var>q</var><sub>1</sub></span> into <span class="m"><var>h</var> + 1</span>. The deadline of the message is at most <span class="m"><var>t</var> + 3<var>δ</var></span>.</div>
+</div></div>
+<div class="step" id="p3-6"><span class="step-num">6.</span><div class="step-body"><div class="step-claim">The last block of <span class="m"><var>c</var><sub>1</sub></span> is the last block of the blockchain <span class="m"><var>c</var></span> of the proposal of <span class="m"><var>L</var><sub><var>h</var></sub></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The last block <span class="m"><var>b</var></span> of <span class="m"><var>c</var><sub>1</sub></span> has a notarization at height <span class="m"><var>h</var></span>. By <a class="sr" href="#p3-4">4</a> and C4, <span class="m"><var>b</var> ≠ ⊥_<var>h</var></span>. A quorum has an honest process <span class="m"><var>r</var></span>, and C1 (d) says that <span class="m"><var>r</var></span> sent its vote for <span class="m"><var>b</var></span>. An honest process votes for a block other than <span class="m">⊥_<var>h</var></span> only in a proposal that passes the checks. By C1 (d), <span class="m"><var>L</var><sub><var>h</var></sub></span> sent that proposal, and an honest leader sends one proposal for <span class="m"><var>h</var></span> (see <a href="model.html#rules">the rules</a>) <span class="src-ref">[<a class="src-row" href="#src-41" title="L5bChainOfProposal, SimplexPartialSyncLivenessLemma5b.tla:55">tla:41</a>]</span>.</div>
+</div></div>
+<div class="step" id="p3-7"><span class="step-num">7.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> A block holds its parent blockchain, so <a class="sr" href="#p3-6">6</a> gives <span class="m"><var>c</var><sub>1</sub> = <var>c</var></span>. By <a class="sr" href="#p3-4">4</a> and <a class="sr" href="#p3-5">5</a>, <span class="m"><var>c</var></span> is a finalized blockchain in the view of each honest process.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The finalize vote needs a timer that did not fire. Thus the bound needs all honest processes to enter <span class="m"><var>h</var></span> after GST, or close to the entry of the leader.</li><li>The core form of P3 also gives the send time of the proposal: it is the entry time <span class="m"><var>t</var></span> of the leader. The theorems use this time to show that the proposal has the pending transaction.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="p4">P4. A faulty leader (Lemma 6)</h3>
+
+<p>Let each <a class="term" href="model.html#def-honest">honest</a> process enter <span class="m"><var>h</var></span>, and let <span class="m"><var>t</var></span> be the later of <span class="m">GST + 1</span> and the last of these entry times. Then each honest process entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + 3Δ + <var>δ</var></span>, also when the <a class="term" href="model.html#def-leader">leader</a> of <span class="m"><var>h</var></span> is <a class="term" href="model.html#def-faulty">faulty</a>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-42" title="Lemma6FaultyLeader, SimplexPartialSync.tla:195">tla:42</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-43" title="Lemma6Inv, SimplexPartialSyncLivenessLemma6.tla:417">tla:43</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> ((∀ <var>p</var> ∈ HP :</span> <span class="mpart"><var>p</var> entered <var>h</var>)</span> <span class="mpart">⇒</span> <span class="mpart">by <var>t</var> + 3Δ + <var>δ</var> :</span> <span class="mpart">∀ <var>q</var> ∈ HP :</span> <span class="mpart"><span class="k-model"><var>enteredAt</var><sub><var>q</var></sub></span>(<var>h</var> + 1) ≤ <var>t</var> + 3Δ + <var>δ</var>),</span> <span class="mpart">with</span> <span class="mpart"><var>t</var> = max(max<sub><var>p</var> ∈ HP</sub> <span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>h</var>), GST + 1)</span></span></div>
+<p>Let each honest process enter <span class="m"><var>h</var></span>, and let <span class="m"><var>t</var></span> be the first time after GST by which each honest process entered <span class="m"><var>h</var></span>. Then by <span class="m"><var>t</var> + 3Δ + <var>δ</var></span>, each honest process entered <span class="m"><var>h</var> + 1</span> at a time at most <span class="m"><var>t</var> + 3Δ + <var>δ</var></span>.</p></div></div>
+
+<figure id="fig-lemma6_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 186" width="720" height="186" role="img" aria-label="P4 on a time axis. Each honest process entered h by t, after GST. Its timer fires by t + 3Δ, and it votes for the dummy block. Each honest process entered h + 1 by t + 3Δ + δ."><line x1="200" y1="32" x2="200" y2="92" class="s-time dash"/><text x="200" y="26" text-anchor="middle" class="small t-time">GST</text><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">each honest q</text><circle cx="280" cy="54" r="5" class="f-fg"/><text x="280" y="42" text-anchor="middle" class="small t-fg">entered h</text><line x1="280" y1="72" x2="520" y2="72" class="msgline s-time"/><line x1="280" y1="68" x2="280" y2="76" class="msgline s-time"/><line x1="520" y1="68" x2="520" y2="76" class="msgline s-time"/><text x="400.0" y="66" text-anchor="middle" class="small t-time"></text><text x="400.0" y="88" text-anchor="middle" class="small t-time">timer of h: 3Δ</text><circle cx="520" cy="54" r="5" class="f-vote"/><text x="520" y="42" text-anchor="middle" class="small t-vote">votes ⊥ₕ</text><polygon points="620,46 628,54 620,62 612,54" class="f-goal"/><text x="620" y="40" text-anchor="middle" class="small t-goal bold">entered h + 1</text><line x1="150" y1="98" x2="700" y2="98" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="200" y1="93" x2="200" y2="103" class="s-time msgline"/><text x="200" y="117" text-anchor="middle" class="small t-time">GST</text><line x1="280" y1="93" x2="280" y2="103" class="s-time msgline"/><text x="280" y="117" text-anchor="middle" class="small t-time">t</text><line x1="520" y1="93" x2="520" y2="103" class="s-time msgline"/><text x="520" y="117" text-anchor="middle" class="small t-time">t + 3Δ</text><line x1="620" y1="93" x2="620" y2="103" class="s-time msgline"/><text x="620" y="117" text-anchor="middle" class="small t-time">t + 3Δ + δ</text><text x="700" y="89" text-anchor="end" class="small muted">time</text><circle cx="31" cy="174" r="5" class="f-vote"/><text x="48" y="178" class="small">vote</text><line x1="84" y1="174" x2="106" y2="174" class="msgline s-time"/><line x1="84" y1="170" x2="84" y2="178" class="msgline s-time"/><line x1="106" y1="170" x2="106" y2="178" class="msgline s-time"/><text x="112" y="178" class="small">timer</text><polygon points="166,168 172,174 166,180 160,174" class="f-goal"/><text x="183" y="178" class="small">the claim</text></svg></div><figcaption><b>Figure 7.</b> This figure shows P4. The timer of each honest process for <span class="m"><var>h</var></span> fires by <span class="m"><var>t</var> + 3Δ</span>, and the process votes for <span class="m">⊥_<var>h</var></span>. Each honest process has the votes by <span class="m"><var>t</var> + 3Δ + <var>δ</var></span>.</figcaption></figure>
+
+<p class="spec">The core form of P4 has each time <span class="m"><var>t</var> ≥ GST</span> by which each honest process entered <span class="m"><var>h</var></span> <span class="src-ref">[<a class="src-row" href="#src-44" title="L6Core, SimplexPartialSyncLivenessLemma6.tla:199">tla:44</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-45" title="L6CoreInv, SimplexPartialSyncLivenessLemma6.tla:351">tla:45</a>]</span>. The entry times of <span class="m"><var>h</var></span> have a largest value, so the claim above is an instance of the core form <span class="src-ref">[<a class="src-row" href="#src-46" title="EntryMax, SimplexPartialSyncLivenessLemma6.tla:377">tla:46</a>]</span>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#p1">P1</a>: if a process entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var></span>, each honest process entered <span class="m"><var>h</var></span> by <span class="m">max(GST, <var>t</var> + <var>δ</var>)</span>. <a class="back" href="#p1" aria-label="Go to the definition">↩</a></li><li>The <a class="term" href="#def-end-of-the-time">end of the time</a> <span class="m"><var>τ</var></span>: the timer of each honest process with an expiry time at most <span class="m"><var>τ</var></span> fired. <a class="back" href="#end" aria-label="Go to the definition">↩</a></li><li>FireTimer votes for <span class="m">⊥_<var>h</var></span>. <a class="back" href="model.html#rules" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> At the end of <span class="m"><var>t</var> + 3Δ</span>, some honest process entered <span class="m"><var>h</var> + 1</span>, and <a class="sr" href="#p1">P1</a> gives the claim, or each honest process voted for <span class="m">⊥_<var>h</var></span>. The votes for <span class="m">⊥_<var>h</var></span> arrive by <span class="m"><var>t</var> + 3Δ + <var>δ</var></span>.</p>
+<div class="step" id="p4-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">Let</span> <span class="m"><var>ρ</var><sub><var>j</var><sub>1</sub></sub></span> be the end of <span class="m"><var>t</var> + 3Δ</span>, and <span class="m"><var>ρ</var><sub><var>j</var><sub>2</sub></sub></span> the end of <span class="m"><var>t</var> + 3Δ + <var>δ</var></span>. It suffices to prove <span class="m"><span class="k-model"><var>enteredAt</var><sub><var>q</var></sub></span>(<var>h</var> + 1)[<var>ρ</var><sub><var>j</var><sub>2</sub></sub>] ≤ <var>t</var> + 3Δ + <var>δ</var></span>, with <span class="m">GST ≤ <var>t</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> As in the first <a class="term" href="model.html#def-step">step</a> of the proof of <a class="sr" href="#p1">P1</a>.</div>
+</div></div>
+<div class="step" id="p4-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">In <span class="m"><var>ρ</var><sub><var>j</var><sub>1</sub></sub></span>, some honest process entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + 3Δ</span>, or each honest process sent <span class="m">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, ⊥_<var>h</var>⟩</span> by <span class="m"><var>t</var> + 3Δ</span> <span class="src-ref">[<a class="src-row" href="#src-47" title="Mid6, SimplexPartialSyncLivenessLemma6.tla:21">tla:47</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-48" title="Mid6Inv, SimplexPartialSyncLivenessLemma6.tla:174">tla:48</a>]</span>.</div><div class="pf"><span class="pf-label">Proof:</span> If some honest process is in <span class="m"><var>h</var> + 1</span> or later in <span class="m"><var>ρ</var><sub><var>j</var><sub>1</sub></sub></span>, it entered <span class="m"><var>h</var> + 1</span> at a time at most <span class="m"><var>t</var> + 3Δ</span>, by <a class="term" href="#def-timeinv">TimeInv</a>. If not, each honest process is in <span class="m"><var>h</var></span>, because each entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var></span>. Its timer of <span class="m"><var>h</var></span> expires at its entry time plus <span class="m">3Δ</span>, at most <span class="m"><var>t</var> + 3Δ</span>. At the end of <span class="m"><var>t</var> + 3Δ</span>, the timer fired. A timer that fired in <span class="m"><var>h</var></span> sent the vote for <span class="m">⊥_<var>h</var></span> <span class="src-ref">[<a class="src-row" href="#src-49" title="TimerVoteInv, SimplexAsyncLivenessInv.tla:433">tla:49</a>]</span>.</div>
+</div></div>
+<div class="step" id="p4-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: some honest process entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + 3Δ</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p1">P1</a>, <span class="m"><var>q</var></span> entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + 3Δ + <var>δ</var></span>.</div>
+</div></div>
+<div class="step" id="p4-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: each honest process sent <span class="m">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, ⊥_<var>h</var>⟩</span> by <span class="m"><var>t</var> + 3Δ</span>.</div><div class="pf"><span class="pf-label">Proof:</span> The votes have deadlines at most <span class="m"><var>t</var> + 3Δ + <var>δ</var></span>. Thus at the end of <span class="m"><var>t</var> + 3Δ + <var>δ</var></span>, <span class="m"><span class="k-view"><var><a class="term" href="model.html#def-view">view</a></var><sub><var>q</var></sub></span></span> has a <a class="term" href="model.html#def-notarization">notarization</a> for <span class="m">⊥_<var>h</var></span>. With the <a class="term" href="model.html#def-notarized-blockchain">notarized blockchain</a> of height <span class="m"><var>h</var> − 1</span> of <span class="m"><var>q</var></span>, this gives a notarized blockchain of height <span class="m"><var>h</var></span>. If <span class="m"><var>q</var></span> were still in <span class="m"><var>h</var></span>, it could do a NextIteration step, which the condition of Tick excludes.</div>
+</div></div>
+<div class="step" id="p4-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p4-2">2</a>, the cases <a class="sr" href="#p4-3">3</a> and <a class="sr" href="#p4-4">4</a> cover all the cases.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A faulty leader costs <span class="m">3Δ + <var>δ</var></span>: the timer, and one delay of the votes for the <a class="term" href="model.html#def-dummy-block">dummy block</a>.</li><li>The proof does not use the kind of the leader. Thus P4 holds when the leader of <span class="m"><var>h</var></span> is faulty and when it is honest.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="partB">Part B: the output gets the transaction</h2>
+
+<h3 id="p5">P5. The proposal of an honest leader</h3>
+
+<p>Let the <a class="term" href="model.html#def-leader">leader</a> <span class="m"><var>L</var><sub><var>h</var></sub></span> be <a class="term" href="model.html#def-honest">honest</a>, and let each honest process enter <span class="m"><var>h</var></span> by a time <span class="m"><var>T</var></span>. Let the hypotheses about the entries and the proposal below be true. Then by <span class="m"><var>T</var> + 3<var>δ</var></span>, each honest process has an output that contains <span class="m">tx</span>.</p>
+
+<p>The claim has these hypotheses about the entries and the proposal:</p>
+
+<ul>
+<li><dfn id="def-late">late</dfn><span class="m">(<var>h</var>)</span>: <span class="m"><var>L</var><sub><var>h</var></sub></span> entered <span class="m"><var>h</var></span> after GST, or no honest process entered <span class="m"><var>h</var></span> before GST.</li>
+<li><dfn id="def-prop">prop</dfn><span class="m">(<var>h</var>, tx)</span>: each proposal of <span class="m"><var>L</var><sub><var>h</var></sub></span> for <span class="m"><var>h</var></span> that <span class="m"><var>L</var><sub><var>h</var></sub></span> sent at its entry time has <span class="m">tx</span> in <span class="m">linearize(<var>c</var>)</span>, for the blockchain <span class="m"><var>c</var></span> of the proposal.</li>
+</ul>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-50" title="ConfirmBy, SimplexPartialSyncLivenessConfirm.tla:21">tla:50</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (<var>L</var><sub><var>h</var></sub> ∈ HP</span> <span class="mpart">∧</span> <span class="mpart">(∀ <var>q</var> ∈ HP :</span> <span class="mpart"><span class="k-model"><var>enteredAt</var><sub><var>q</var></sub></span>(<var>h</var>) ≤ <var>T</var>)</span> <span class="mpart">∧</span> <span class="mpart">late(<var>h</var>)</span> <span class="mpart">∧</span> <span class="mpart">prop(<var>h</var>, tx)</span> <span class="mpart">⇒</span> <span class="mpart">by <var>T</var> + 3<var>δ</var> :</span> <span class="mpart">∀ <var>q</var> ∈ HP :</span> <span class="mpart">∃ <var>l</var> ∈ <var>outputs</var><sub><var>q</var></sub> :</span> <span class="mpart">tx ∈ <var>l</var>)</span></span></div>
+<p>Let the honest leader <span class="m"><var>L</var><sub><var>h</var></sub></span> and the time <span class="m"><var>T</var></span> satisfy the hypotheses in a state. If the clock of the state is above <span class="m"><var>T</var> + 3<var>δ</var></span>, each honest process has an output that contains <span class="m">tx</span>.</p></div></div>
+
+<figure id="fig-confirm_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 248" width="720" height="248" role="img" aria-label="P5 on a time axis. The honest leader enters h at e, after GST, and its proposal has tx. Each honest process entered h by T. Each honest process has an output with tx by e + 3δ, thus by T + 3δ."><line x1="200" y1="32" x2="200" y2="154" class="s-time dash"/><text x="200" y="26" text-anchor="middle" class="small t-time">GST</text><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">Lₕ, honest</text><circle cx="280" cy="54" r="5" class="f-prop"/><text x="280" y="42" text-anchor="middle" class="small t-prop">enters h, proposes tx</text><line x1="150" y1="116" x2="700" y2="116" class="lane"/><text x="138" y="120" text-anchor="end" class="bold">each honest q</text><circle cx="390" cy="116" r="5" class="f-fin"/><text x="390" y="104" text-anchor="middle" class="small t-fin">in h</text><polygon points="500,108 508,116 500,124 492,116" class="f-goal"/><text x="500" y="102" text-anchor="middle" class="small t-goal bold">output with tx</text><line x1="150" y1="160" x2="700" y2="160" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="200" y1="155" x2="200" y2="165" class="s-time msgline"/><text x="200" y="179" text-anchor="middle" class="small t-time">GST</text><line x1="280" y1="155" x2="280" y2="165" class="s-time msgline"/><text x="280" y="179" text-anchor="middle" class="small t-time">e</text><line x1="390" y1="155" x2="390" y2="165" class="s-time msgline"/><text x="390" y="179" text-anchor="middle" class="small t-time">T</text><line x1="500" y1="155" x2="500" y2="165" class="s-time msgline"/><text x="500" y="179" text-anchor="middle" class="small t-time">e + 3δ</text><line x1="610" y1="155" x2="610" y2="165" class="s-time msgline"/><text x="610" y="179" text-anchor="middle" class="small t-time">T + 3δ</text><text x="700" y="151" text-anchor="end" class="small muted">time</text><circle cx="31" cy="236" r="5" class="f-prop"/><text x="48" y="240" class="small">the leader enters</text><circle cx="176" cy="236" r="5" class="f-fin"/><text x="193" y="240" class="small">entered h by T</text><polygon points="304,230 310,236 304,242 298,236" class="f-goal"/><text x="321" y="240" class="small">the claim</text></svg></div><figcaption><b>Figure 8.</b> This figure shows P5. The honest leader enters <span class="m"><var>h</var></span> at <span class="m"><var>e</var></span>, after GST, and its proposal has <span class="m">tx</span>. Each honest process entered <span class="m"><var>h</var></span> by <span class="m"><var>T</var></span>. By <span class="m"><var>e</var> + 3<var>δ</var></span>, each honest process has an output with <span class="m">tx</span>.</figcaption></figure>
+
+<p class="spec">The TLA+ lemma is about one state. It assumes the invariant <code>CoreInv</code> <span class="src-ref">[<a class="src-row" href="#src-16" title="CoreInv, SimplexPartialSyncLivenessBase.tla:60">tla:16</a>]</span> and the core forms of <a class="sr" href="#p1">P1</a> and <a class="sr" href="#p3">P3</a> <span class="src-ref">[<a class="src-row" href="#src-20" title="L4Core, SimplexPartialSyncLivenessLemma4.tla:19">tla:20</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-36" title="L5bCore, SimplexPartialSyncLivenessLemma5b.tla:20">tla:36</a>]</span>. Each theorem gets them from the invariants of <a class="sr" href="#partA">Part A</a>.</p>
+
+<p>The theorems get <span class="m">prop(<var>h</var>, tx)</span> from one of two invariants. Each invariant has the hypothesis of a theorem about the pending transaction, and P5 cites them as (a) and (b):</p>
+
+<ol type="a">
+<li>Let <span class="m">tx</span> be pending at each honest process <a class="term" href="#def-by-the-time">by the time</a> <span class="m"><var>t</var></span>. Then each proposal with a send time after <span class="m"><var>t</var></span> has <span class="m">tx</span> in <span class="m">linearize(<var>c</var>)</span>, for its blockchain <span class="m"><var>c</var></span> <span class="src-ref">[<a class="src-row" href="#src-51" title="PropTx3, SimplexPartialSyncLivenessPropTx.tla:117">tla:51</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-52" title="PropTx3Inv, SimplexPartialSyncLivenessPropTx.tla:123">tla:52</a>]</span>.</li>
+<li>Let <span class="m">tx</span> be pending at each honest process in each state where its iteration is <span class="m"><var>v</var></span> or later. Then each proposal for <span class="m"><var>v</var></span> or a later iteration has <span class="m">tx</span> in <span class="m">linearize(<var>c</var>)</span>, for its blockchain <span class="m"><var>c</var></span> <span class="src-ref">[<a class="src-row" href="#src-53" title="PropTx5, SimplexPartialSyncLivenessPropTx.tla:169">tla:53</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-54" title="PropTx5Inv, SimplexPartialSyncLivenessPropTx.tla:175">tla:54</a>]</span>.</li>
+</ol>
+
+<p>The proof of each invariant is an induction on the <a class="term" href="model.html#def-step">steps</a>. A new proposal comes from a NextIteration step of its leader, at the time <span class="m"><span class="k-model"><var>now</var></span></span>. Its new <a class="term" href="model.html#def-block">block</a> holds each pending transaction of the leader that is not in the parent blockchain <span class="src-ref">[<a class="src-row" href="#src-55" title="PSNewProposal, SimplexPartialSyncLivenessPropTx.tla:23">tla:55</a>]</span>. The proposal of the initial state has the send time 0 and the iteration 1. In the initial state, no transaction is pending. Thus the hypothesis of invariant (b) gives <span class="m"><var>v</var> ≥ 2</span>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#p3">P3</a> (core form): let <span class="m"><var>L</var><sub><var>h</var></sub></span> enter <span class="m"><var>h</var></span> at <span class="m"><var>e</var> ≥ GST</span>, and let each entry of an honest process into <span class="m"><var>h</var></span> be at <span class="m"><var>e</var> − <var>δ</var></span> or later. Then by <span class="m"><var>e</var> + 3<var>δ</var></span>, the blockchain of the proposal of <span class="m"><var>L</var><sub><var>h</var></sub></span>, sent at <span class="m"><var>e</var></span>, is finalized in each <a class="term" href="model.html#def-honest-view">honest view</a>. <a class="back" href="#p3" aria-label="Go to the definition">↩</a></li><li>The <a class="term" href="model.html#def-outputs">outputs</a> of an honest process are the lists <span class="m">linearize(<var>c</var>)</span> for each <a class="term" href="model.html#def-finalized-blockchain">finalized blockchain</a> <span class="m"><var>c</var></span> in its <a class="term" href="model.html#def-view">view</a>. <a class="back" href="model.html#views" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="p5-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="m"><var>L</var><sub><var>h</var></sub></span> entered <span class="m"><var>h</var></span> at a time <span class="m"><var>e</var></span> with <span class="m">GST ≤ <var>e</var> ≤ <var>T</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The leader entered <span class="m"><var>h</var></span> by <span class="m"><var>T</var></span>. By <span class="m">late(<var>h</var>)</span>, its entry is after GST, or it is an entry of an honest process that is not before GST.</div>
+</div></div>
+<div class="step" id="p5-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">Each honest process <span class="m"><var>q</var></span> entered <span class="m"><var>h</var></span> at a time <span class="m"><var>e</var>′</span> with <span class="m"><var>e</var> ≤ <var>e</var>′ + <var>δ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> <a class="sr" href="#p1">P1</a> for <span class="m"><var>q</var></span> and <span class="m"><var>L</var><sub><var>h</var></sub></span> gives <span class="m"><var>e</var> ≤ max(GST, <var>e</var>′ + <var>δ</var>)</span>. By <span class="m">late(<var>h</var>)</span>, <span class="m">GST &lt; <var>e</var></span> or <span class="m">GST ≤ <var>e</var>′</span>. In both cases, <span class="m"><var>e</var> ≤ <var>e</var>′ + <var>δ</var></span> <span class="src-ref">[<a class="src-row" href="#src-38" title="EarlyEntry, SimplexPartialSyncLivenessLemma4.tla:156">tla:38</a>]</span>.</div>
+</div></div>
+<div class="step" id="p5-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> Apply <a class="sr" href="#p3">P3</a> (core form) with <a class="sr" href="#p5-1">1</a> and <a class="sr" href="#p5-2">2</a>. The proposal of <span class="m"><var>L</var><sub><var>h</var></sub></span> has the send time <span class="m"><var>e</var></span>, and its blockchain <span class="m"><var>c</var></span> is finalized in each honest view by <span class="m"><var>e</var> + 3<var>δ</var> ≤ <var>T</var> + 3<var>δ</var></span>. By <span class="m">prop(<var>h</var>, tx)</span>, <span class="m">tx</span> is in <span class="m">linearize(<var>c</var>)</span>. This list is an output of each honest process <span class="src-ref">[<a class="src-row" href="#src-56" title="OutputOfFinalized, SimplexAsyncLivenessChains.tla:829">tla:56</a>]</span>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The bound <span class="m"><var>T</var> + 3<var>δ</var></span> does not need the entry time of the leader. A theorem knows a time by which each honest process entered <span class="m"><var>h</var></span>, but it does not know when the leader entered.</li><li>The send time of the proposal is the entry time of the leader. Thus a proposal of a leader that entered after <span class="m"><var>t</var></span> has the transactions that were pending at <span class="m"><var>t</var></span>.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="partC">Part C: the theorems</h2>
+
+<p>In each theorem, the transaction <span class="m">tx</span> is pending at a process when <span class="m">tx</span> is in <span class="m"><span class="k-pend"><var>pending</var><sub><var>p</var></sub></span></span>. A hypothesis of the form <span class="m"><span class="op">□</span> <var>P</var></span> is true in each state of the <a class="term" href="model.html#def-execution">execution</a>.</p>
+
+<h3 id="p6">P6. Optimistic confirmation time (Theorem 3)</h3>
+
+<p>Let no process be <a class="term" href="model.html#def-faulty">faulty</a>, and let <span class="m"><var>t</var></span> be after GST. If <span class="m">tx</span> is pending at each process by <span class="m"><var>t</var></span>, then by <span class="m"><var>t</var> + 5<var>δ</var></span> each process has an output that contains <span class="m">tx</span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-57" title="Theorem3Optimistic, SimplexPartialSync.tla:210">tla:57</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-58" title="Theorem3Holds, SimplexPartialSyncLivenessTheorem3.tla:152">tla:58</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>f</var> = 0</span> <span class="mpart">∧</span> <span class="mpart">GST &lt; <var>t</var></span> <span class="mpart">∧</span> <span class="mpart"><span class="op">□</span> (by <var>t</var> :</span> <span class="mpart">∀ <var>p</var> :</span> <span class="mpart">tx ∈ <span class="k-pend"><var>pending</var><sub><var>p</var></sub></span>)</span> <span class="mpart">⇒</span> <span class="mpart"><span class="op">□</span> (by <var>t</var> + 5<var>δ</var> :</span> <span class="mpart">∀ <var>q</var> :</span> <span class="mpart">∃ <var>l</var> ∈ <var>outputs</var><sub><var>q</var></sub> :</span> <span class="mpart">tx ∈ <var>l</var>)</span></span></div>
+<p>Let no process be faulty, and let <span class="m">tx</span> be pending at each process by a time <span class="m"><var>t</var></span> after GST. Then by <span class="m"><var>t</var> + 5<var>δ</var></span>, each process has an output that contains <span class="m">tx</span>.</p></div></div>
+
+<figure id="fig-theorem3_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 310" width="720" height="310" role="img" aria-label="Theorem 3 on a time axis, with its two cases, 4 and 5. The transaction is pending at each process by t. In case 4, each process entered h + 1 by t + 2δ, and the leader of h + 1 entered it after t. In case 5, each process entered h by t + δ, and the leader of h entered it after t. P5 gives the output 3δ later."><line x1="170" y1="32" x2="170" y2="216" class="s-time dash"/><text x="170" y="26" text-anchor="middle" class="small t-time">GST</text><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">each process</text><circle cx="240" cy="54" r="5" class="f-pend"/><text x="240" y="42" text-anchor="middle" class="small t-pend">tx pending</text><line x1="150" y1="116" x2="700" y2="116" class="lane"/><text x="138" y="120" text-anchor="end" class="bold">case 4</text><circle cx="440" cy="116" r="5" class="f-prop"/><text x="440" y="104" text-anchor="middle" class="small t-prop">all in h + 1</text><line x1="447" y1="132" x2="636" y2="132" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="540.0" y="146" text-anchor="middle" class="small t-fin">3δ</text><polygon points="640,108 648,116 640,124 632,116" class="f-goal"/><text x="640" y="102" text-anchor="middle" class="small t-goal bold">output with tx</text><line x1="150" y1="178" x2="700" y2="178" class="lane"/><text x="138" y="182" text-anchor="end" class="bold">case 5</text><circle cx="340" cy="178" r="5" class="f-prop"/><text x="340" y="166" text-anchor="middle" class="small t-prop">all in h</text><line x1="347" y1="194" x2="536" y2="194" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="440.0" y="208" text-anchor="middle" class="small t-fin">3δ</text><polygon points="540,170 548,178 540,186 532,178" class="f-goal"/><text x="540" y="164" text-anchor="middle" class="small t-goal bold">output with tx</text><line x1="150" y1="222" x2="700" y2="222" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="170" y1="217" x2="170" y2="227" class="s-time msgline"/><text x="170" y="241" text-anchor="middle" class="small t-time">GST</text><line x1="240" y1="217" x2="240" y2="227" class="s-time msgline"/><text x="240" y="241" text-anchor="middle" class="small t-time">t</text><line x1="340" y1="217" x2="340" y2="227" class="s-time msgline"/><text x="340" y="241" text-anchor="middle" class="small t-time">t + δ</text><line x1="440" y1="217" x2="440" y2="227" class="s-time msgline"/><text x="440" y="241" text-anchor="middle" class="small t-time">t + 2δ</text><line x1="540" y1="217" x2="540" y2="227" class="s-time msgline"/><text x="540" y="241" text-anchor="middle" class="small t-time">t + 4δ</text><line x1="640" y1="217" x2="640" y2="227" class="s-time msgline"/><text x="640" y="241" text-anchor="middle" class="small t-time">t + 5δ</text><text x="700" y="213" text-anchor="end" class="small muted">time</text><circle cx="31" cy="298" r="5" class="f-pend"/><text x="48" y="302" class="small">pending</text><circle cx="114" cy="298" r="5" class="f-prop"/><text x="131" y="302" class="small">each process entered</text><line x1="267" y1="298" x2="289" y2="298" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="295" y="302" class="small">P5: the output 3δ later</text><polygon points="462,292 468,298 462,304 456,298" class="f-goal"/><text x="479" y="302" class="small">the claim</text></svg></div><figcaption><b>Figure 9.</b> This figure shows the two cases of the proof of P6, which are the <a class="term" href="model.html#def-step">steps</a> 4 and 5. In each case, a <a class="term" href="model.html#def-leader">leader</a> enters its iteration after <span class="m"><var>t</var></span>, and each process is in that iteration by <span class="m"><var>T</var> = <var>t</var> + 2<var>δ</var></span> or <span class="m"><var>T</var> = <var>t</var> + <var>δ</var></span>. <a class="sr" href="#p5">P5</a> gives the output by <span class="m"><var>T</var> + 3<var>δ</var></span>.</figcaption></figure>
+
+<div class="paper"><p>The paper defines the optimistic confirmation time as the bound when no process is faulty, with <span class="m"><var>f</var> = 0</span>. P6 has the same hypothesis.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#p1">P1</a>: if a process entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var></span>, each <a class="term" href="model.html#def-honest">honest</a> process entered <span class="m"><var>h</var></span> by <span class="m">max(GST, <var>t</var> + <var>δ</var>)</span>. <a class="back" href="#p1" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#p2">P2</a> (core form): if the honest <span class="m"><var>L</var><sub><var>h</var></sub></span> entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var> ≥ GST</span>, each honest process entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + 2<var>δ</var></span>. <a class="back" href="#p2" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> Take the highest iteration <span class="m"><var>h</var></span> that a process entered by <span class="m"><var>t</var></span>. The first leader that enters its iteration after <span class="m"><var>t</var></span> does it by <span class="m"><var>t</var> + 2<var>δ</var></span>, and its proposal has <span class="m">tx</span>.</p>
+<div class="step" id="p6-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to assume <span class="m"><span class="k-model"><var>now</var></span> &gt; <var>t</var> + 5<var>δ</var></span> in a state, and prove that each process has an output with <span class="m">tx</span>.</div><div class="pf"><span class="pf-label">Proof:</span> In a state with a clock at most <span class="m"><var>t</var> + 5<var>δ</var></span>, the claim holds by the definition of “by”.</div>
+</div></div>
+<div class="step" id="p6-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">Let</span> <span class="m"><var>h</var></span> be the highest iteration that a process entered by <span class="m"><var>t</var></span> <span class="src-ref">[<a class="src-row" href="#src-59" title="HighestBy, SimplexPartialSyncLivenessConfirm.tla:97">tla:59</a>]</span>.</div><div class="pf"><span class="pf-label">Proof:</span> The set of these <a class="term" href="model.html#def-iterations">iterations</a> is finite, and it is not empty, because each process entered iteration 1 at time 0 <span class="src-ref">[<a class="src-row" href="#src-60" title="HighestFacts, SimplexPartialSyncLivenessConfirm.tla:103">tla:60</a>]</span>.</div>
+</div></div>
+<div class="step" id="p6-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to prove: some leader <span class="m"><var>L</var></span> of an iteration <span class="m"><var>h</var>′</span> entered <span class="m"><var>h</var>′</span> after <span class="m"><var>t</var></span>, and each process entered <span class="m"><var>h</var>′</span> by <span class="m"><var>t</var> + 2<var>δ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> Apply <a class="sr" href="#p5">P5</a> with <span class="m"><var>T</var> = <var>t</var> + 2<var>δ</var></span> in the case of step 4, and with <span class="m"><var>T</var> = <var>t</var> + <var>δ</var></span> in the case of step 5. The leader <span class="m"><var>L</var></span> is honest, and it entered <span class="m"><var>h</var>′</span> after <span class="m"><var>t</var> &gt; GST</span>. It sent its proposal at its entry time, after <span class="m"><var>t</var></span>. Thus <a class="sr" href="#p5">P5</a> (a) gives <span class="m"><a class="term" href="#def-prop">prop</a>(<var>h</var>′, tx)</span>.</div>
+</div></div>
+<div class="step" id="p6-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><var>L</var><sub><var>h</var></sub></span> entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p2">P2</a>, each process entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + 2<var>δ</var></span>. No process entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var></span>, so <span class="m"><var>L</var><sub><var>h</var>+1</sub></span> entered it after <span class="m"><var>t</var></span>. Pick <span class="m"><var>L</var> = <var>L</var><sub><var>h</var>+1</sub></span>.</div>
+</div></div>
+<div class="step" id="p6-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><var>L</var><sub><var>h</var></sub></span> did not enter <span class="m"><var>h</var></span> by <span class="m"><var>t</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> Some process entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var></span>. By <a class="sr" href="#p1">P1</a>, each process entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var> + <var>δ</var></span>, and <span class="m"><var>L</var><sub><var>h</var></sub></span> entered it after <span class="m"><var>t</var></span>. Pick <span class="m"><var>L</var> = <var>L</var><sub><var>h</var></sub></span>.</div>
+</div></div>
+<div class="step" id="p6-6"><span class="step-num">6.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> The cases <a class="sr" href="#p6-4">4</a> and <a class="sr" href="#p6-5">5</a> cover all the cases, and <a class="sr" href="#p6-3">3</a> gives the claim.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The leader enters its iteration after <span class="m"><var>t</var></span>, so its new <a class="term" href="model.html#def-block">block</a> has <span class="m">tx</span>, if <span class="m">tx</span> is not already in the parent blockchain.</li><li>Each leader is honest, so the first leader that enters its iteration after <span class="m"><var>t</var></span> proposes <span class="m">tx</span>. No faulty leader adds <span class="m">3Δ + <var>δ</var></span>.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="p7">P7. Worst-case confirmation time (Theorem 4, one schedule)</h3>
+
+<p>Let <span class="m"><var>t</var></span> be after GST, and let <span class="m">tx</span> be pending at each <a class="term" href="model.html#def-honest">honest</a> process by <span class="m"><var>t</var></span>. Let <span class="m"><var>h</var></span> be the highest iteration that an honest process entered by <span class="m"><var>t</var></span>. If one of the <a class="term" href="model.html#def-leader">leaders</a> <span class="m"><var>L</var><sub><var>h</var>+1</sub>, …, <var>L</var><sub><var>h</var>+<var>k</var></sub></span> is honest, then by <span class="m"><var>t</var> + 4<var>δ</var> + <var>k</var>(3Δ + <var>δ</var>)</span> each honest process has an output that contains <span class="m">tx</span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-61" title="Theorem4aWorstCase, SimplexPartialSync.tla:224">tla:61</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-62" title="Theorem4aHolds, SimplexPartialSyncLivenessTheorem4a.tla:165">tla:62</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">GST &lt; <var>t</var></span> <span class="mpart">∧</span> <span class="mpart"><span class="op">□</span> (by <var>t</var> :</span> <span class="mpart">∀ <var>p</var> ∈ HP :</span> <span class="mpart">tx ∈ <span class="k-pend"><var>pending</var><sub><var>p</var></sub></span>)</span> <span class="mpart">⇒</span> <span class="mpart"><span class="op">□</span> (by <var>t</var> + 4<var>δ</var> + <var>k</var>(3Δ + <var>δ</var>) :</span> <span class="mpart">(∃ <var>j</var> ∈ 1..<var>k</var> :</span> <span class="mpart"><var>L</var><sub><var>h</var>+<var>j</var></sub> ∈ HP)</span> <span class="mpart">⇒</span> <span class="mpart">∀ <var>q</var> ∈ HP :</span> <span class="mpart">∃ <var>l</var> ∈ <var>outputs</var><sub><var>q</var></sub> :</span> <span class="mpart">tx ∈ <var>l</var>)</span></span></div>
+<p>Here <span class="m"><var>h</var></span> is the highest iteration that an honest process entered by <span class="m"><var>t</var></span>. Let <span class="m">tx</span> be pending by <span class="m"><var>t</var></span>, and let one of the next <span class="m"><var>k</var></span> leaders after <span class="m"><var>h</var></span> be honest. Then each honest process has an output that contains <span class="m">tx</span> by <span class="m"><var>t</var> + 4<var>δ</var> + <var>k</var>(3Δ + <var>δ</var>)</span>.</p></div></div>
+
+<figure id="fig-theorem4a_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 248" width="720" height="248" role="img" aria-label="P7 on a time axis. Each honest process entered h by t + δ. P4 adds one iteration in each 3Δ + δ, up to the honest leader of h + j. The leader finalizes its blockchain 3δ later, by t + 4δ + k(3Δ + δ)."><line x1="200" y1="32" x2="200" y2="154" class="s-time dash"/><text x="200" y="26" text-anchor="middle" class="small t-time">tx pending</text><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">each honest q</text><circle cx="290" cy="54" r="5" class="f-fg"/><text x="290" y="42" text-anchor="middle" class="small t-fg">entered h</text><line x1="297" y1="70" x2="396" y2="70" class="msgline s-time" marker-end="url(#ah-time)"/><text x="345.0" y="84" text-anchor="middle" class="small t-time">3Δ + δ</text><circle cx="400" cy="54" r="5" class="f-fg"/><text x="400" y="42" text-anchor="middle" class="small t-fg">+1</text><line x1="407" y1="70" x2="556" y2="70" class="msgline s-time" marker-end="url(#ah-time)"/><text x="480.0" y="84" text-anchor="middle" class="small t-time">…  3Δ + δ each</text><circle cx="560" cy="54" r="5" class="f-fg"/><text x="560" y="42" text-anchor="middle" class="small t-fg">entered h + j</text><line x1="150" y1="116" x2="700" y2="116" class="lane"/><text x="138" y="120" text-anchor="end" class="bold">Lₕ₊ⱼ, honest</text><circle cx="560" cy="116" r="5" class="f-prop"/><text x="560" y="104" text-anchor="middle" class="small t-prop">enters, proposes</text><line x1="567" y1="132" x2="656" y2="132" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="610.0" y="146" text-anchor="middle" class="small t-fin">3δ</text><polygon points="660,108 668,116 660,124 652,116" class="f-goal"/><text x="660" y="102" text-anchor="middle" class="small t-goal bold">output with tx</text><line x1="150" y1="160" x2="700" y2="160" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="200" y1="155" x2="200" y2="165" class="s-time msgline"/><text x="200" y="179" text-anchor="middle" class="small t-time">t</text><line x1="290" y1="155" x2="290" y2="165" class="s-time msgline"/><text x="290" y="179" text-anchor="middle" class="small t-time">t + δ</text><line x1="400" y1="155" x2="400" y2="165" class="s-time msgline"/><line x1="560" y1="155" x2="560" y2="165" class="s-time msgline"/><text x="560" y="179" text-anchor="middle" class="small t-time">t + δ + j(3Δ + δ)</text><line x1="660" y1="155" x2="660" y2="165" class="s-time msgline"/><text x="660" y="179" text-anchor="middle" class="small t-time">t + 4δ + k(3Δ + δ)</text><text x="700" y="151" text-anchor="end" class="small muted">time</text><circle cx="31" cy="236" r="5" class="f-fg"/><text x="48" y="240" class="small">entered</text><line x1="103" y1="236" x2="125" y2="236" class="msgline s-time" marker-end="url(#ah-time)"/><text x="131" y="240" class="small">P4: the next iteration</text><line x1="280" y1="236" x2="302" y2="236" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="308" y="240" class="small">P5: the output 3δ later</text><polygon points="475,230 481,236 475,242 469,236" class="f-goal"/><text x="492" y="240" class="small">the claim</text></svg></div><figcaption><b>Figure 10.</b> This figure shows the proof of P7. Each honest process entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var> + <var>δ</var></span>. <a class="sr" href="#p4">P4</a> adds one iteration in each <span class="m">3Δ + <var>δ</var></span>. The honest leader of <span class="m"><var>h</var> + <var>j</var></span> enters after <span class="m"><var>t</var></span>, and <a class="sr" href="#p5">P5</a> gives the output <span class="m">3<var>δ</var></span> later.</figcaption></figure>
+
+<p class="spec">The TLA+ statement defines <span class="m"><var>h</var></span> in the conclusion, as the largest iteration that an honest process entered by <span class="m"><var>t</var></span> <span class="src-ref">[<a class="src-row" href="#src-63" title="Theorem4aConclusion, SimplexPartialSync.tla:219">tla:63</a>]</span>. A later state keeps each entry time, so each state with <span class="m"><span class="k-model"><var>now</var></span> &gt; <var>t</var></span> gives the same <span class="m"><var>h</var></span>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#p1">P1</a>: if a process entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var></span>, each honest process entered <span class="m"><var>h</var></span> by <span class="m">max(GST, <var>t</var> + <var>δ</var>)</span>. <a class="back" href="#p1" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#p4">P4</a> (core form): if each honest process entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var> ≥ GST</span>, each honest process entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + 3Δ + <var>δ</var></span>. <a class="back" href="#p4" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#p5">P5</a>: let the honest <span class="m"><var>L</var><sub><var>h</var></sub></span> satisfy <span class="m"><a class="term" href="#def-late">late</a>(<var>h</var>)</span> and <span class="m"><a class="term" href="#def-prop">prop</a>(<var>h</var>, tx)</span>, and let each honest process enter <span class="m"><var>h</var></span> by <span class="m"><var>T</var></span>. Then each honest process has an output with <span class="m">tx</span> by <span class="m"><var>T</var> + 3<var>δ</var></span>. <a class="back" href="#p5" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> <a class="sr" href="#p1">P1</a> and <a class="sr" href="#p4">P4</a> bring each honest process into <span class="m"><var>h</var> + <var>j</var></span> by <span class="m"><var>t</var> + <var>δ</var> + <var>j</var>(3Δ + <var>δ</var>)</span>. The honest leader of <span class="m"><var>h</var> + <var>j</var></span> enters after <span class="m"><var>t</var></span>, and <a class="sr" href="#p5">P5</a> gives the output <span class="m">3<var>δ</var></span> later.</p>
+<div class="step" id="p7-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">Each honest process entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var> + <var>δ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p1">P1</a>, because <span class="m">max(GST, <var>t</var> + <var>δ</var>) = <var>t</var> + <var>δ</var></span>.</div>
+</div></div>
+<div class="step" id="p7-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">For each <span class="m"><var>i</var> ≥ 0</span>, each honest process entered <span class="m"><var>h</var> + <var>i</var></span> by <span class="m"><var>t</var> + <var>δ</var> + <var>i</var>(3Δ + <var>δ</var>)</span>, if the clock is above this time.</div><div class="pf"><span class="pf-label">Proof:</span> By induction on <span class="m"><var>i</var></span>, with <a class="sr" href="#p7-1">1</a> and the core form of <a class="sr" href="#p4">P4</a> <span class="src-ref">[<a class="src-row" href="#src-64" title="L6Chain, SimplexPartialSyncLivenessConfirm.tla:182">tla:64</a>]</span>.</div>
+</div></div>
+<div class="step" id="p7-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">The honest leader <span class="m"><var>L</var><sub><var>h</var>+<var>j</var></sub></span> entered <span class="m"><var>h</var> + <var>j</var></span> after <span class="m"><var>t</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> An entry by <span class="m"><var>t</var></span> contradicts the choice of <span class="m"><var>h</var></span>, because <span class="m"><var>j</var> ≥ 1</span>.</div>
+</div></div>
+<div class="step" id="p7-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> Apply <a class="sr" href="#p5">P5</a> with <span class="m"><var>T</var> = <var>t</var> + <var>δ</var> + <var>j</var>(3Δ + <var>δ</var>)</span>, by <a class="sr" href="#p7-2">2</a>. By <a class="sr" href="#p7-3">3</a>, the leader entered after <span class="m"><var>t</var> &gt; GST</span>, and <a class="sr" href="#p5">P5</a> (a) gives <span class="m">prop(<var>h</var> + <var>j</var>, tx)</span>. The bound is <span class="m"><var>T</var> + 3<var>δ</var> ≤ <var>t</var> + 4<var>δ</var> + <var>k</var>(3Δ + <var>δ</var>)</span>, because <span class="m"><var>j</var> ≤ <var>k</var></span>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li><a class="sr" href="#p4">P4</a> does not use the kind of the leader. Thus the bound counts <span class="m">3Δ + <var>δ</var></span> for each iteration from <span class="m"><var>h</var></span> up to <span class="m"><var>h</var> + <var>j</var> − 1</span>, also for an honest leader. Thus P7 needs only one honest leader among the next <span class="m"><var>k</var></span>.</li><li>The Lean proofs of Simplex also count the schedules with no honest leader among <span class="m"><var>k</var></span> leaders in a row. The TLA+ proofs do not count them.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="p8">P8. Theorem 5 for one schedule</h3>
+
+<p>Fix an iteration <span class="m"><var>v</var></span>. Let <span class="m">tx</span> be pending at each <a class="term" href="model.html#def-honest">honest</a> process in each state where its iteration is <span class="m"><var>v</var></span> or later. Let no honest process enter <span class="m"><var>v</var></span> before GST. Let each honest process enter <span class="m"><var>v</var></span> by <span class="m"><var>t</var><sub><var>v</var></sub></span>. Let <span class="m"><var>L</var><sub><var>v</var></sub>, …, <var>L</var><sub><var>v</var>+<var>X</var>−1</sub></span> be <a class="term" href="model.html#def-faulty">faulty</a> and <span class="m"><var>L</var><sub><var>v</var>+<var>X</var></sub></span> be honest. Then by <span class="m"><var>t</var><sub><var>v</var></sub> + 3<var>δ</var> + <var>X</var>(3Δ + <var>δ</var>)</span>, each honest process has an output that contains <span class="m">tx</span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-65" title="Theorem5OneSchedule, SimplexPartialSync.tla:244">tla:65</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-66" title="Theorem5Holds, SimplexPartialSyncLivenessTheorem5.tla:132">tla:66</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">(∀ <var>i</var> ∈ <var>v</var>..<var>v</var>+<var>X</var>−1 :</span> <span class="mpart"><var>L</var><sub><var>i</var></sub> ∈ FP)</span> <span class="mpart">∧</span> <span class="mpart"><var>L</var><sub><var>v</var>+<var>X</var></sub> ∈ HP</span> <span class="mpart">∧</span> <span class="mpart"><span class="op">□</span> (∀ <var>p</var> ∈ HP :</span> <span class="mpart">(<span class="k-state"><var>iteration</var><sub><var>p</var></sub></span> ≥ <var>v</var></span> <span class="mpart">⇒</span> <span class="mpart">tx ∈ <span class="k-pend"><var>pending</var><sub><var>p</var></sub></span>)</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>v</var>) ≥ GST</span> <span class="mpart">∧</span> <span class="mpart">(by <var>t</var><sub><var>v</var></sub> :</span> <span class="mpart"><span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>v</var>) ≤ <var>t</var><sub><var>v</var></sub>))</span> <span class="mpart">⇒</span> <span class="mpart"><span class="op">□</span> (by <var>t</var><sub><var>v</var></sub> + 3<var>δ</var> + <var>X</var>(3Δ + <var>δ</var>) :</span> <span class="mpart">∀ <var>q</var> ∈ HP :</span> <span class="mpart">∃ <var>l</var> ∈ <var>outputs</var><sub><var>q</var></sub> :</span> <span class="mpart">tx ∈ <var>l</var>)</span></span></div>
+<p>Let the first <span class="m"><var>X</var></span> <a class="term" href="model.html#def-leader">leaders</a> from <span class="m"><var>v</var></span> be faulty, and let <span class="m"><var>L</var><sub><var>v</var>+<var>X</var></sub></span> be honest. Let the three hypotheses about <span class="m"><var>v</var></span> be true in each state. Then each honest process has an output with <span class="m">tx</span> by <span class="m"><var>t</var><sub><var>v</var></sub> + 3<var>δ</var> + <var>X</var>(3Δ + <var>δ</var>)</span>.</p></div></div>
+
+<figure id="fig-theorem5_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 248" width="720" height="248" role="img" aria-label="Theorem 5 for one schedule on a time axis. Each honest process entered v by tᵥ, after GST. P4 adds one iteration in each 3Δ + δ, up to the honest leader of v + X. The leader finalizes its blockchain 3δ later."><line x1="200" y1="32" x2="200" y2="154" class="s-time dash"/><text x="200" y="26" text-anchor="middle" class="small t-time">GST</text><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">each honest q</text><circle cx="290" cy="54" r="5" class="f-fg"/><text x="290" y="42" text-anchor="middle" class="small t-fg">entered v</text><line x1="297" y1="70" x2="396" y2="70" class="msgline s-time" marker-end="url(#ah-time)"/><text x="345.0" y="84" text-anchor="middle" class="small t-time">3Δ + δ</text><circle cx="400" cy="54" r="5" class="f-fg"/><text x="400" y="42" text-anchor="middle" class="small t-fg">+1</text><line x1="407" y1="70" x2="556" y2="70" class="msgline s-time" marker-end="url(#ah-time)"/><text x="480.0" y="84" text-anchor="middle" class="small t-time">…  3Δ + δ each</text><circle cx="560" cy="54" r="5" class="f-fg"/><text x="560" y="42" text-anchor="middle" class="small t-fg">entered v + X</text><line x1="150" y1="116" x2="700" y2="116" class="lane"/><text x="138" y="120" text-anchor="end" class="bold">Lₕ₊ⱼ, honest</text><circle cx="560" cy="116" r="5" class="f-prop"/><text x="560" y="104" text-anchor="middle" class="small t-prop">enters, proposes</text><line x1="567" y1="132" x2="656" y2="132" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="610.0" y="146" text-anchor="middle" class="small t-fin">3δ</text><polygon points="660,108 668,116 660,124 652,116" class="f-goal"/><text x="660" y="102" text-anchor="middle" class="small t-goal bold">output with tx</text><line x1="150" y1="160" x2="700" y2="160" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="200" y1="155" x2="200" y2="165" class="s-time msgline"/><text x="200" y="179" text-anchor="middle" class="small t-time">GST</text><line x1="290" y1="155" x2="290" y2="165" class="s-time msgline"/><text x="290" y="179" text-anchor="middle" class="small t-time">tᵥ</text><line x1="400" y1="155" x2="400" y2="165" class="s-time msgline"/><line x1="560" y1="155" x2="560" y2="165" class="s-time msgline"/><text x="560" y="179" text-anchor="middle" class="small t-time">tᵥ + X(3Δ + δ)</text><line x1="660" y1="155" x2="660" y2="165" class="s-time msgline"/><text x="660" y="179" text-anchor="middle" class="small t-time">tᵥ + 3δ + X(3Δ + δ)</text><text x="700" y="151" text-anchor="end" class="small muted">time</text><circle cx="31" cy="236" r="5" class="f-fg"/><text x="48" y="240" class="small">entered</text><line x1="103" y1="236" x2="125" y2="236" class="msgline s-time" marker-end="url(#ah-time)"/><text x="131" y="240" class="small">P4: the next iteration</text><line x1="280" y1="236" x2="302" y2="236" class="msgline s-fin" marker-end="url(#ah-fin)"/><text x="308" y="240" class="small">P5: the output 3δ later</text><polygon points="475,230 481,236 475,242 469,236" class="f-goal"/><text x="492" y="240" class="small">the claim</text></svg></div><figcaption><b>Figure 11.</b> This figure shows the proof of Theorem 5 for one schedule. <a class="sr" href="#p4">P4</a> adds one iteration in each <span class="m">3Δ + <var>δ</var></span>, up to the honest leader of <span class="m"><var>v</var> + <var>X</var></span>. <a class="sr" href="#p5">P5</a> gives the output <span class="m">3<var>δ</var></span> later.</figcaption></figure>
+
+<p class="spec">The hypothesis <span class="m"><span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>v</var>) ≥ GST</span> is true also in a state where <span class="m"><var>p</var></span> did not enter <span class="m"><var>v</var></span>.</p>
+
+<div class="paper"><p>Theorem 5 of the paper assumes only that each honest process entered <span class="m"><var>v</var></span> by some time <span class="m"><var>t</var> &gt; GST</span>. This allows an entry before GST. Without the new hypothesis, the theorem is false. Section K7 of the <a href="../../../lean/docs/explain/counting.html#k7">counting document of the Lean proofs</a> gives a counterexample. In the paper, <span class="m"><var>X</var></span> is the number of faulty leaders in a row from <span class="m"><var>v</var></span>, as in P8.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#p4">P4</a> (core form): if each honest process entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var> ≥ GST</span>, each honest process entered <span class="m"><var>h</var> + 1</span> by <span class="m"><var>t</var> + 3Δ + <var>δ</var></span>. <a class="back" href="#p4" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#p5">P5</a>: let the honest <span class="m"><var>L</var><sub><var>h</var></sub></span> satisfy <span class="m"><a class="term" href="#def-late">late</a>(<var>h</var>)</span> and <span class="m"><a class="term" href="#def-prop">prop</a>(<var>h</var>, tx)</span>, and let each honest process enter <span class="m"><var>h</var></span> by <span class="m"><var>T</var></span>. Then each honest process has an output with <span class="m">tx</span> by <span class="m"><var>T</var> + 3<var>δ</var></span>. <a class="back" href="#p5" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> <a class="sr" href="#p4">P4</a> adds one iteration in each <span class="m">3Δ + <var>δ</var></span>, from <span class="m"><var>v</var></span> up to <span class="m"><var>v</var> + <var>X</var></span>. The entries are after GST, so <a class="sr" href="#p5">P5</a> gives the output <span class="m">3<var>δ</var></span> after the entries into <span class="m"><var>v</var> + <var>X</var></span>.</p>
+<div class="step" id="p8-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="m">GST ≤ <var>t</var><sub><var>v</var></sub></span>.</div><div class="pf"><span class="pf-label">Proof:</span> An honest process entered <span class="m"><var>v</var></span> at a time at most <span class="m"><var>t</var><sub><var>v</var></sub></span>, and at least GST.</div>
+</div></div>
+<div class="step" id="p8-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">Each honest process entered <span class="m"><var>v</var> + <var>X</var></span> by <span class="m"><var>T</var> = <var>t</var><sub><var>v</var></sub> + <var>X</var>(3Δ + <var>δ</var>)</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By induction on <span class="m"><var>X</var></span>, with the core form of <a class="sr" href="#p4">P4</a> and <a class="sr" href="#p8-1">1</a> <span class="src-ref">[<a class="src-row" href="#src-64" title="L6Chain, SimplexPartialSyncLivenessConfirm.tla:182">tla:64</a>]</span>.</div>
+</div></div>
+<div class="step" id="p8-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">No honest process entered <span class="m"><var>v</var> + <var>X</var></span> before GST.</div><div class="pf"><span class="pf-label">Proof:</span> A higher iteration has a later or equal entry time, and no honest process entered <span class="m"><var>v</var></span> before GST.</div>
+</div></div>
+<div class="step" id="p8-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> Apply <a class="sr" href="#p5">P5</a> with <span class="m"><var>T</var></span> of <a class="sr" href="#p8-2">2</a>. <a class="sr" href="#p8-3">3</a> gives <span class="m">late(<var>v</var> + <var>X</var>)</span>. The proposal of <span class="m"><var>L</var><sub><var>v</var>+<var>X</var></sub></span> is for an iteration at least <span class="m"><var>v</var></span>, so <a class="sr" href="#p5">P5</a> (b) gives <span class="m">prop(<var>v</var> + <var>X</var>, tx)</span>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The new hypothesis gives the entries after GST that <a class="sr" href="#p3">P3</a> needs. Without it, the honest processes can enter <span class="m"><var>v</var></span> long before GST, and the leader of <span class="m"><var>v</var></span> cannot finalize its <a class="term" href="model.html#def-block">block</a>.</li><li>The proof does not use that <span class="m"><var>L</var><sub><var>v</var></sub>, …, <var>L</var><sub><var>v</var>+<var>X</var>−1</sub></span> are faulty. Only the Lean proofs use <span class="m"><var>X</var></span> to compute the mean of the time bound over the schedules.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="p9">P9. The forms with ◇</h3>
+
+<p>The claims <a class="sr" href="#p6">P6</a>, <a class="sr" href="#p7">P7</a>, and <a class="sr" href="#p8">P8</a> are time bounds in the weak form. In a <a class="term" href="#def-non-zeno">non-Zeno</a> <a class="term" href="model.html#def-execution">execution</a>, the clock passes each time, so each of them gives a state where each <a class="term" href="model.html#def-honest">honest</a> process has an output with <span class="m">tx</span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-67" title="Theorem3Eventually, SimplexPartialSyncLivenessEventually.tla:36">tla:67</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-68" title="Theorem4aEventually, SimplexPartialSyncLivenessEventually.tla:41">tla:68</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-69" title="Theorem5Eventually, SimplexPartialSyncLivenessEventually.tla:48">tla:69</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">non-Zeno</span> <span class="mpart">∧</span> <span class="mpart">(hypotheses of <a class="sr" href="#p6">P6</a>, <a class="sr" href="#p7">P7</a>, or <a class="sr" href="#p8">P8</a>)</span> <span class="mpart">⇒</span> <span class="mpart"><span class="op">◇</span> (∀ <var>q</var> ∈ HP :</span> <span class="mpart">∃ <var>l</var> ∈ <var>outputs</var><sub><var>q</var></sub> :</span> <span class="mpart">tx ∈ <var>l</var>)</span></span></div>
+<p>Let the clock of the execution pass each time. Then the hypotheses of <a class="sr" href="#p6">P6</a>, <a class="sr" href="#p7">P7</a>, or <a class="sr" href="#p8">P8</a> give a state where each honest process has an output that contains <span class="m">tx</span>.</p></div></div>
+
+<figure id="fig-eventually_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 248" width="720" height="248" role="img" aria-label="From a time bound to eventually. The execution is non-Zeno, so some state ρᵢ has a clock above the bound τ. The property holds by τ, so it holds in ρᵢ."><line x1="290" y1="32" x2="290" y2="154" class="s-time dash"/><text x="290" y="26" text-anchor="middle" class="small t-time">τ</text><line x1="150" y1="54" x2="700" y2="54" class="lane"/><text x="138" y="58" text-anchor="end" class="bold">clock</text><line x1="187" y1="70" x2="596" y2="70" class="msgline s-time" marker-end="url(#ah-time)"/><text x="390.0" y="84" text-anchor="middle" class="small t-time">the clock passes τ</text><line x1="150" y1="116" x2="700" y2="116" class="lane"/><text x="138" y="120" text-anchor="end" class="bold">property</text><polygon points="600,108 608,116 600,124 592,116" class="f-goal"/><text x="600" y="102" text-anchor="middle" class="small t-goal bold">holds in ρᵢ</text><line x1="150" y1="160" x2="700" y2="160" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="180" y1="155" x2="180" y2="165" class="s-time msgline"/><text x="180" y="179" text-anchor="middle" class="small t-time">0</text><line x1="290" y1="155" x2="290" y2="165" class="s-time msgline"/><text x="290" y="179" text-anchor="middle" class="small t-time">τ</text><line x1="600" y1="155" x2="600" y2="165" class="s-time msgline"/><text x="600" y="179" text-anchor="middle" class="small t-time">now[ρᵢ]</text><text x="700" y="151" text-anchor="end" class="small muted">time</text><line x1="20" y1="236" x2="42" y2="236" class="msgline s-time" marker-end="url(#ah-time)"/><text x="48" y="240" class="small">the clock</text><polygon points="126,230 132,236 126,242 120,236" class="f-goal"/><text x="143" y="240" class="small">the claim</text></svg></div><figcaption><b>Figure 12.</b> This figure shows the <a class="term" href="model.html#def-step">step</a> from a time bound to <span class="m"><span class="op">◇</span></span>. A non-Zeno execution has a state with a clock above the bound, and the property holds in that state.</figcaption></figure>
+
+<p class="spec">The three claims are theorems of the form <span class="m"><var>Spec</var><sub>PS</sub> ⇒ (<var>H</var> ⇒ <span class="op">◇</span><var>P</var>)</span> <span class="src-ref">[<a class="src-row" href="#src-70" title="Theorem3EventuallyHolds, SimplexPartialSyncLivenessEventually.tla:56">tla:70</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-71" title="Theorem4aEventuallyHolds, SimplexPartialSyncLivenessEventually.tla:73">tla:71</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-72" title="Theorem5EventuallyHolds, SimplexPartialSyncLivenessEventually.tla:102">tla:72</a>]</span>. For <a class="sr" href="#p7">P7</a>, the hypothesis that one of the next <span class="m"><var>k</var></span> <a class="term" href="model.html#def-leader">leaders</a> is honest has the form <span class="m"><span class="op">□</span> (by <var>t</var> : …)</span> <span class="src-ref">[<a class="src-row" href="#src-73" title="HonestAmong, SimplexPartialSyncLivenessEventually.tla:32">tla:73</a>]</span>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>A property holds by <span class="m"><var>τ</var></span> in a state when it holds there or the clock is at most <span class="m"><var>τ</var></span>. <a class="back" href="#by" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="p9-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">Let</span> <span class="m"><var>τ</var></span> be the bound of the theorem. Some state <span class="m"><var>ρ</var><sub><var>i</var></sub></span> has <span class="m"><span class="k-model"><var>now</var></span>[<var>ρ</var><sub><var>i</var></sub>] &gt; <var>τ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The execution is non-Zeno.</div>
+</div></div>
+<div class="step" id="p9-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#p6">P6</a>, <a class="sr" href="#p7">P7</a>, or <a class="sr" href="#p8">P8</a>, the property holds by <span class="m"><var>τ</var></span> in each state, so it holds in <span class="m"><var>ρ</var><sub><var>i</var></sub></span>. For <a class="sr" href="#p7">P7</a>, <span class="m"><var>τ</var> ≥ <var>t</var></span>, so <span class="m"><var>ρ</var><sub><var>i</var></sub></span> has a clock above <span class="m"><var>t</var></span>. Thus the hypothesis that one of the next <span class="m"><var>k</var></span> leaders is honest, which holds by <span class="m"><var>t</var></span>, holds in <span class="m"><var>ρ</var><sub><var>i</var></sub></span>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>Non-Zeno is a hypothesis about the execution, not about the protocol. Tick needs a sent message that an honest process does not have, or an honest timer that has not fired. Thus the clock stops when each honest process has each message and each honest timer fired.</li><li>Two checks of TLC show executions whose clock passes the bounds of Theorems 3 and 5 (see the <a href="model.html#trust">model document</a>).</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="differences">Differences from the paper</h2>
+
+<table>
+<tr><th>Topic</th><th>The paper</th><th>The machine-checked proof</th></tr>
+<tr><td>Probability</td><td>Lemma 5 is true except with a negligible probability.</td><td>Each claim is true in each <a class="term" href="model.html#def-execution">execution</a>.</td></tr>
+<tr><td>Time bounds</td><td>“By time <span class="m"><var>t</var></span>” in each execution.</td><td>The weak form “by <span class="m"><var>τ</var></span>” in each execution, and the form with <span class="m"><span class="op">◇</span></span> in each <a class="term" href="#def-non-zeno">non-Zeno</a> execution.</td></tr>
+<tr><td>Lemma 4</td><td>The process <span class="m"><var>p</var></span> is <a class="term" href="model.html#def-honest">honest</a>.</td><td><a class="sr" href="#p1">P1</a> has an honest <span class="m"><var>p</var></span>. Its core form has each process <span class="m"><var>p</var></span>.</td></tr>
+<tr><td>Lemma 5</td><td>One lemma, with the <a class="term" href="model.html#def-leader">leader</a> that entered <span class="m"><var>h</var></span> by <span class="m"><var>t</var> &gt; GST</span>.</td><td><a class="sr" href="#p2">P2</a> with “by <span class="m"><var>t</var></span>”, and <a class="sr" href="#p3">P3</a> with “at <span class="m"><var>t</var></span>”. The second claim of the paper is false.</td></tr>
+<tr><td>Theorems 3 and 4</td><td>The transaction is not yet in an output at <span class="m"><var>t</var></span>.</td><td>The proofs do not use this hypothesis, so <a class="sr" href="#p6">P6</a> and <a class="sr" href="#p7">P7</a> do not have it.</td></tr>
+<tr><td>Theorem 4</td><td>A bound with <span class="m"><var>ω</var>(log <var>λ</var>)</span> <a class="term" href="model.html#def-iterations">iterations</a>.</td><td><a class="sr" href="#p7">P7</a> for one schedule. The TLA+ proofs do not give the probability of the schedules.</td></tr>
+<tr><td>Theorem 5</td><td>An expected bound, with <span class="m"><var>X</var></span> <a class="term" href="model.html#def-faulty">faulty</a> leaders in a row from <span class="m"><var>v</var></span>.</td><td><a class="sr" href="#p8">P8</a> for one schedule, with the new hypothesis that no honest process enters <span class="m"><var>v</var></span> before GST. The TLA+ proofs do not give the mean over the schedules.</td></tr>
+</table>
+
+<h2 id="appendix">Appendix: names in the TLA+ files</h2>
+
+<div class="table-wrap"><table class="appx"><thead><tr><th>Reference</th><th>Part of this document</th><th>TLA+ name</th><th>Definition</th></tr></thead><tbody><tr id="src-1"><td class="src-n">tla:1</td><td class="grp" rowspan="5"><a href="#terms">Executions and time bounds</a></td><td><code>PSSpec</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L134">SimplexPartialSync.tla:134</a>]</span></td></tr><tr id="src-2"><td class="src-n">tla:2</td><td><code>PendingBy</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L204">SimplexPartialSync.tla:204</a>]</span></td></tr><tr id="src-3"><td class="src-n">tla:3</td><td><code>NonZeno</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessEventually.tla#L16">SimplexPartialSyncLivenessEventually.tla:16</a>]</span></td></tr><tr id="src-4"><td class="src-n">tla:4</td><td><code>EnteredBy</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L151">SimplexPartialSync.tla:151</a>]</span></td></tr><tr id="src-5"><td class="src-n">tla:5</td><td><code>EnteredPersists</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessBase.tla#L104">SimplexPartialSyncLivenessBase.tla:104</a>]</span></td></tr><tr id="src-6"><td class="src-n">tla:6</td><td class="grp" rowspan="5"><a href="#end">The end of a time</a></td><td><code>StepOrTick</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessBase.tla#L86">SimplexPartialSyncLivenessBase.tla:86</a>]</span></td></tr><tr id="src-7"><td class="src-n">tla:7</td><td><code>TickGuard</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L72">SimplexPartialSync.tla:72</a>]</span></td></tr><tr id="src-8"><td class="src-n">tla:8</td><td><code>DeliveredBy</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessBase.tla#L128">SimplexPartialSyncLivenessBase.tla:128</a>]</span></td></tr><tr id="src-9"><td class="src-n">tla:9</td><td><code>CanStep</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L62">SimplexPartialSync.tla:62</a>]</span></td></tr><tr id="src-10"><td class="src-n">tla:10</td><td><code>NoStepIteration</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessBase.tla#L144">SimplexPartialSyncLivenessBase.tla:144</a>]</span></td></tr><tr id="src-11"><td class="src-n">tla:11</td><td class="grp" rowspan="7"><a href="#invariants">Two invariants of the clock and the entries</a></td><td><code>TimeInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessTime.tla#L55">SimplexPartialSyncLivenessTime.tla:55</a>]</span></td></tr><tr id="src-12"><td class="src-n">tla:12</td><td><code>TimeInvariant</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessTime.tla#L505">SimplexPartialSyncLivenessTime.tla:505</a>]</span></td></tr><tr id="src-13"><td class="src-n">tla:13</td><td><code>EntryInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessInv.tla#L17">SimplexPartialSyncLivenessInv.tla:17</a>]</span></td></tr><tr id="src-14"><td class="src-n">tla:14</td><td><code>EntryInvariant</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessInv.tla#L338">SimplexPartialSyncLivenessInv.tla:338</a>]</span></td></tr><tr id="src-15"><td class="src-n">tla:15</td><td><code>EntryOne</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessBase.tla#L46">SimplexPartialSyncLivenessBase.tla:46</a>]</span></td></tr><tr id="src-16"><td class="src-n">tla:16</td><td><code>CoreInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessBase.tla#L60">SimplexPartialSyncLivenessBase.tla:60</a>]</span></td></tr><tr id="src-17"><td class="src-n">tla:17</td><td><code>CoreInvariant</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessBase.tla#L62">SimplexPartialSyncLivenessBase.tla:62</a>]</span></td></tr><tr id="src-18"><td class="src-n">tla:18</td><td class="grp" rowspan="6"><a href="#p1">P1. Synchronized iterations (Lemma 4)</a></td><td><code>Lemma4SyncIterations</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L161">SimplexPartialSync.tla:161</a>]</span></td></tr><tr id="src-19"><td class="src-n">tla:19</td><td><code>Lemma4Inv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma4.tla#L176">SimplexPartialSyncLivenessLemma4.tla:176</a>]</span></td></tr><tr id="src-20"><td class="src-n">tla:20</td><td><code>L4Core</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma4.tla#L19">SimplexPartialSyncLivenessLemma4.tla:19</a>]</span></td></tr><tr id="src-21"><td class="src-n">tla:21</td><td><code>L4CoreInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma4.tla#L110">SimplexPartialSyncLivenessLemma4.tla:110</a>]</span></td></tr><tr id="src-22"><td class="src-n">tla:22</td><td><code>L4Step</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma4.tla#L25">SimplexPartialSyncLivenessLemma4.tla:25</a>]</span></td></tr><tr id="src-23"><td class="src-n">tla:23</td><td><code>ForwardedChain</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessBase.tla#L178">SimplexPartialSyncLivenessBase.tla:178</a>]</span></td></tr><tr id="src-24"><td class="src-n">tla:24</td><td class="grp" rowspan="10"><a href="#p2">P2. An honest leader: the next iteration (Lemma 5, subclaim 1)</a></td><td><code>Lemma5aNextIteration</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L169">SimplexPartialSync.tla:169</a>]</span></td></tr><tr id="src-25"><td class="src-n">tla:25</td><td><code>Lemma5aInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma5a.tla#L489">SimplexPartialSyncLivenessLemma5a.tla:489</a>]</span></td></tr><tr id="src-26"><td class="src-n">tla:26</td><td><code>L5aCore</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma5a.tla#L332">SimplexPartialSyncLivenessLemma5a.tla:332</a>]</span></td></tr><tr id="src-27"><td class="src-n">tla:27</td><td><code>L5aCoreInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma5a.tla#L463">SimplexPartialSyncLivenessLemma5a.tla:463</a>]</span></td></tr><tr id="src-28"><td class="src-n">tla:28</td><td><code>L5aStep</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma5a.tla#L346">SimplexPartialSyncLivenessLemma5a.tla:346</a>]</span></td></tr><tr id="src-29"><td class="src-n">tla:29</td><td><code>Mid5a</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma5a.tla#L22">SimplexPartialSyncLivenessLemma5a.tla:22</a>]</span></td></tr><tr id="src-30"><td class="src-n">tla:30</td><td><code>Mid5aInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma5a.tla#L309">SimplexPartialSyncLivenessLemma5a.tla:309</a>]</span></td></tr><tr id="src-31"><td class="src-n">tla:31</td><td><code>CheckedInvariant</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsyncLivenessProposals.tla#L280">SimplexAsyncLivenessProposals.tla:280</a>]</span></td></tr><tr id="src-32"><td class="src-n">tla:32</td><td><code>ProposalUniqueInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsyncLivenessProposals.tla#L193">SimplexAsyncLivenessProposals.tla:193</a>]</span></td></tr><tr id="src-33"><td class="src-n">tla:33</td><td><code>ProposalInvariant</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsyncLivenessProposals.tla#L104">SimplexAsyncLivenessProposals.tla:104</a>]</span></td></tr><tr id="src-34"><td class="src-n">tla:34</td><td class="grp" rowspan="8"><a href="#p3">P3. An honest leader: the finalized block (Lemma 5, subclaim 2)</a></td><td><code>Lemma5bFinalized</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L182">SimplexPartialSync.tla:182</a>]</span></td></tr><tr id="src-35"><td class="src-n">tla:35</td><td><code>Lemma5bInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma5b.tla#L453">SimplexPartialSyncLivenessLemma5b.tla:453</a>]</span></td></tr><tr id="src-36"><td class="src-n">tla:36</td><td><code>L5bCore</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma5b.tla#L20">SimplexPartialSyncLivenessLemma5b.tla:20</a>]</span></td></tr><tr id="src-37"><td class="src-n">tla:37</td><td><code>L5bCoreInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma5b.tla#L418">SimplexPartialSyncLivenessLemma5b.tla:418</a>]</span></td></tr><tr id="src-38"><td class="src-n">tla:38</td><td><code>EarlyEntry</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma4.tla#L156">SimplexPartialSyncLivenessLemma4.tla:156</a>]</span></td></tr><tr id="src-39"><td class="src-n">tla:39</td><td><code>Lemma5ClaimTwoPaper</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncMC.tla#L73">SimplexPartialSyncMC.tla:73</a>]</span></td></tr><tr id="src-40"><td class="src-n">tla:40</td><td><code>L5bAtTick</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma5b.tla#L122">SimplexPartialSyncLivenessLemma5b.tla:122</a>]</span></td></tr><tr id="src-41"><td class="src-n">tla:41</td><td><code>L5bChainOfProposal</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma5b.tla#L55">SimplexPartialSyncLivenessLemma5b.tla:55</a>]</span></td></tr><tr id="src-42"><td class="src-n">tla:42</td><td class="grp" rowspan="8"><a href="#p4">P4. A faulty leader (Lemma 6)</a></td><td><code>Lemma6FaultyLeader</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L195">SimplexPartialSync.tla:195</a>]</span></td></tr><tr id="src-43"><td class="src-n">tla:43</td><td><code>Lemma6Inv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma6.tla#L417">SimplexPartialSyncLivenessLemma6.tla:417</a>]</span></td></tr><tr id="src-44"><td class="src-n">tla:44</td><td><code>L6Core</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma6.tla#L199">SimplexPartialSyncLivenessLemma6.tla:199</a>]</span></td></tr><tr id="src-45"><td class="src-n">tla:45</td><td><code>L6CoreInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma6.tla#L351">SimplexPartialSyncLivenessLemma6.tla:351</a>]</span></td></tr><tr id="src-46"><td class="src-n">tla:46</td><td><code>EntryMax</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma6.tla#L377">SimplexPartialSyncLivenessLemma6.tla:377</a>]</span></td></tr><tr id="src-47"><td class="src-n">tla:47</td><td><code>Mid6</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma6.tla#L21">SimplexPartialSyncLivenessLemma6.tla:21</a>]</span></td></tr><tr id="src-48"><td class="src-n">tla:48</td><td><code>Mid6Inv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessLemma6.tla#L174">SimplexPartialSyncLivenessLemma6.tla:174</a>]</span></td></tr><tr id="src-49"><td class="src-n">tla:49</td><td><code>TimerVoteInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsyncLivenessInv.tla#L433">SimplexAsyncLivenessInv.tla:433</a>]</span></td></tr><tr id="src-50"><td class="src-n">tla:50</td><td class="grp" rowspan="7"><a href="#p5">P5. The proposal of an honest leader</a></td><td><code>ConfirmBy</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessConfirm.tla#L21">SimplexPartialSyncLivenessConfirm.tla:21</a>]</span></td></tr><tr id="src-51"><td class="src-n">tla:51</td><td><code>PropTx3</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessPropTx.tla#L117">SimplexPartialSyncLivenessPropTx.tla:117</a>]</span></td></tr><tr id="src-52"><td class="src-n">tla:52</td><td><code>PropTx3Inv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessPropTx.tla#L123">SimplexPartialSyncLivenessPropTx.tla:123</a>]</span></td></tr><tr id="src-53"><td class="src-n">tla:53</td><td><code>PropTx5</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessPropTx.tla#L169">SimplexPartialSyncLivenessPropTx.tla:169</a>]</span></td></tr><tr id="src-54"><td class="src-n">tla:54</td><td><code>PropTx5Inv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessPropTx.tla#L175">SimplexPartialSyncLivenessPropTx.tla:175</a>]</span></td></tr><tr id="src-55"><td class="src-n">tla:55</td><td><code>PSNewProposal</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessPropTx.tla#L23">SimplexPartialSyncLivenessPropTx.tla:23</a>]</span></td></tr><tr id="src-56"><td class="src-n">tla:56</td><td><code>OutputOfFinalized</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsyncLivenessChains.tla#L829">SimplexAsyncLivenessChains.tla:829</a>]</span></td></tr><tr id="src-57"><td class="src-n">tla:57</td><td class="grp" rowspan="4"><a href="#p6">P6. Optimistic confirmation time (Theorem 3)</a></td><td><code>Theorem3Optimistic</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L210">SimplexPartialSync.tla:210</a>]</span></td></tr><tr id="src-58"><td class="src-n">tla:58</td><td><code>Theorem3Holds</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessTheorem3.tla#L152">SimplexPartialSyncLivenessTheorem3.tla:152</a>]</span></td></tr><tr id="src-59"><td class="src-n">tla:59</td><td><code>HighestBy</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessConfirm.tla#L97">SimplexPartialSyncLivenessConfirm.tla:97</a>]</span></td></tr><tr id="src-60"><td class="src-n">tla:60</td><td><code>HighestFacts</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessConfirm.tla#L103">SimplexPartialSyncLivenessConfirm.tla:103</a>]</span></td></tr><tr id="src-61"><td class="src-n">tla:61</td><td class="grp" rowspan="4"><a href="#p7">P7. Worst-case confirmation time (Theorem 4, one schedule)</a></td><td><code>Theorem4aWorstCase</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L224">SimplexPartialSync.tla:224</a>]</span></td></tr><tr id="src-62"><td class="src-n">tla:62</td><td><code>Theorem4aHolds</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessTheorem4a.tla#L165">SimplexPartialSyncLivenessTheorem4a.tla:165</a>]</span></td></tr><tr id="src-63"><td class="src-n">tla:63</td><td><code>Theorem4aConclusion</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L219">SimplexPartialSync.tla:219</a>]</span></td></tr><tr id="src-64"><td class="src-n">tla:64</td><td><code>L6Chain</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessConfirm.tla#L182">SimplexPartialSyncLivenessConfirm.tla:182</a>]</span></td></tr><tr id="src-65"><td class="src-n">tla:65</td><td class="grp" rowspan="2"><a href="#p8">P8. Theorem 5 for one schedule</a></td><td><code>Theorem5OneSchedule</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L244">SimplexPartialSync.tla:244</a>]</span></td></tr><tr id="src-66"><td class="src-n">tla:66</td><td><code>Theorem5Holds</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessTheorem5.tla#L132">SimplexPartialSyncLivenessTheorem5.tla:132</a>]</span></td></tr><tr id="src-67"><td class="src-n">tla:67</td><td class="grp" rowspan="7"><a href="#p9">P9. The forms with ◇</a></td><td><code>Theorem3Eventually</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessEventually.tla#L36">SimplexPartialSyncLivenessEventually.tla:36</a>]</span></td></tr><tr id="src-68"><td class="src-n">tla:68</td><td><code>Theorem4aEventually</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessEventually.tla#L41">SimplexPartialSyncLivenessEventually.tla:41</a>]</span></td></tr><tr id="src-69"><td class="src-n">tla:69</td><td><code>Theorem5Eventually</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessEventually.tla#L48">SimplexPartialSyncLivenessEventually.tla:48</a>]</span></td></tr><tr id="src-70"><td class="src-n">tla:70</td><td><code>Theorem3EventuallyHolds</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessEventually.tla#L56">SimplexPartialSyncLivenessEventually.tla:56</a>]</span></td></tr><tr id="src-71"><td class="src-n">tla:71</td><td><code>Theorem4aEventuallyHolds</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessEventually.tla#L73">SimplexPartialSyncLivenessEventually.tla:73</a>]</span></td></tr><tr id="src-72"><td class="src-n">tla:72</td><td><code>Theorem5EventuallyHolds</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessEventually.tla#L102">SimplexPartialSyncLivenessEventually.tla:102</a>]</span></td></tr><tr id="src-73"><td class="src-n">tla:73</td><td><code>HonestAmong</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncLivenessEventually.tla#L32">SimplexPartialSyncLivenessEventually.tla:32</a>]</span></td></tr></tbody></table></div>
+
+</main>
+<footer>The links go to the TLA+ files in <a href="https://github.com/hvanz/consensus-proofs/tree/main/simplex/tla">simplex/tla</a> on the branch main. A script made this document from its source file in <code>gen/src/</code>.</footer>
+</body>
+</html>

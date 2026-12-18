@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protocol and model (Simplex in TLA+, explained)</title>
+<style>
+/* Light theme first. On screens, the dark theme follows the setting of the
+   system. Print always uses the light theme.
+   Give each token of project.py (each kind, and each figure token) a color in
+   both themes. build.py makes its classes: k-<token> for text, and s-, f-,
+   t-, tint-, and qfill-<token> for the figures. build.py --check tests the
+   contrast and the distance of the colors, and build.py --palette helps to
+   choose a new color. */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --fg: #1d2127;
+  --muted: #5b6470;
+  --rule: #dfe2e6;
+  --rule-strong: #9aa3ad;
+  --link: #0b5fb5;
+  --card: #f3f4f6;
+  --code-bg: #eef0f3;
+  --insight: #8a5a00;
+  --insight-bg: #fcf5e3;
+  --reminder: #0f6b7a;
+  --reminder-bg: #e9f3f4;
+  --band: #eef1f4;
+  --band-strong: #e2e7ec;
+  --repair: #a3323f;
+  --repair-bg: #fbeff0;
+  --paper: #6b5e4a;
+  --paper-bg: #f5f2ec;
+  --src-ref: #6b4f8a;
+  --goal: #1b7f3a;
+  --time: #6b7480;
+  --math-word: #556b2f;
+  /* The kinds of project.py */
+  --prop: #a21caf;
+  --vote: #be185d;
+  --fin: #831843;
+  --ntz: #4338ca;
+  --state: #556b2f;
+  --view: #92400e;
+  --pend: #7f6a00;
+  --model: #7b5034;
+  --honest: #334155;
+  --faulty: #b91c1c;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418;
+    --fg: #e3e7ec;
+    --muted: #9aa4b1;
+    --rule: #2a3139;
+    --rule-strong: #5b6673;
+    --link: #6cb2ff;
+    --card: #171c22;
+    --code-bg: #1d232b;
+    --insight: #e3b341;
+    --insight-bg: #262014;
+    --reminder: #9fb3c8;
+    --reminder-bg: #1a2027;
+    --band: #182029;
+    --band-strong: #212b36;
+    --repair: #ff8f96;
+    --repair-bg: #2c1a1c;
+    --paper: #c9b99a;
+    --paper-bg: #221f19;
+    --src-ref: #c9b3e8;
+    --goal: #56d364;
+    --time: #8b949e;
+    --math-word: #a3b86c;
+    --prop: #e879f9;
+    --vote: #f9a8d4;
+    --fin: #ec4899;
+    --ntz: #a5b4fc;
+    --state: #a3b86c;
+    --view: #fb923c;
+    --pend: #facc15;
+    --model: #d6a77a;
+    --honest: #cbd5e1;
+    --faulty: #f87171;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 0 16px 4rem;
+}
+
+a { color: var(--link); }
+
+h1, h2, h3 {
+  font-family: var(--sans);
+  line-height: 1.25;
+  font-weight: 650;
+}
+h1 { font-size: 2rem; margin: 2rem 0 0.5rem; }
+h2 {
+  font-size: 1.45rem;
+  margin: 3rem 0 0.8rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--rule);
+}
+h3 { font-size: 1.15rem; margin: 2rem 0 0.6rem; }
+
+p.lead { font-size: 1.1rem; color: var(--muted); }
+
+dfn { font-style: italic; font-weight: 600; }
+
+/* A word with a note: a dashed underline. The word is a label with a hidden
+   check box, so a click on the word opens or closes the note. CSS only.
+   On a narrow screen, the note opens above the word on hover, on keyboard
+   focus, or after a click. On a wide screen, an icon in the right margin, at
+   the line of the word, marks the note. A click on the word or on the icon
+   shows the note next to the icon. In print, each note shows in the margin. */
+.tip {
+  position: relative;
+  text-decoration: underline dashed var(--reminder);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.tip-box {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.tip:has(> .tip-box:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+.tip-icon { display: none; }
+.tip-text {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(100% + 0.5rem);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 0.55rem 0.75rem;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font: normal 0.85rem/1.45 var(--sans);
+  text-align: left;
+  text-indent: 0;
+  white-space: normal;
+}
+.tip:hover, .tip:has(> .tip-box:checked) { color: var(--reminder); }
+.tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text, .tip-box:checked ~ .tip-text { display: block; color: var(--fg); }
+
+/* Margin notes. The main column gets a second column at its right. Each note
+   and each icon is placed against the right edge of the main column. Its top
+   is its static position, that is, the line of the word, because it is an
+   inline box with no top. */
+@media print, screen and (min-width: 1200px) {
+  main, footer { max-width: calc(47rem + 17rem); padding-right: calc(16px + 17rem); }
+  main { position: relative; }
+  .tip { position: static; }
+  .tip-text {
+    left: auto;
+    right: 16px;
+    bottom: auto;
+    transform: none;
+    width: 15rem;
+    max-width: none;
+    padding: 0.1rem 0 0.1rem 0.7rem;
+    background: none;
+    border: 0;
+    border-left: 2px solid var(--reminder);
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+  .tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text { display: none; }
+  .tip-box:checked ~ .tip-text { display: inline; color: var(--muted); }
+  .tip:hover .tip-box:checked ~ .tip-text { color: var(--fg); }
+}
+@media screen and (min-width: 1200px) {
+  .tip-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: calc(16px + 15rem + 0.4rem);
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+    box-sizing: border-box;
+    border: 1.5px solid var(--reminder);
+    border-radius: 50%;
+    color: var(--reminder);
+    font: italic 700 0.7rem/1 var(--serif);
+  }
+  .tip-icon::before { content: "i"; }
+  .tip:hover .tip-icon, .tip-box:checked ~ .tip-icon { background: var(--reminder); color: var(--bg); }
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  background: var(--code-bg);
+  padding: 0.05em 0.3em;
+  border-radius: 3px;
+}
+
+/* Top bar */
+header.top {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.6rem 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  align-items: baseline;
+}
+header.top .site { font-weight: 650; }
+header.top nav { color: var(--muted); }
+header.top .here { font-weight: 600; color: var(--fg); }
+header.top .todo { color: var(--muted); opacity: 0.7; }
+
+/* Table of contents */
+nav.toc {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  background: var(--card);
+  border-radius: 6px;
+  padding: 0.6rem 1.2rem 0.8rem;
+  margin: 1.5rem 0 2rem;
+}
+nav.toc h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 0;
+  margin: 0.3rem 0 0.4rem;
+  padding: 0;
+}
+nav.toc ul { margin: 0; padding-left: 1.1rem; }
+nav.toc li { margin: 0.15rem 0; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+/* Math */
+.m, .mb { font-family: var(--serif); }
+.m { white-space: nowrap; }
+.mb .mpart { display: inline-block; white-space: nowrap; margin: 0 0.12em; }
+var { font-style: italic; }
+.msg { font-size: 0.82em; letter-spacing: 0.04em; }
+/* A math word of project.py, for example a step name */
+.math-word { font-style: italic; color: var(--math-word); }
+/* One font for the temporal operators, so that their sizes agree. */
+.op {
+  font-family: "STIX Two Math", "Cambria Math", "Noto Sans Math", "Apple Symbols", "DejaVu Sans", serif;
+  font-style: normal;
+  padding: 0 0.08em;
+}
+.mb {
+  margin: 0.8rem 0;
+  padding: 0.5rem 0.8rem;
+  text-align: center;
+  overflow-x: auto;
+  font-size: 1.05rem;
+}
+sub { font-size: 0.72em; line-height: 0; }
+.mb-label {
+  float: left;
+  color: var(--muted);
+  font-size: 0.95rem;
+  padding-right: 0.6rem;
+}
+
+/* References to the formal source: [label:N] goes to row N of the appendix, and the row links to the file */
+.src-ref {
+  font-family: var(--mono);
+  font-size: 0.72em;
+  color: var(--src-ref);
+  white-space: nowrap;
+}
+a.src-row { color: inherit; text-decoration: none; }
+a.src-row:hover { text-decoration: underline; }
+.src-n { font-family: var(--mono); font-size: 0.85em; color: var(--src-ref); white-space: nowrap; }
+table.appx tr:target { background: var(--band); }
+a.src { color: inherit; text-decoration-style: dotted; }
+a.src::after { content: " ↗"; }
+a.src:hover { color: var(--link); }
+
+/* Lists of definitions */
+ul.defs { padding-left: 1.2rem; }
+ul.defs li { margin: 0.35rem 0; }
+
+p.rule {
+  margin: 1rem 0;
+  padding: 0.6rem 1rem;
+  border-left: 3px solid var(--goal);
+  background: var(--card);
+}
+
+/* Insight, Reminder, and Repair blocks */
+aside.blk {
+  margin: 1.6rem 0;
+  padding: 0.1rem 1rem 0.2rem;
+  border-radius: 6px;
+}
+aside.blk ul { margin: 0.5rem 0 0.4rem; padding-left: 1.2rem; }
+aside.blk li { margin: 0.35rem 0; }
+.blk-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.blk-head::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid currentColor;
+  opacity: 0.55;
+}
+.blk-end { border-top: 1px solid currentColor; opacity: 0.55; margin: 0.3rem 0 0.5rem; }
+aside.insight { background: var(--insight-bg); }
+aside.insight .blk-head, aside.insight .blk-end { color: var(--insight); }
+aside.reminder { background: var(--reminder-bg); }
+aside.reminder .blk-head, aside.reminder .blk-end { color: var(--reminder); }
+aside.repair { background: var(--repair-bg); padding-bottom: 0.4rem; }
+aside.repair .blk-head, aside.repair .blk-end { color: var(--repair); }
+aside.repair figure { margin: 1.2rem 0; }
+a.back { text-decoration: none; font-family: var(--sans); }
+
+/* A paragraph that talks only about the formal files */
+p.spec {
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  border-left: 2px solid var(--rule);
+  padding-left: 0.8rem;
+}
+
+/* A comparison of the proof with the paper */
+div.paper {
+  margin: 1.2rem 0;
+  padding: 0.05rem 1rem;
+  background: var(--paper-bg);
+  border-left: 3px solid var(--paper);
+  border-radius: 0 6px 6px 0;
+}
+div.paper ul { padding-left: 1.2rem; }
+
+/* Notes */
+div.note {
+  margin: 1.4rem 0;
+  padding: 0.5rem 1rem;
+  background: var(--card);
+  border-left: 3px solid var(--rule-strong);
+  border-radius: 0 6px 6px 0;
+}
+div.note p.note-title {
+  font-family: var(--sans);
+  font-weight: 650;
+  font-size: 0.9rem;
+  margin: 0.4rem 0;
+}
+div.note ul { padding-left: 1.2rem; }
+
+/* Statements in two forms */
+div.stmt {
+  margin: 0.9rem 0;
+  padding: 0.4rem 1rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+div.stmt-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.stmt-part { text-transform: none; }
+span.stmt-name, span.stmt-lead {
+  margin-left: 0.6em;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+span.stmt-lead { margin-left: 0.4em; font-weight: 400; }
+div.stmt .mb {
+  position: relative;
+  text-align: left;
+  margin: 0.55rem 0 0;
+  padding: 0.15rem 0 0.1rem 2.4rem;
+}
+div.stmt .mb .mb-label { position: absolute; left: 0; top: 0.4rem; float: none; padding: 0; }
+/* The references of a formula stay on its right, also when the formula wraps. */
+div.stmt .mb:has(> .mb-ref) { display: flex; align-items: flex-start; gap: 0.6rem; }
+.mb-ref { flex: none; white-space: nowrap; }
+.mb-ref .src-ref + .src-ref { margin-left: 0.3em; }
+/* With several formulas, the reference is on the line of the label (a), at the right edge of the box. */
+div.stmt .mb > .mb-ref { margin-left: auto; padding-top: 0.3rem; }
+/* With one formula, the reference is on the label line of the box, at the right. */
+div.stmt-label .mb-ref {
+  float: right;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+div.stmt p { margin: 0.35rem 0; }
+/* In a statement, the formula is on a shaded panel, and its words are below
+   it in a different font, so that the reader sees which line is which. */
+div.stmt .mb .mbody {
+  display: inline-block;
+  background: var(--band);
+  border-radius: 4px;
+  padding: 0.2rem 0.6rem;
+}
+/* In a claim with parts, a line with "and" separates the parts. */
+div.stmt-and {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: -0.3rem 0 0;
+  padding-left: 2.4rem;
+}
+div.stmt .mb + p {
+  font-family: var(--sans);
+  font-size: calc(0.9rem + 1pt);
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0.3rem 0 0.8rem;
+  padding-left: 2.4rem;
+}
+
+/* Proofs */
+div.proof {
+  margin: 1rem 0 1.4rem;
+  padding: 0.1rem 0 0.1rem 1rem;
+  border-left: 2px solid var(--rule-strong);
+}
+div.proof-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-top: 0.3rem;
+}
+div.proof ol, div.proof ul { padding-left: 1.3rem; }
+div.proof li { margin: 0.3rem 0; }
+div.qed { text-align: right; color: var(--muted); line-height: 1; margin: -0.6rem 0 0.2rem; }
+
+/* Structured proofs: numbered steps, and a <details> element for each lower level */
+p.sketch { margin: 0.4rem 0 0.6rem; }
+.sketch-label, .pf-label, .kw { font-variant: small-caps; letter-spacing: 0.04em; }
+.sketch-label, .pf-label { color: var(--muted); }
+.step { margin: 0.45rem 0; }
+div.step, details.step > summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.55rem;
+}
+.step-num { font-weight: 600; font-variant-numeric: tabular-nums; }
+details.step > summary { list-style: none; cursor: pointer; position: relative; }
+details.step > summary::-webkit-details-marker { display: none; }
+details.step > summary::before {
+  content: "▾";
+  position: absolute;
+  left: -0.85rem;
+  top: 0.1rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+details.step:not([open]) > summary::before { content: "▸"; }
+details.step > .step-sub {
+  margin: 0.2rem 0 0.4rem 0.35rem;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--rule);
+}
+div.pf { margin-top: 0.15rem; }
+.hyp { display: block; margin: 0.15rem 0 0.15rem 1rem; }
+.hyp-name { font-weight: 600; }
+a.sr { text-decoration: none; font-variant-numeric: tabular-nums; }
+a.sr:hover { text-decoration: underline; }
+/* The first use of a defined term in a section: a link to its definition */
+a.term { text-decoration: none; }
+a.term:hover { text-decoration: underline; }
+
+/* Lists of rules */
+ul.rules { padding-left: 1.2rem; }
+ul.rules li { margin: 0.5rem 0; }
+ul.rules .mb { margin: 0.3rem 0; }
+
+/* Pseudo-code */
+.pseudo-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table.pseudo {
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  min-width: 34rem;
+  width: 100%;
+}
+table.pseudo th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.2rem 0.5rem;
+}
+table.pseudo th var { text-transform: none; }
+table.pseudo td { padding: 0.05rem 0.5rem; vertical-align: top; }
+table.pseudo td.pl {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-align: right;
+  padding-top: 0.2rem;
+  border-right: 1px solid var(--rule);
+}
+table.pseudo tr.gap td { height: 0.5rem; }
+table.pseudo .anchor { scroll-margin-top: 1.5rem; }
+table.pseudo tbody:has(.anchor:target) td { background: var(--band-strong); }
+table.pseudo td.d1 { padding-left: 2rem; }
+table.pseudo td.d2 { padding-left: 3.5rem; }
+table.pseudo td.d3 { padding-left: 5rem; }
+
+/* The legend of the pseudo-code: one item for each kind of project.py */
+p.pseudo-legend {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  margin: 1.2rem 0 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.1rem;
+}
+p.pseudo-legend span::before { content: "■"; margin-right: 0.35em; }
+p.pseudo-legend + .pseudo-wrap { margin-top: 0; }
+
+/* Figures */
+figure { margin: 1.8rem 0; }
+.fig-scroll { overflow-x: auto; }
+figure svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+figcaption {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 0.6rem;
+}
+
+/* SVG diagrams. build.py adds the classes of each color token. */
+svg.dg { font-family: var(--sans); font-size: 13px; }
+svg.dg text { fill: var(--fg); }
+svg.dg .small { font-size: 11px; }
+svg.dg .bold { font-weight: 650; }
+svg.dg .muted, svg.dg tspan.muted { fill: var(--muted); }
+svg.dg .band { fill: var(--band); }
+svg.dg .band2 { fill: var(--band-strong); }
+svg.dg .grid { stroke: var(--rule); stroke-width: 1; }
+svg.dg .lane { stroke: var(--rule-strong); stroke-width: 1.5; }
+svg.dg .msgline { fill: none; stroke-width: 1.4; }
+svg.dg .dash { stroke-dasharray: 6 4; }
+svg.dg text.t-math-word, svg.dg tspan.t-math-word { fill: var(--math-word); font-style: italic; }
+svg.dg .f-none { fill: none; }
+svg.dg .badge { fill: var(--bg); font-size: 10.5px; font-weight: 700; }
+svg.dg .box { fill: var(--bg); stroke-width: 1.5; }
+svg.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Appendix tables, and the table of the differences from the paper */
+.table-wrap { overflow-x: auto; }
+table.appx {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+  margin: 1rem 0;
+}
+table.appx th, table.appx td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+table.appx th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+table.appx .src-ref { font-size: 0.75em; }
+table.appx td.grp { font-family: var(--sans); font-size: 0.85rem; }
+table.diff td:first-child { font-family: var(--sans); font-size: 0.85rem; }
+table.diff { table-layout: fixed; }
+table.diff th:nth-child(1) { width: 17%; }
+table.diff th:nth-child(2) { width: 29%; }
+table.diff th:nth-child(3) { width: 36%; }
+table.diff .m { white-space: normal; }
+
+footer {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 1.5rem 16px 3rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  body { font-size: 17px; }
+  /* A long file name can be wider than a list item on a phone. */
+  .src-ref { white-space: normal; overflow-wrap: anywhere; }
+  h1 { font-size: 1.6rem; }
+}
+
+@media print {
+  header.top, nav.toc { display: none; }
+  a.src::after { content: ""; }
+  aside.blk, div.stmt, figure, div.step { break-inside: avoid; }
+  details.step > summary::before { content: ""; }
+  aside.repair { break-inside: auto; }
+  h2, h3 { break-after: avoid; }
+  main, footer { max-width: none; padding-right: 12rem; }
+  .tip-text, .tip-box:checked ~ .tip-text { display: inline; right: 0; width: 10.5rem; font-size: 7.5pt; color: #333; }
+}
+.k-fg { color: var(--fg); }
+svg.dg .s-fg { stroke: var(--fg); }
+svg.dg .f-fg, svg.dg text.t-fg, svg.dg tspan.t-fg { fill: var(--fg); }
+svg.dg .tint-fg { fill: var(--fg); fill-opacity: 0.10; }
+svg.dg .qfill-fg { fill: var(--fg); fill-opacity: 0.08; stroke: var(--fg); stroke-width: 1.4; }
+.k-time { color: var(--time); }
+svg.dg .s-time { stroke: var(--time); }
+svg.dg .f-time, svg.dg text.t-time, svg.dg tspan.t-time { fill: var(--time); }
+svg.dg .tint-time { fill: var(--time); fill-opacity: 0.10; }
+svg.dg .qfill-time { fill: var(--time); fill-opacity: 0.08; stroke: var(--time); stroke-width: 1.4; }
+.k-goal { color: var(--goal); }
+svg.dg .s-goal { stroke: var(--goal); }
+svg.dg .f-goal, svg.dg text.t-goal, svg.dg tspan.t-goal { fill: var(--goal); }
+svg.dg .tint-goal { fill: var(--goal); fill-opacity: 0.10; }
+svg.dg .qfill-goal { fill: var(--goal); fill-opacity: 0.08; stroke: var(--goal); stroke-width: 1.4; }
+.k-prop { color: var(--prop); }
+svg.dg .s-prop { stroke: var(--prop); }
+svg.dg .f-prop, svg.dg text.t-prop, svg.dg tspan.t-prop { fill: var(--prop); }
+svg.dg .tint-prop { fill: var(--prop); fill-opacity: 0.10; }
+svg.dg .qfill-prop { fill: var(--prop); fill-opacity: 0.08; stroke: var(--prop); stroke-width: 1.4; }
+.k-vote { color: var(--vote); }
+svg.dg .s-vote { stroke: var(--vote); }
+svg.dg .f-vote, svg.dg text.t-vote, svg.dg tspan.t-vote { fill: var(--vote); }
+svg.dg .tint-vote { fill: var(--vote); fill-opacity: 0.10; }
+svg.dg .qfill-vote { fill: var(--vote); fill-opacity: 0.08; stroke: var(--vote); stroke-width: 1.4; }
+.k-fin { color: var(--fin); }
+svg.dg .s-fin { stroke: var(--fin); }
+svg.dg .f-fin, svg.dg text.t-fin, svg.dg tspan.t-fin { fill: var(--fin); }
+svg.dg .tint-fin { fill: var(--fin); fill-opacity: 0.10; }
+svg.dg .qfill-fin { fill: var(--fin); fill-opacity: 0.08; stroke: var(--fin); stroke-width: 1.4; }
+.k-ntz { color: var(--ntz); }
+svg.dg .s-ntz { stroke: var(--ntz); }
+svg.dg .f-ntz, svg.dg text.t-ntz, svg.dg tspan.t-ntz { fill: var(--ntz); }
+svg.dg .tint-ntz { fill: var(--ntz); fill-opacity: 0.10; }
+svg.dg .qfill-ntz { fill: var(--ntz); fill-opacity: 0.08; stroke: var(--ntz); stroke-width: 1.4; }
+.k-state { color: var(--state); }
+svg.dg .s-state { stroke: var(--state); }
+svg.dg .f-state, svg.dg text.t-state, svg.dg tspan.t-state { fill: var(--state); }
+svg.dg .tint-state { fill: var(--state); fill-opacity: 0.10; }
+svg.dg .qfill-state { fill: var(--state); fill-opacity: 0.08; stroke: var(--state); stroke-width: 1.4; }
+.k-view { color: var(--view); }
+svg.dg .s-view { stroke: var(--view); }
+svg.dg .f-view, svg.dg text.t-view, svg.dg tspan.t-view { fill: var(--view); }
+svg.dg .tint-view { fill: var(--view); fill-opacity: 0.10; }
+svg.dg .qfill-view { fill: var(--view); fill-opacity: 0.08; stroke: var(--view); stroke-width: 1.4; }
+.k-pend { color: var(--pend); }
+svg.dg .s-pend { stroke: var(--pend); }
+svg.dg .f-pend, svg.dg text.t-pend, svg.dg tspan.t-pend { fill: var(--pend); }
+svg.dg .tint-pend { fill: var(--pend); fill-opacity: 0.10; }
+svg.dg .qfill-pend { fill: var(--pend); fill-opacity: 0.08; stroke: var(--pend); stroke-width: 1.4; }
+.k-model { color: var(--model); }
+svg.dg .s-model { stroke: var(--model); }
+svg.dg .f-model, svg.dg text.t-model, svg.dg tspan.t-model { fill: var(--model); }
+svg.dg .tint-model { fill: var(--model); fill-opacity: 0.10; }
+svg.dg .qfill-model { fill: var(--model); fill-opacity: 0.08; stroke: var(--model); stroke-width: 1.4; }
+.k-honest { color: var(--honest); }
+svg.dg .s-honest { stroke: var(--honest); }
+svg.dg .f-honest, svg.dg text.t-honest, svg.dg tspan.t-honest { fill: var(--honest); }
+svg.dg .tint-honest { fill: var(--honest); fill-opacity: 0.10; }
+svg.dg .qfill-honest { fill: var(--honest); fill-opacity: 0.08; stroke: var(--honest); stroke-width: 1.4; }
+.k-faulty { color: var(--faulty); }
+svg.dg .s-faulty { stroke: var(--faulty); }
+svg.dg .f-faulty, svg.dg text.t-faulty, svg.dg tspan.t-faulty { fill: var(--faulty); }
+svg.dg .tint-faulty { fill: var(--faulty); fill-opacity: 0.10; }
+svg.dg .qfill-faulty { fill: var(--faulty); fill-opacity: 0.08; stroke: var(--faulty); stroke-width: 1.4; }
+</style>
+</head>
+<body>
+<svg class="dg defs" aria-hidden="true" focusable="false"><defs><marker id="ah-fg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fg"/></marker><marker id="ah-time" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-time"/></marker><marker id="ah-goal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-goal"/></marker><marker id="ah-prop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-prop"/></marker><marker id="ah-vote" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-vote"/></marker><marker id="ah-fin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fin"/></marker><marker id="ah-ntz" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-ntz"/></marker><marker id="ah-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-state"/></marker><marker id="ah-view" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-view"/></marker><marker id="ah-pend" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-pend"/></marker><marker id="ah-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-model"/></marker><marker id="ah-honest" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-honest"/></marker><marker id="ah-faulty" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-faulty"/></marker></defs></svg>
+<header class="top"><span class="site">Simplex in TLA+, explained</span><nav aria-label="Documents"><span class="here">Protocol and model</span> · <a href="consistency.html">Consistency proof</a> · <a href="liveness.html">Liveness proofs</a></nav></header>
+<main>
+<h1>Protocol and model</h1>
+
+<p class="lead">This document explains Simplex, the consensus protocol of Chan and Pass, and its model in TLA+. The other documents prove claims about this model: <a class="sr" href="consistency.html">the consistency proof</a> and <a class="sr" href="liveness.html">the liveness proofs</a>. Each formal name has a reference to <a class="sr" href="#appendix">the appendix</a>, and each row of <a class="sr" href="#appendix">the appendix</a> links to its line in the TLA+ files.</p>
+
+<nav class="toc" aria-label="Contents"><h2>Contents</h2><ul><li><a href="#overview">The protocol in short</a></li><li><a href="#config">Processes, leaders, and quorums</a></li><li><a href="#blocks">Blocks and blockchains</a></li><li><a href="#messages">Messages</a></li><li><a href="#views">Views, notarizations, and finalizations</a></li><li><a href="#async">The asynchronous model</a><ul><li><a href="#state">The state</a></li><li><a href="#rules">The transition rules</a></li><li><a href="#executions">Executions</a></li></ul></li><li><a href="#psync">The partially synchronous model</a><ul><li><a href="#time">Constants and variables of the clock</a></li><li><a href="#deadlines">Deadlines</a></li><li><a href="#tick">The rules with time</a></li></ul></li><li><a href="#trust">What the machine checked</a></li><li><a href="#differences">Differences from the paper</a></li><li><a href="#appendix">Appendix: names in the TLA+ files</a></li></ul></nav>
+
+<h2 id="overview">The protocol in short</h2>
+
+<p>Simplex builds a blockchain. The processes go through <dfn id="def-iterations">iterations</dfn> 1, 2, 3, and so on. Each iteration <span class="m"><var>h</var></span> adds one block of height <span class="m"><var>h</var></span> to the blockchain, and each iteration has one leader <span class="m"><var>L</var><sub><var>h</var></sub></span>. In iteration <span class="m"><var>h</var></span>, these events occur, in the five items of the protocol of the paper:</p>
+
+<ol>
+<li>The leader <span class="m"><var>L</var><sub><var>h</var></sub></span> proposes a block of height <span class="m"><var>h</var></span> on a notarized parent blockchain of height <span class="m"><var>h</var> − 1</span>.</li>
+<li>Each process starts a timer of <span class="m">3Δ</span>. If the timer fires, the process votes for the dummy block <span class="m">⊥<sub><var>h</var></sub></span>, an empty block for the height <span class="m"><var>h</var></span>.</li>
+<li>If a process sees a valid proposal of <span class="m"><var>L</var><sub><var>h</var></sub></span>, it votes for the block of the proposal.</li>
+<li>When a process sees a blockchain of height <span class="m"><var>h</var></span> with a quorum of votes for each of its blocks, it enters iteration <span class="m"><var>h</var> + 1</span>. If its timer did not fire, it also sends a finalize vote for <span class="m"><var>h</var></span>.</li>
+<li>A quorum of finalize votes for <span class="m"><var>h</var></span> finalizes such a blockchain of height <span class="m"><var>h</var></span>. A process outputs the transactions of each finalized blockchain that it sees.</li>
+</ol>
+
+<p>A faulty leader can make the honest processes vote for <span class="m">⊥<sub><var>h</var></sub></span>. Then a notarized blockchain can have the dummy block at the height <span class="m"><var>h</var></span>, and the next leader can propose on it.</p>
+
+<div class="note"><p class="note-title">In Tendermint</p><p>Simplex has no separate rounds: iteration <span class="m"><var>h</var></span> has the function of the height <span class="m"><var>h</var></span> and of its only round. A failed round of Tendermint keeps the height, but a failed iteration of Simplex adds the dummy block. Simplex has one kind of block vote and no locks. Its finalize vote has the function of the precommit of Tendermint. Simplex has one timer for each iteration, and its length does not increase.</p></div>
+
+<h2 id="config">Processes, leaders, and quorums</h2>
+
+<p>The model has a fixed set <span class="m">Π</span> of <span class="m"><var>n</var></span> processes <span class="src-ref">[<a class="src-row" href="#src-1" title="Processes, SimplexAsync.tla:19">tla:1</a>]</span>. The set <span class="m">FP ⊆ Π</span> of <dfn id="def-faulty">faulty</dfn> processes has <span class="m"><var>f</var></span> elements, with <span class="m">3<var>f</var> &lt; <var>n</var></span> <span class="src-ref">[<a class="src-row" href="#src-2" title="ConfigAssumption, SimplexAsync.tla:26">tla:2</a>]</span>. The set of faulty processes is fixed before the start. The other processes are <dfn id="def-honest">honest</dfn> <span class="src-ref">[<a class="src-row" href="#src-3" title="Honest, SimplexAsync.tla:32">tla:3</a>]</span>, and <span class="m">HP = Π ∖ FP</span> is their set.</p>
+
+<p>Each iteration <span class="m"><var>h</var></span> has a <dfn id="def-leader">leader</dfn> <span class="m"><var>L</var><sub><var>h</var></sub> ∈ Π</span> <span class="src-ref">[<a class="src-row" href="#src-4" title="Leader, SimplexAsync.tla:21">tla:4</a>]</span>. The leaders are constants of the model, and the model has no constraint on them. A claim that needs an honest leader has this property as a premise.</p>
+
+<div class="stmt"><div class="stmt-label">Definition:<span class="stmt-name">Quorum.</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-5" title="IsQuorum, SimplexAsync.tla:36">tla:5</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">quorum(<var>Q</var>)</span> <span class="mpart">⇔</span> <span class="mpart"><var>Q</var> ⊆ Π</span> <span class="mpart">∧</span> <span class="mpart">3|<var>Q</var>| ≥ 2<var>n</var></span></span></div>
+<p>A quorum is a set of at least two thirds of the processes.</p></div></div>
+
+<p>Two quorums <span class="m"><var>Q</var></span> and <span class="m"><var>Q</var>′</span> have an honest process in common, because <span class="m">3|<var>Q</var> ∩ <var>Q</var>′| ≥ 3|<var>Q</var>| + 3|<var>Q</var>′| − 3<var>n</var> ≥ <var>n</var> &gt; 3<var>f</var></span>.</p>
+
+<div class="paper"><p>The paper writes a quorum as "≥ 2n/3 unique processes". The paper picks each leader at random. The model has no random values. The TLA+ proofs have no claim about a probability.</p></div>
+
+<h2 id="blocks">Blocks and blockchains</h2>
+
+<p>The processes agree on a sequence of blocks, and each block holds a list of transactions. A <dfn id="def-block">block</dfn> is one of three things <span class="src-ref">[<a class="src-row" href="#src-6" title="Block, SimplexAsync.tla:67">tla:6</a>]</span>:</p>
+
+<ul>
+<li>the <dfn id="def-genesis-block">genesis block</dfn> <span class="m"><var>b</var><sub>0</sub></span>, of height 0;</li>
+<li>the <dfn id="def-dummy-block">dummy block</dfn> <span class="m">⊥<sub><var>h</var></sub></span> of height <span class="m"><var>h</var></span>, with no parent and no transactions;</li>
+<li>a block <span class="m">(<var>h</var>, <var>c</var>, txs)</span> of height <span class="m"><var>h</var></span>, with a parent blockchain <span class="m"><var>c</var></span> and a list <span class="m">txs</span> of transactions.</li>
+</ul>
+
+<div class="stmt"><div class="stmt-label">Definition:<span class="stmt-name">Blockchain.</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-7" title="IsBlockchain, SimplexAsync.tla:95">tla:7</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">blockchain(<var>b</var><sub>0</sub>, …, <var>b</var><sub><var>h</var></sub>)</span> <span class="mpart">⇔</span> <span class="mpart">∀ <var>i</var> ∈ 1..<var>h</var> :</span> <span class="mpart"><var>b</var><sub><var>i</var></sub> = ⊥<sub><var>i</var></sub></span> <span class="mpart">∨</span> <span class="mpart">∃ txs : <var>b</var><sub><var>i</var></sub> = (<var>i</var>, (<var>b</var><sub>0</sub>, …, <var>b</var><sub><var>i</var>−1</sub>), txs)</span></span></div>
+<p>A blockchain of height <span class="m"><var>h</var></span> starts with the genesis block. Its block at position <span class="m"><var>i</var></span> is the dummy block of height <span class="m"><var>i</var></span>, or a block of height <span class="m"><var>i</var></span> whose parent is the blockchain before it.</p></div></div>
+
+<figure id="fig-chain_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 190" width="720" height="190" role="img" aria-label="A blockchain of height 3: the genesis block, a block of height 1, the dummy block of height 2, and a block of height 3. A bracket under the first blocks shows the parent chain of each block that is not a dummy block."><rect x="40" y="30" width="120" height="48" class="box s-fg" rx="6"/><text x="100.0" y="51" text-anchor="middle" class="bold">b₀</text><text x="100.0" y="68" text-anchor="middle" class="small muted">genesis block</text><rect x="190" y="30" width="160" height="48" class="box s-fg" rx="6"/><text x="270.0" y="51" text-anchor="middle" class="bold">b₁ = (1, b₀, txs₁)</text><text x="270.0" y="68" text-anchor="middle" class="small muted">block of height 1</text><rect x="380" y="30" width="120" height="48" class="box s-fg dash" rx="6"/><text x="440.0" y="51" text-anchor="middle" class="bold">⊥₂</text><text x="440.0" y="68" text-anchor="middle" class="small muted">dummy block</text><rect x="530" y="30" width="160" height="48" class="box s-fg" rx="6"/><text x="610.0" y="51" text-anchor="middle" class="bold">b₃ = (3, b₀ b₁ ⊥₂, txs₃)</text><text x="610.0" y="68" text-anchor="middle" class="small muted">block of height 3</text><path d="M50,86 V96 H150 V86" class="msgline s-fg"/><text x="100.0" y="112" text-anchor="middle" class="small">parent chain of b₁</text><path d="M50,128 V138 H490 V128" class="msgline s-fg"/><text x="270.0" y="154" text-anchor="middle" class="small">parent chain of b₃</text><line x1="20" y1="178" x2="42" y2="178" class="msgline s-fg dash"/><text x="48" y="182" class="small">dummy block: no parent and no transactions</text></svg></div><figcaption><b>Figure 1.</b> This figure shows a blockchain of height 3. The dummy block <span class="m">⊥<sub>2</sub></span> has no parent, but it is a part of the parent blockchain of <span class="m"><var>b</var><sub>3</sub></span>.</figcaption></figure>
+
+<p>The function <span class="m">linearize(<var>c</var>)</span> gives the transactions of the blocks of the blockchain <span class="m"><var>c</var></span>, in the order of the blocks <span class="src-ref">[<a class="src-row" href="#src-8" title="Linearize, SimplexAsync.tla:103">tla:8</a>]</span>.</p>
+
+<p class="spec">The parent field of a block holds the parent blockchain itself, so the hash function is the identity. Thus two equal blocks have equal parent blockchains. This replaces the collision resistance of the hash function of the paper.</p>
+
+<h2 id="messages">Messages</h2>
+
+<p>Each message has the name of its sender, and the sender signs it. The model has four kinds of messages <span class="src-ref">[<a class="src-row" href="#src-9" title="Message, SimplexAsync.tla:138">tla:9</a>]</span>:</p>
+
+<ul class="defs colored">
+<li><span class="m">⟨<span class="k-prop"><span class="msg">propose</span></span>, <var>h</var>, <var>c</var>, <var>S</var>⟩</span> is a proposal of the <a class="term" href="#def-leader">leader</a> <span class="m"><var>L</var><sub><var>h</var></sub></span> for iteration <span class="m"><var>h</var></span>. The last <a class="term" href="#def-block">block</a> of the blockchain <span class="m"><var>c</var></span> is the new block. The set <span class="m"><var>S</var></span> holds the votes of the notarizations (defined below) of the parent blockchain.</li>
+<li><span class="m">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, <var>b</var>⟩</span> is a vote for the block <span class="m"><var>b</var></span> of height <span class="m"><var>h</var></span>. The block <span class="m"><var>b</var></span> can be the <a class="term" href="#def-dummy-block">dummy block</a> <span class="m">⊥<sub><var>h</var></sub></span>.</li>
+<li><span class="m">⟨<span class="k-fin"><span class="msg">finalize</span></span>, <var>h</var>⟩</span> is a finalize vote for the height <span class="m"><var>h</var></span>.</li>
+<li><span class="m">⟨<span class="k-ntz"><span class="msg">notarized</span></span>, <var>c</var>, <var>S</var>⟩</span> is a notarized blockchain (defined below) that a process forwards. The set <span class="m"><var>S</var></span> holds the votes for its blocks.</li>
+</ul>
+
+<p>A <a class="term" href="#def-faulty">faulty</a> process can send any message with its own name as the sender, so it can send two different proposals or votes. But a faulty process cannot forge a vote of an <a class="term" href="#def-honest">honest</a> process <span class="src-ref">[<a class="src-row" href="#src-10" title="NoForgery, SimplexAsync.tla:270">tla:10</a>]</span>. If the set <span class="m"><var>S</var></span> of its message holds a vote of an honest process, then this honest process sent that vote.</p>
+
+<p class="spec">The signatures are symbolic: a message holds the name of its sender. The paper gets the same property from the signature scheme, except with a negligible probability.</p>
+
+<h2 id="views">Views, notarizations, and finalizations</h2>
+
+<p>A process decides what to do from the messages that it saw. The <dfn id="def-view">view</dfn> <span class="m"><span class="k-view"><var>view</var><sub><var>p</var></sub></span></span> of an <a class="term" href="#def-honest">honest</a> process <span class="m"><var>p</var></span> is the set of messages that it sent or received <span class="src-ref">[<a class="src-row" href="#src-11" title="view, SimplexAsync.tla:224">tla:11</a>]</span>. The view also holds each vote in the set <span class="m"><var>S</var></span> of each message in it <span class="src-ref">[<a class="src-row" href="#src-12" title="Expand, SimplexAsync.tla:150">tla:12</a>]</span>.</p>
+
+<p>Each of the definitions below is a property of a set <span class="m"><var>M</var></span> of messages, usually a view.</p>
+
+<div class="stmt"><div class="stmt-label">Definition:<span class="stmt-name">Notarization.</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-13" title="HasNotarization, SimplexAsync.tla:158">tla:13</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="k-ntz"><span class="msg">notarized</span></span><sub><var>M</var></sub>(<var>h</var>, <var>b</var>)</span> <span class="mpart">⇔</span> <span class="mpart">∃ <var>Q</var> : quorum(<var>Q</var>)</span> <span class="mpart">∧</span> <span class="mpart">∀ <var>q</var> ∈ <var>Q</var> :</span> <span class="mpart">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, <var>b</var>⟩ from <var>q</var> ∈ <var>M</var></span></span></div>
+<p>The set <span class="m"><var>M</var></span> has a <dfn id="def-notarization">notarization</dfn> for the <a class="term" href="#def-block">block</a> <span class="m"><var>b</var></span> of height <span class="m"><var>h</var></span> when a quorum of processes sent a vote for <span class="m"><var>b</var></span> in <span class="m"><var>M</var></span>.</p></div></div>
+
+<p>A <dfn id="def-notarized-blockchain">notarized blockchain</dfn> in <span class="m"><var>M</var></span> is a blockchain <span class="m"><var>b</var><sub>0</sub>, …, <var>b</var><sub><var>h</var></sub></span> such that <span class="m"><var>M</var></span> has a notarization for each block <span class="m"><var>b</var><sub>1</sub>, …, <var>b</var><sub><var>h</var></sub></span> <span class="src-ref">[<a class="src-row" href="#src-14" title="NotarizedChain, SimplexAsync.tla:170">tla:14</a>]</span>. A notarized blockchain can hold notarized <a class="term" href="#def-dummy-block">dummy blocks</a>.</p>
+
+<div class="stmt"><div class="stmt-label">Definition:<span class="stmt-name">Finalization.</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-15" title="HasFinalization, SimplexAsync.tla:176">tla:15</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>finalized</var><sub><var>M</var></sub>(<var>h</var>)</span> <span class="mpart">⇔</span> <span class="mpart">∃ <var>Q</var> : quorum(<var>Q</var>)</span> <span class="mpart">∧</span> <span class="mpart">∀ <var>q</var> ∈ <var>Q</var> :</span> <span class="mpart">⟨<span class="k-fin"><span class="msg">finalize</span></span>, <var>h</var>⟩ from <var>q</var> ∈ <var>M</var></span></span></div>
+<p>The set <span class="m"><var>M</var></span> has a <dfn id="def-finalization">finalization</dfn> for the height <span class="m"><var>h</var></span> when a quorum of processes sent a finalize vote for <span class="m"><var>h</var></span> in <span class="m"><var>M</var></span>.</p></div></div>
+
+<p>A <dfn id="def-finalized-blockchain">finalized blockchain</dfn> in <span class="m"><var>M</var></span> is the <a class="term" href="#def-genesis-block">genesis block</a> alone, or a notarized blockchain in <span class="m"><var>M</var></span> of height <span class="m"><var>h</var> ≥ 1</span>. In the second case, <span class="m"><var>M</var></span> also has a finalization for <span class="m"><var>h</var></span> <span class="src-ref">[<a class="src-row" href="#src-16" title="FinalizedChain, SimplexAsync.tla:182">tla:16</a>]</span>. The <dfn id="def-outputs">outputs</dfn> of an honest process <span class="m"><var>p</var></span> are the lists <span class="m">linearize(<var>c</var>)</span> for each finalized blockchain <span class="m"><var>c</var></span> in <span class="m"><span class="k-view"><var>view</var><sub><var>p</var></sub></span></span> <span class="src-ref">[<a class="src-row" href="#src-17" title="Outputs, SimplexAsync.tla:190">tla:17</a>]</span>.</p>
+
+<p>The <dfn id="def-honest-view">honest view</dfn> is the union of the views of the honest processes. A message is "in honest view" when it is in the view of at least one honest process.</p>
+
+<div class="paper"><p>In item 5 of the protocol of the paper, a process outputs a new list each time that it sees a finalized blockchain. In the model, the outputs are a function of the view, and no rule makes them. Both give the same set of outputs, because a view never gets smaller.</p></div>
+
+<h2 id="async">The asynchronous model</h2>
+
+<p>The model has two levels. The asynchronous model has no clock. The timer of the current iteration can fire at any time, if it did not fire in this iteration. A message can be received at any time. <a class="sr" href="consistency.html">The consistency proof</a> uses this model. The <a href="#psync">partially synchronous model</a> adds a clock to it.</p>
+
+<h3 id="state">The state</h3>
+
+<p>The state of the asynchronous model has a local state for each process, and one global set <span class="src-ref">[<a class="src-row" href="#src-18" title="vars, SimplexAsync.tla:227">tla:18</a>]</span>. No rule changes the local state of a <a class="term" href="#def-faulty">faulty</a> process. The local state of a process <span class="m"><var>p</var></span> has these variables:</p>
+
+<ul class="defs colored">
+<li><span class="m"><span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span> is the current iteration of <span class="m"><var>p</var></span> <span class="src-ref">[<a class="src-row" href="#src-19" title="iteration, SimplexAsync.tla:220">tla:19</a>]</span>.</li>
+<li><span class="m"><span class="k-state"><var>timerFired</var><sub><var>p</var></sub></span></span> shows whether the timer of the current iteration fired <span class="src-ref">[<a class="src-row" href="#src-20" title="timerFired, SimplexAsync.tla:221">tla:20</a>]</span>.</li>
+<li><span class="m"><span class="k-state"><var>checkedProposal</var><sub><var>p</var></sub></span></span> shows whether <span class="m"><var>p</var></span> checked a proposal in its current iteration <span class="src-ref">[<a class="src-row" href="#src-21" title="checkedProposal, SimplexAsync.tla:222">tla:21</a>]</span>.</li>
+<li><span class="m"><span class="k-pend"><var>pending</var><sub><var>p</var></sub></span></span> is the list of the pending transactions of <span class="m"><var>p</var></span> <span class="src-ref">[<a class="src-row" href="#src-22" title="pending, SimplexAsync.tla:223">tla:22</a>]</span>. The list has no duplicates, and it never gets shorter.</li>
+<li><span class="m"><span class="k-view"><var><a class="term" href="#def-view">view</a></var><sub><var>p</var></sub></span></span> is the view of <span class="m"><var>p</var></span>.</li>
+</ul>
+
+<p>The global set <span class="m"><span class="k-model"><var>sent</var></span></span> holds each message that an <a class="term" href="#def-honest">honest</a> process sent <span class="src-ref">[<a class="src-row" href="#src-23" title="sent, SimplexAsync.tla:225">tla:23</a>]</span>. A message of a faulty process is not in it.</p>
+
+<p>When an honest process <span class="m"><var>p</var></span> multicasts a message <span class="m"><var>m</var></span>, <span class="m"><var>m</var></span> goes into <span class="m"><span class="k-model"><var>sent</var></span></span> and into <span class="m"><span class="k-view"><var>view</var><sub><var>p</var></sub></span></span> <span class="src-ref">[<a class="src-row" href="#src-24" title="SentAfter, SimplexAsync.tla:280">tla:24</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-25" title="ViewAfter, SimplexAsync.tla:281">tla:25</a>]</span>.</p>
+
+<h3 id="rules">The transition rules</h3>
+
+<p>A <dfn id="def-transition-rule">transition rule</dfn> is a condition with an effect on the state, and a <dfn id="def-step">step</dfn> is one use of a rule. The model has six rules <span class="src-ref">[<a class="src-row" href="#src-26" title="Next, SimplexAsync.tla:369">tla:26</a>]</span>. Three rules are the steps of an <a class="term" href="#def-honest">honest</a> process. The other three rules give the messages to the processes, let a <a class="term" href="#def-faulty">faulty</a> process send, and give the transactions to the processes. The pseudo-code below gives the rules of an honest process. Section 2.1 of the paper gives the protocol as a list of five items. The first column gives the item of each line.</p>
+
+<p class="pseudo-legend"><span class="k-prop">propose message</span><span class="k-vote">vote message</span><span class="k-fin">finalize message</span><span class="k-ntz">notarized message</span><span class="k-state">iteration and flags</span><span class="k-view"><a class="term" href="#def-view">view</a></span><span class="k-pend">pending transactions</span></p><div class="pseudo-wrap"><table class="pseudo"><thead><tr><th>Paper</th><th>Rule</th></tr></thead><tbody><tr><td class="pl"></td><td class="pc d0"><b>Initialization</b> of <b>each</b> honest process <var>p</var>:</td></tr><tr><td class="pl"></td><td class="pc d1"><span class="k-state"><var>iteration</var><sub><var>p</var></sub></span> ← 1;   <span class="k-state"><var>timerFired</var><sub><var>p</var></sub></span> ← false;   <span class="k-state"><var>checkedProposal</var><sub><var>p</var></sub></span> ← false;   <span class="k-pend"><var>pending</var><sub><var>p</var></sub></span> ← ⟨⟩;   the timer of <span class="k-state"><var>iteration</var></span> 1 starts</td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L1"></span>1</td><td class="pc d1"><b>if</b> <var>p</var> = <var>L</var><sub>1</sub> <b>then</b> <b>multicast</b> ⟨<span class="k-prop"><span class="msg">propose</span></span>, 1, (<var>b</var><sub>0</sub>, (1, (<var>b</var><sub>0</sub>), ⟨⟩)), ∅⟩</td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L3"></span>3</td><td class="pc d0"><b>upon</b> ⟨<span class="k-prop"><span class="msg">propose</span></span>, <var>h</var>, <var>c</var>, <var>S</var>⟩ from <var>L</var><sub><var>h</var></sub> in <span class="k-view"><var>view</var><sub><var>p</var></sub></span>   <b>with</b> <var>h</var> = <span class="k-state"><var>iteration</var><sub><var>p</var></sub></span>   <b>and</b> <b>not</b> <span class="k-state"><var>checkedProposal</var><sub><var>p</var></sub></span> <b>do</b></td></tr><tr><td class="pl"></td><td class="pc d1"><span class="k-state"><var>checkedProposal</var><sub><var>p</var></sub></span> ← true</td></tr><tr><td class="pl"></td><td class="pc d1"><b>if</b> the proposal passes the checks <b>then</b> <b>multicast</b> ⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, <var>b</var><sub><var>h</var></sub>⟩,   where <var>b</var><sub><var>h</var></sub> is the last block of <var>c</var></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L2"></span>2</td><td class="pc d0"><b>upon</b> the timer of <var>p</var> fires   <b>with</b> <b>not</b> <span class="k-state"><var>timerFired</var><sub><var>p</var></sub></span> <b>do</b></td></tr><tr><td class="pl"></td><td class="pc d1"><span class="k-state"><var>timerFired</var><sub><var>p</var></sub></span> ← true;   <b>multicast</b> ⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, ⊥<sub><var>h</var></sub>⟩,   where <var>h</var> = <span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L4"></span>4</td><td class="pc d0"><b>upon</b> <var>a</var> blockchain <var>c</var> of height <var>h</var> = <span class="k-state"><var>iteration</var><sub><var>p</var></sub></span> <b>with</b> <var>a</var> notarization in <span class="k-view"><var>view</var><sub><var>p</var></sub></span> <b>for</b> <b>each</b> block <b>do</b></td></tr><tr><td class="pl"></td><td class="pc d1"><b>multicast</b> ⟨<span class="k-ntz"><span class="msg">notarized</span></span>, <var>c</var>, <var>S</var>⟩,   where <var>S</var> holds the votes in <span class="k-view"><var>view</var><sub><var>p</var></sub></span> <b>for</b> the blocks of <var>c</var></td></tr><tr><td class="pl"></td><td class="pc d1"><b>if</b> <b>not</b> <span class="k-state"><var>timerFired</var><sub><var>p</var></sub></span> <b>then</b> <b>multicast</b> ⟨<span class="k-fin"><span class="msg">finalize</span></span>, <var>h</var>⟩</td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L4b"></span><span class="anchor" id="L2b"></span>4, 2</td><td class="pc d1"><span class="k-state"><var>iteration</var><sub><var>p</var></sub></span> ← <var>h</var> + 1;   <span class="k-state"><var>timerFired</var><sub><var>p</var></sub></span> ← false;   <span class="k-state"><var>checkedProposal</var><sub><var>p</var></sub></span> ← false;   the timer of <var>h</var> + 1 starts</td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L1b"></span>1</td><td class="pc d1"><b>if</b> <var>p</var> = <var>L</var><sub><var>h</var>+1</sub> <b>then</b> <b>multicast</b> ⟨<span class="k-prop"><span class="msg">propose</span></span>, <var>h</var> + 1, (<var>c</var>′, <var>b</var>), <var>S</var>′⟩</td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L5"></span>5</td><td class="pc d0">the outputs of <var>p</var> are linearize(<var>c</var>) <b>for</b> <b>each</b> finalized blockchain <var>c</var> in <span class="k-view"><var>view</var><sub><var>p</var></sub></span></td></tr></tbody></table></div>
+
+<p>In the initial state, each honest process is in iteration 1, its two flags are false, and it has no pending transactions <span class="src-ref">[<a class="src-row" href="#src-27" title="Init, SimplexAsync.tla:232">tla:27</a>]</span>. If <span class="m"><var>L</var><sub>1</sub></span> is honest, it multicasts its proposal for iteration 1 in the initial state <span class="src-ref">[<a class="src-row" href="#src-28" title="InitProposal, SimplexAsync.tla:212">tla:28</a>]</span>. This proposal has the parent blockchain <span class="m"><var>b</var><sub>0</sub></span> and a <a class="term" href="#def-block">block</a> with no transactions.</p>
+
+<ul class="rules">
+<li>The rule CheckProposal, at <a class="pl" href="#L3">item 3</a>, checks one proposal of <span class="m"><var>L</var><sub><var>h</var></sub></span> <span class="src-ref">[<a class="src-row" href="#src-29" title="CheckProposalGuard, SimplexAsync.tla:247">tla:29</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-30" title="CheckProposal, SimplexAsync.tla:297">tla:30</a>]</span>. The proposal <span class="m">⟨<span class="k-prop"><span class="msg">propose</span></span>, <var>h</var>, <var>c</var>, <var>S</var>⟩</span> passes the checks when these conditions are true <span class="src-ref">[<a class="src-row" href="#src-31" title="ProposalPasses, SimplexAsync.tla:204">tla:31</a>]</span>:
+<ul>
+<li><span class="m"><var>c</var></span> is a blockchain of height <span class="m"><var>h</var></span>;</li>
+<li>the last block of <span class="m"><var>c</var></span> is not <span class="m">⊥<sub><var>h</var></sub></span>;</li>
+<li><span class="m"><var>S</var></span> has a <a class="term" href="#def-notarization">notarization</a> for each block <span class="m"><var>b</var><sub>1</sub>, …, <var>b</var><sub><var>h</var>−1</sub></span> of <span class="m"><var>c</var></span>.</li>
+</ul>
+After this step, <span class="m"><var>p</var></span> checks no other proposal in iteration <span class="m"><var>h</var></span>. If the proposal fails the checks, <span class="m"><var>p</var></span> does not vote for a block of the <a class="term" href="#def-leader">leader</a> in iteration <span class="m"><var>h</var></span>.</li>
+<li>The rule FireTimer, at <a class="pl" href="#L2">item 2</a>, fires the timer of the current iteration of <span class="m"><var>p</var></span> <span class="src-ref">[<a class="src-row" href="#src-32" title="FireTimerGuard, SimplexAsync.tla:256">tla:32</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-33" title="FireTimer, SimplexAsync.tla:308">tla:33</a>]</span>. Then <span class="m"><var>p</var></span> votes for the <a class="term" href="#def-dummy-block">dummy block</a>. In the asynchronous model, this step can occur at any time, but only one time in each iteration.</li>
+<li>The rule NextIteration, at <a class="pl" href="#L4">item 4</a>, does item 4 for the iteration <span class="m"><var>h</var></span>, and then items 1 and 2 for <span class="m"><var>h</var> + 1</span>, in one step <span class="src-ref">[<a class="src-row" href="#src-34" title="NextIterationGuard, SimplexAsync.tla:261">tla:34</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-35" title="NextIteration, SimplexAsync.tla:323">tla:35</a>]</span>. In this step, <span class="m"><var>p</var></span> sends the finalize vote only if the timer of <span class="m"><var>h</var></span> did not fire. After this step, the timer of <span class="m"><var>h</var></span> can never fire, because <span class="m"><var>p</var></span> is no longer in iteration <span class="m"><var>h</var></span>.</li>
+</ul>
+
+<p>In the proposal of NextIteration, the leader <span class="m"><var>p</var> = <var>L</var><sub><var>h</var>+1</sub></span> picks a <a class="term" href="#def-notarized-blockchain">notarized blockchain</a> <span class="m"><var>c</var>′</span> of height <span class="m"><var>h</var></span> in its view. The blockchain <span class="m"><var>c</var>′</span> can differ from <span class="m"><var>c</var></span>. The new block <span class="m"><var>b</var></span> holds each pending transaction of <span class="m"><var>p</var></span> that is not in <span class="m"><var>c</var>′</span>, in the order of <span class="m"><span class="k-pend"><var>pending</var><sub><var>p</var></sub></span></span> <span class="src-ref">[<a class="src-row" href="#src-36" title="NewBlock, SimplexAsync.tla:286">tla:36</a>]</span>. The set <span class="m"><var>S</var>′</span> holds the votes in <span class="m"><span class="k-view"><var>view</var><sub><var>p</var></sub></span></span> for the blocks of <span class="m"><var>c</var>′</span> <span class="src-ref">[<a class="src-row" href="#src-37" title="NewProposal, SimplexAsync.tla:292">tla:37</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-38" title="VotesFor, SimplexAsync.tla:194">tla:38</a>]</span>.</p>
+
+<p>The other three rules are these:</p>
+
+<ul class="rules">
+<li>The rule Deliver gives the honest process <span class="m"><var>p</var></span> each message of <span class="m"><span class="k-model"><var>sent</var></span></span> that it did not receive <span class="src-ref">[<a class="src-row" href="#src-39" title="Deliver, SimplexAsync.tla:337">tla:39</a>]</span>. Thus one step delivers all the pending messages of the honest processes to <span class="m"><var>p</var></span>.</li>
+<li>The rule FaultyStep lets the faulty process <span class="m"><var>p</var></span> send a message <span class="m"><var>m</var></span> to one honest process <span class="m"><var>q</var></span> only <span class="src-ref">[<a class="src-row" href="#src-40" title="FaultyStep, SimplexAsync.tla:342">tla:40</a>]</span>. The sender of <span class="m"><var>m</var></span> is <span class="m"><var>p</var></span>, and <span class="m"><var>m</var></span> does not forge a vote of an honest process.</li>
+<li>The rule Input adds a transaction <span class="m">tx</span> to the end of <span class="m"><span class="k-pend"><var>pending</var><sub><var>p</var></sub></span></span>, if <span class="m">tx</span> is not in it <span class="src-ref">[<a class="src-row" href="#src-41" title="Input, SimplexAsync.tla:350">tla:41</a>]</span>.</li>
+</ul>
+
+<div class="note"><p class="note-title">In Tendermint</p><p>In Tendermint, when one honest process receives a message of a faulty process, the gossip gives it to each honest process by a deadline. In this model, a message of a faulty process goes only to the honest processes that the faulty process picks, with no deadline.</p></div>
+
+<div class="paper"><p>At five places, the text of the paper allows more than one reading. The model uses these readings:</p>
+<ol>
+<li>A process that sees a notarized blockchain above its iteration does one NextIteration step for each iteration up to it. In each of these <a class="term" href="#def-iterations">iterations</a>, it proposes if it is the leader, and it starts a timer.</li>
+<li>A process votes for a proposal of <span class="m"><var>h</var></span>, fires the timer of <span class="m"><var>h</var></span>, and leaves <span class="m"><var>h</var></span> only while it is in iteration <span class="m"><var>h</var></span>. A late proposal gets no vote.</li>
+<li>Item 3 has no check of the timer. Thus a process can vote for the block of the leader and for <span class="m">⊥<sub><var>h</var></sub></span> in one iteration, in either order.</li>
+<li>The votes in the set <span class="m"><var>S</var></span> of a proposal or of a forwarded blockchain go into the view.</li>
+<li>Item 3 checks "the first proposal" of <span class="m"><var>L</var><sub><var>h</var></sub></span>. A view is a set, so it does not record which proposal came first. Thus CheckProposal can check any proposal of <span class="m"><var>L</var><sub><var>h</var></sub></span> in the view. An honest leader sends only one proposal, so this reading has no effect when <span class="m"><var>L</var><sub><var>h</var></sub></span> is honest.</li>
+</ol>
+<p>Footnote 10 of the paper tells that a timer could also fire when the leader equivocates, for example with two proposals. The paper omits this rule, and the model omits it too.</p></div>
+
+<h3 id="executions">Executions</h3>
+
+<p>An <dfn id="def-execution">execution</dfn> is an infinite sequence of states that starts in an initial state. Each state after the first one comes from the state before it by one <a class="term" href="#def-step">step</a>, or it is equal to the state before it.</p>
+
+<figure id="fig-async_run"><div class="fig-scroll"><svg class="dg" viewBox="0 0 780 300" width="780" height="300" role="img" aria-label="The example execution of the asynchronous model, with nine numbered events. Processes 0, 1, and 2 vote for b₁, enter iteration 2, and process 0 sees the finalized blockchain b₀, b₁."><line x1="120" y1="60" x2="770" y2="60" class="lane"/><text x="108" y="64" text-anchor="end" class="bold">0 = L₁</text><line x1="120" y1="110" x2="770" y2="110" class="lane"/><text x="108" y="114" text-anchor="end" class="bold">1 = L₂</text><line x1="120" y1="160" x2="770" y2="160" class="lane"/><text x="108" y="164" text-anchor="end" class="bold">2</text><line x1="120" y1="210" x2="770" y2="210" class="lane s-faulty dash"/><text x="108" y="214" text-anchor="end" class="bold t-faulty">3</text><circle cx="150" cy="26" r="8.5" class="f-fg"/><text x="150" y="29.8" text-anchor="middle" class="badge">1</text><circle cx="215" cy="26" r="8.5" class="f-fg"/><text x="215" y="29.8" text-anchor="middle" class="badge">2</text><circle cx="280" cy="26" r="8.5" class="f-fg"/><text x="280" y="29.8" text-anchor="middle" class="badge">3</text><circle cx="345" cy="26" r="8.5" class="f-fg"/><text x="345" y="29.8" text-anchor="middle" class="badge">4</text><circle cx="410" cy="26" r="8.5" class="f-fg"/><text x="410" y="29.8" text-anchor="middle" class="badge">5</text><circle cx="475" cy="26" r="8.5" class="f-fg"/><text x="475" y="29.8" text-anchor="middle" class="badge">6</text><circle cx="560" cy="26" r="8.5" class="f-fg"/><text x="560" y="29.8" text-anchor="middle" class="badge">7</text><circle cx="650" cy="26" r="8.5" class="f-fg"/><text x="650" y="29.8" text-anchor="middle" class="badge">8</text><circle cx="720" cy="26" r="8.5" class="f-fg"/><text x="720" y="29.8" text-anchor="middle" class="badge">9</text><rect x="145" y="55" width="10" height="10" class="f-prop"/><text x="215" y="101" text-anchor="middle" class="small t-pend bold">tx</text><line x1="156" y1="64" x2="273" y2="107" class="msgline s-prop" marker-end="url(#ah-prop)"/><circle cx="280" cy="110" r="4" class="f-fg"/><line x1="156" y1="64" x2="273" y2="157" class="msgline s-prop" marker-end="url(#ah-prop)"/><circle cx="280" cy="160" r="4" class="f-fg"/><circle cx="345" cy="60" r="5" class="f-vote"/><circle cx="345" cy="110" r="5" class="f-vote"/><circle cx="345" cy="160" r="5" class="f-vote"/><line x1="410" y1="210" x2="412" y2="68" class="msgline s-vote dash" marker-end="url(#ah-vote)"/><circle cx="475" cy="60" r="4" class="f-fg"/><circle cx="475" cy="110" r="4" class="f-fg"/><circle cx="475" cy="160" r="4" class="f-fg"/><rect x="543" y="55" width="10" height="10" class="f-ntz"/><polygon points="566,54 572,60 566,66 560,60" class="f-fin"/><rect x="543" y="105" width="10" height="10" class="f-ntz"/><polygon points="566,104 572,110 566,116 560,110" class="f-fin"/><rect x="543" y="155" width="10" height="10" class="f-ntz"/><polygon points="566,154 572,160 566,166 560,160" class="f-fin"/><rect x="579" y="105" width="10" height="10" class="f-prop"/><circle cx="650" cy="160" r="5" class="f-vote"/><text x="660" y="151" class="small t-vote">⊥₂</text><circle cx="720" cy="60" r="4" class="f-fg"/><line x1="540" y1="236" x2="540" y2="40" class="s-time dash"/><text x="536" y="248" text-anchor="end" class="small muted">iteration 1</text><text x="544" y="248" class="small muted">iteration 2</text><rect x="26" y="267" width="10" height="10" class="f-prop"/><text x="48" y="276" class="small">propose</text><circle cx="114" cy="272" r="5" class="f-vote"/><text x="131" y="276" class="small">vote</text><polygon points="178,266 184,272 178,278 172,272" class="f-fin"/><text x="195" y="276" class="small">finalize</text><rect x="262" y="267" width="10" height="10" class="f-ntz"/><text x="284" y="276" class="small">notarized</text><circle cx="362" cy="272" r="5" class="f-fg"/><text x="379" y="276" class="small">receives the sent messages</text><circle cx="563" cy="272" r="7.5" class="f-fg"/><text x="563" y="275.6" text-anchor="middle" class="badge">1</text><text x="580" y="276" class="small">event</text></svg></div><figcaption><b>Figure 2.</b> This figure shows an execution of the asynchronous model, with four processes. Process 3 is <a class="term" href="#def-faulty">faulty</a>, <span class="m"><var>L</var><sub>1</sub> = 0</span>, and <span class="m"><var>L</var><sub>2</sub> = 1</span>. At event 1, <span class="m"><var>L</var><sub>1</sub></span> proposes the <a class="term" href="#def-block">block</a> <span class="m"><var>b</var><sub>1</sub></span>. At event 2, process 1 gets a transaction. At event 3, processes 1 and 2 receive the proposal. At event 4, the three <a class="term" href="#def-honest">honest</a> processes vote for <span class="m"><var>b</var><sub>1</sub></span>. At event 5, process 3 sends its vote for <span class="m"><var>b</var><sub>1</sub></span> to process 0 only. At event 6, each honest process receives the votes. At event 7, each honest process forwards the <a class="term" href="#def-notarized-blockchain">notarized blockchain</a> <span class="m"><var>b</var><sub>0</sub>, <var>b</var><sub>1</sub></span>, sends a finalize vote for 1, and enters iteration 2. Process 1 also proposes a block with its transaction. At event 8, the timer of process 2 fires, and it votes for <span class="m">⊥<sub>2</sub></span>. At event 9, process 0 receives the finalize votes, and it sees the <a class="term" href="#def-finalized-blockchain">finalized blockchain</a> <span class="m"><var>b</var><sub>0</sub>, <var>b</var><sub>1</sub></span>.</figcaption></figure>
+
+<p class="spec">No TLA+ check gives the execution of <a class="sr" href="#fig-async_run">Figure 2</a>. The model checker TLC finds a similar execution in a small model: the <a class="term" href="#def-honest-view">honest view</a> gets a <a class="term" href="#def-finalization">finalization</a> <span class="src-ref">[<a class="src-row" href="#src-42" title="MCNoFinalization, SimplexAsyncMC.tla:54">tla:42</a>]</span>.</p>
+
+<p>The claims of <a class="sr" href="consistency.html">the consistency proof</a> are about the states of the executions that satisfy the specification below. Such a state is a <dfn id="def-reachable">reachable</dfn> state.</p>
+
+<div class="stmt"><div class="stmt-label">Definition:<span class="stmt-name">Specification.</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-43" title="Spec, SimplexAsync.tla:377">tla:43</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">Spec</span> <span class="mpart">=</span> <span class="mpart">Init</span> <span class="mpart">∧</span> <span class="mpart"><span class="op">□</span>[Next]_vars</span></span></div>
+<p>The formula <span class="m"><span class="op">□</span><var>P</var></span> reads “always <span class="m"><var>P</var></span>”. An execution satisfies <span class="m">Spec</span> when <span class="m">Init</span> holds in its first state. Also, for each two states in a row, <span class="m">Next</span> holds, or the variables <span class="m">vars</span> do not change. <span class="m">Next</span> holds for a step of one of the six rules.</p></div></div>
+
+<p>Thus a claim that each reachable state satisfies <span class="m"><var>P</var></span> has the form <span class="m">Spec ⇒ <span class="op">□</span><var>P</var></span>.</p>
+
+<h2 id="psync">The partially synchronous model</h2>
+
+<p><a class="sr" href="liveness.html">The liveness proofs</a> need time bounds, so they use a model with a clock. The partially synchronous model adds the clock, the deadlines of the messages, and the expiry times of the timers to the asynchronous model.</p>
+
+<h3 id="time">Constants and variables of the clock</h3>
+
+<p>Time is a natural number. The model has three constants:</p>
+
+<ul>
+<li><span class="m"><var>δ</var></span> is the bound on the delay of a message after GST <span class="src-ref">[<a class="src-row" href="#src-44" title="Delta, SimplexPartialSync.tla:17">tla:44</a>]</span>;</li>
+<li><span class="m">GST</span> is the global stabilization time <span class="src-ref">[<a class="src-row" href="#src-45" title="GST, SimplexPartialSync.tla:18">tla:45</a>]</span>;</li>
+<li><span class="m">Δ</span> is the parameter of the timers <span class="src-ref">[<a class="src-row" href="#src-46" title="TimerDelta, SimplexPartialSync.tla:19">tla:46</a>]</span>, with <span class="m"><var>δ</var> &lt; Δ</span> <span class="src-ref">[<a class="src-row" href="#src-47" title="TimingAssumption, SimplexPartialSync.tla:23">tla:47</a>]</span>.</li>
+</ul>
+
+<p>The model has no lower bound on <span class="m"><var>δ</var></span>, so <span class="m"><var>δ</var> = 0</span> is possible. The state has these new variables:</p>
+
+<ul class="defs colored">
+<li><span class="m"><span class="k-model"><var>now</var></span></span> is the current time <span class="src-ref">[<a class="src-row" href="#src-48" title="now, SimplexPartialSync.tla:30">tla:48</a>]</span>.</li>
+<li><span class="m"><span class="k-model"><var>sentTime</var></span>(<var>m</var>)</span> is the time when an <a class="term" href="#def-honest">honest</a> process sent the message <span class="m"><var>m</var></span> of <span class="m"><span class="k-model"><var>sent</var></span></span> <span class="src-ref">[<a class="src-row" href="#src-49" title="sentTime, SimplexPartialSync.tla:31">tla:49</a>]</span>.</li>
+<li><span class="m"><span class="k-model"><var>timerExpiry</var><sub><var>p</var></sub></span></span> is the time when the timer of the current iteration of <span class="m"><var>p</var></span> can fire <span class="src-ref">[<a class="src-row" href="#src-50" title="timerExpiry, SimplexPartialSync.tla:32">tla:50</a>]</span>.</li>
+<li><span class="m"><span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>h</var>)</span> is the time when <span class="m"><var>p</var></span> entered the iteration <span class="m"><var>h</var></span>, or no value if <span class="m"><var>p</var></span> did not enter it <span class="src-ref">[<a class="src-row" href="#src-51" title="enteredAt, SimplexPartialSync.tla:33">tla:51</a>]</span>. No rule reads this variable. It records the entry times, and the liveness claims use it to state when each process entered an iteration.</li>
+</ul>
+
+<p>In the initial state, <span class="m"><span class="k-model"><var>now</var></span> = 0</span>, each timer of iteration 1 has the expiry time <span class="m">3Δ</span>, and <span class="m"><span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(1) = 0</span> for each process <span class="m"><var>p</var></span> <span class="src-ref">[<a class="src-row" href="#src-52" title="PSInit, SimplexPartialSync.tla:44">tla:52</a>]</span>.</p>
+
+<h3 id="deadlines">Deadlines</h3>
+
+<p>A message of an <a class="term" href="#def-honest">honest</a> process has a deadline for its delivery to each honest process.</p>
+
+<div class="stmt"><div class="stmt-label">Definition:<span class="stmt-name">Deadline.</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-53" title="Deadline, SimplexPartialSync.tla:58">tla:53</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">deadline(<var>m</var>)</span> <span class="mpart">=</span> <span class="mpart">max(GST, <span class="k-model"><var>sentTime</var></span>(<var>m</var>) + <var>δ</var>)</span></span></div>
+<p>The deadline of a message <span class="m"><var>m</var></span> of an honest process is <span class="m"><var>δ</var></span> after its send time, but not before GST. Thus a message sent at <span class="m"><var>t</var> ≤ GST − <var>δ</var></span> is received by GST, and a message sent at <span class="m"><var>t</var> ≥ GST − <var>δ</var></span> is received within <span class="m"><var>δ</var></span>.</p></div></div>
+
+<figure id="fig-deadline_fig"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 250" width="720" height="250" role="img" aria-label="Three messages of honest processes on a time axis with GST. The message sent at t₁ has the deadline GST. The messages sent at t₂ and t₃ have the deadline δ after their send time."><line x1="330" y1="18" x2="330" y2="200" class="s-time dash"/><text x="330" y="14" text-anchor="middle" class="small t-time">GST</text><circle cx="150" cy="60" r="5" class="f-honest"/><text x="150" y="48" text-anchor="middle" class="small">sent at t₁</text><line x1="157" y1="60" x2="327" y2="60" class="msgline s-fg dash" marker-end="url(#ah-fg)"/><text x="342" y="64" class="small">deadline = GST</text><circle cx="290" cy="115" r="5" class="f-honest"/><text x="290" y="103" text-anchor="middle" class="small">sent at t₂</text><line x1="297" y1="115" x2="357" y2="115" class="msgline s-fg dash" marker-end="url(#ah-fg)"/><text x="372" y="119" class="small">deadline = t₂ + δ</text><circle cx="470" cy="170" r="5" class="f-honest"/><text x="470" y="158" text-anchor="middle" class="small">sent at t₃</text><line x1="477" y1="170" x2="537" y2="170" class="msgline s-fg dash" marker-end="url(#ah-fg)"/><text x="552" y="174" class="small">deadline = t₃ + δ</text><line x1="60" y1="212" x2="700" y2="212" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="150" y1="207" x2="150" y2="217" class="s-time msgline"/><text x="150" y="231" text-anchor="middle" class="small t-time">t₁</text><line x1="290" y1="207" x2="290" y2="217" class="s-time msgline"/><text x="290" y="231" text-anchor="middle" class="small t-time">t₂</text><line x1="330" y1="207" x2="330" y2="217" class="s-time msgline"/><text x="330" y="231" text-anchor="middle" class="small t-time">GST</text><line x1="470" y1="207" x2="470" y2="217" class="s-time msgline"/><text x="470" y="231" text-anchor="middle" class="small t-time">t₃</text><line x1="540" y1="207" x2="540" y2="217" class="s-time msgline"/><text x="540" y="231" text-anchor="middle" class="small t-time">t₃ + δ</text><text x="700" y="203" text-anchor="end" class="small muted">time</text><circle cx="31" cy="242" r="5" class="f-honest"/><text x="48" y="246" class="small">an honest process sends</text><line x1="202" y1="242" x2="224" y2="242" class="msgline s-fg dash"/><text x="230" y="246" class="small">until the deadline</text></svg></div><figcaption><b>Figure 3.</b> This figure shows the deadlines of three messages of honest processes. The message sent at <span class="m"><var>t</var><sub>1</sub></span> has <span class="m"><var>t</var><sub>1</sub> + <var>δ</var> &lt; GST</span>, so its deadline is GST. The message sent at <span class="m"><var>t</var><sub>2</sub> &lt; GST</span> has <span class="m"><var>t</var><sub>2</sub> + <var>δ</var> ≥ GST</span>, so its deadline is <span class="m"><var>t</var><sub>2</sub> + <var>δ</var></span>. The message sent at <span class="m"><var>t</var><sub>3</sub></span> after GST has the deadline <span class="m"><var>t</var><sub>3</sub> + <var>δ</var></span>.</figcaption></figure>
+
+<p>A message of a <a class="term" href="#def-faulty">faulty</a> process has no deadline.</p>
+
+<h3 id="tick">The rules with time</h3>
+
+<p>Each rule of the asynchronous model is also a rule of the partially synchronous model. It has the same effect on the variables of the asynchronous model. FireTimer has one more condition: <span class="m"><span class="k-model"><var>timerExpiry</var><sub><var>p</var></sub></span> ≤ <span class="k-model"><var>now</var></span></span> <span class="src-ref">[<a class="src-row" href="#src-54" title="PSFireTimer, SimplexPartialSync.tla:95">tla:54</a>]</span>. The rules also change the variables of time as follows <span class="src-ref">[<a class="src-row" href="#src-55" title="PSNextIteration, SimplexPartialSync.tla:99">tla:55</a>]</span>:</p>
+
+<ul>
+<li>NextIteration sets <span class="m"><span class="k-model"><var>timerExpiry</var><sub><var>p</var></sub></span></span> to <span class="m"><span class="k-model"><var>now</var></span> + 3Δ</span> and <span class="m"><span class="k-model"><var>enteredAt</var><sub><var>p</var></sub></span>(<var>h</var> + 1)</span> to <span class="m"><span class="k-model"><var>now</var></span></span>.</li>
+<li>Each new message of <span class="m"><span class="k-model"><var>sent</var></span></span> gets the send time <span class="m"><span class="k-model"><var>now</var></span></span> <span class="src-ref">[<a class="src-row" href="#src-56" title="Stamp, SimplexPartialSync.tla:84">tla:56</a>]</span>.</li>
+</ul>
+
+<p>The new rule Tick adds 1 to <span class="m"><span class="k-model"><var>now</var></span></span> <span class="src-ref">[<a class="src-row" href="#src-57" title="Tick, SimplexPartialSync.tla:116">tla:57</a>]</span>. Its condition makes sure that the clock does not pass a deadline or a <a class="term" href="#def-step">step</a> of an <a class="term" href="#def-honest">honest</a> process.</p>
+
+<div class="stmt"><div class="stmt-label">Definition:<span class="stmt-name">Condition of Tick.</span></div><div class="stmt-body"><p>The clock can advance from <span class="m"><span class="k-model"><var>now</var></span></span> to <span class="m"><span class="k-model"><var>now</var></span> + 1</span> when these three conditions are true <span class="src-ref">[<a class="src-row" href="#src-58" title="TickGuard, SimplexPartialSync.tla:72">tla:58</a>]</span>:</p>
+<ol>
+<li>An honest process did not receive a message of <span class="m"><span class="k-model"><var>sent</var></span></span>, or the timer of an honest process did not fire.</li>
+<li>No honest process can do a CheckProposal, FireTimer, or NextIteration step <span class="src-ref">[<a class="src-row" href="#src-59" title="CanStep, SimplexPartialSync.tla:62">tla:59</a>]</span>.</li>
+<li>For each honest process <span class="m"><var>q</var></span> and each message <span class="m"><var>m</var></span> of <span class="m"><span class="k-model"><var>sent</var></span></span> that <span class="m"><var>q</var></span> did not receive, <span class="m"><span class="k-model"><var>now</var></span> &lt; deadline(<var>m</var>)</span>.</li>
+</ol></div></div>
+
+<p>Conditions 2 and 3 give the time bounds. Condition 3 makes sure that each honest process receives each message of <span class="m"><span class="k-model"><var>sent</var></span></span> with the deadline <span class="m"><var>t</var></span> before the clock passes <span class="m"><var>t</var></span>. Condition 2 makes sure that the clock does not pass the time <span class="m"><var>t</var></span> while an honest process can do a CheckProposal, FireTimer, or NextIteration step. Thus each such step occurs before the clock passes <span class="m"><var>t</var></span>, or another step makes it impossible. Condition 1 keeps the clock from advancing when no honest process waits for a message or for a timer. Then no deadline and no timer needs a later time.</p>
+
+<div class="note"><p class="note-title">In Tendermint</p><p>The TLA+ model of Tendermint in this repository has similar conditions on the clock. Its deadline of a message sent at <span class="m"><var>t</var></span> is <span class="m">max(GST, <var>t</var>) + <var>δ</var></span>. Simplex uses <span class="m">max(GST, <var>t</var> + <var>δ</var>)</span>, as its paper does.</p></div>
+
+<figure id="fig-psync_run"><div class="fig-scroll"><svg class="dg" viewBox="0 0 780 350" width="780" height="350" role="img" aria-label="The example execution of the partially synchronous model. The clock goes from 0 to 6. At time 6 the timers of iteration 1 fire, and the honest processes vote for the dummy block and enter iteration 2."><line x1="120" y1="70" x2="770" y2="70" class="lane"/><text x="108" y="74" text-anchor="end" class="bold">0 = L₂</text><line x1="120" y1="120" x2="770" y2="120" class="lane"/><text x="108" y="124" text-anchor="end" class="bold">1</text><line x1="120" y1="170" x2="770" y2="170" class="lane"/><text x="108" y="174" text-anchor="end" class="bold">2</text><line x1="120" y1="220" x2="770" y2="220" class="lane s-faulty dash"/><text x="108" y="224" text-anchor="end" class="bold t-faulty">3 = L₁</text><line x1="140" y1="36" x2="410" y2="36" class="msgline s-time"/><line x1="140" y1="32" x2="140" y2="40" class="msgline s-time"/><line x1="410" y1="32" x2="410" y2="40" class="msgline s-time"/><text x="275.0" y="30" text-anchor="middle" class="small t-time">timers of iteration 1: 3Δ = 6</text><circle cx="450" cy="36" r="8.5" class="f-fg"/><text x="450" y="39.8" text-anchor="middle" class="badge">1</text><circle cx="505" cy="36" r="8.5" class="f-fg"/><text x="505" y="39.8" text-anchor="middle" class="badge">2</text><circle cx="560" cy="36" r="8.5" class="f-fg"/><text x="560" y="39.8" text-anchor="middle" class="badge">3</text><circle cx="615" cy="36" r="8.5" class="f-fg"/><text x="615" y="39.8" text-anchor="middle" class="badge">4</text><circle cx="670" cy="36" r="8.5" class="f-fg"/><text x="670" y="39.8" text-anchor="middle" class="badge">5</text><circle cx="740" cy="36" r="8.5" class="f-fg"/><text x="740" y="39.8" text-anchor="middle" class="badge">6</text><path d="M430,240 V248 H760 V240" class="msgline s-time"/><text x="595.0" y="264" text-anchor="middle" class="small t-time">all at time 6, in this order</text><line x1="450" y1="220" x2="452" y2="78" class="msgline s-prop dash" marker-end="url(#ah-prop)"/><circle cx="505" cy="70" r="5" class="f-vote"/><text x="514" y="61" class="small t-vote">b₁</text><text x="560" y="61" text-anchor="middle" class="small t-pend bold">tx</text><circle cx="615" cy="70" r="5" class="f-vote"/><circle cx="615" cy="120" r="5" class="f-vote"/><circle cx="615" cy="170" r="5" class="f-vote"/><text x="624" y="161" class="small t-vote">⊥₁</text><circle cx="670" cy="70" r="4" class="f-fg"/><circle cx="670" cy="120" r="4" class="f-fg"/><circle cx="670" cy="170" r="4" class="f-fg"/><rect x="725" y="65" width="10" height="10" class="f-ntz"/><rect x="725" y="115" width="10" height="10" class="f-ntz"/><rect x="725" y="165" width="10" height="10" class="f-ntz"/><rect x="745" y="65" width="10" height="10" class="f-prop"/><line x1="120" y1="296" x2="430" y2="296" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="140" y1="291" x2="140" y2="301" class="s-time msgline"/><text x="140" y="315" text-anchor="middle" class="small t-time">0</text><line x1="185" y1="291" x2="185" y2="301" class="s-time msgline"/><text x="185" y="315" text-anchor="middle" class="small t-time">1</text><line x1="230" y1="291" x2="230" y2="301" class="s-time msgline"/><text x="230" y="315" text-anchor="middle" class="small t-time">2</text><line x1="275" y1="291" x2="275" y2="301" class="s-time msgline"/><text x="275" y="315" text-anchor="middle" class="small t-time">3</text><line x1="320" y1="291" x2="320" y2="301" class="s-time msgline"/><text x="320" y="315" text-anchor="middle" class="small t-time">4</text><line x1="365" y1="291" x2="365" y2="301" class="s-time msgline"/><text x="365" y="315" text-anchor="middle" class="small t-time">5</text><line x1="410" y1="291" x2="410" y2="301" class="s-time msgline"/><text x="410" y="315" text-anchor="middle" class="small t-time">6</text><text x="430" y="287" text-anchor="end" class="small muted"></text><text x="120" y="300" text-anchor="end" class="small muted">clock</text><rect x="26" y="335" width="10" height="10" class="f-prop"/><text x="48" y="344" class="small">propose</text><circle cx="114" cy="340" r="5" class="f-vote"/><text x="131" y="344" class="small">vote</text><rect x="173" y="335" width="10" height="10" class="f-ntz"/><text x="195" y="344" class="small">notarized</text><circle cx="273" cy="340" r="5" class="f-fg"/><text x="290" y="344" class="small">receives</text><line x1="351" y1="340" x2="373" y2="340" class="msgline s-time"/><line x1="351" y1="336" x2="351" y2="344" class="msgline s-time"/><line x1="373" y1="336" x2="373" y2="344" class="msgline s-time"/><text x="379" y="344" class="small">timer</text><circle cx="433" cy="340" r="7.5" class="f-fg"/><text x="433" y="343.6" text-anchor="middle" class="badge">1</text><text x="450" y="344" class="small">event</text></svg></div><figcaption><b>Figure 4.</b> This figure shows an <a class="term" href="#def-execution">execution</a> of the partially synchronous model, with <span class="m"><var>δ</var> = 1</span>, <span class="m">GST = 0</span>, and <span class="m">Δ = 2</span>. Process 3 is <a class="term" href="#def-faulty">faulty</a>, <span class="m"><var>L</var><sub>1</sub> = 3</span>, and <span class="m"><var>L</var><sub>2</sub> = 0</span>. Before 6, no message of an honest process waits, and no honest process can do a step, so the clock can advance. The execution puts all the events at the time 6. At event 1, process 3 sends its proposal to process 0 only. At event 2, process 0 votes for its <a class="term" href="#def-block">block</a> <span class="m"><var>b</var><sub>1</sub></span>. At event 3, process 0 gets a transaction. At event 4, the timers of iteration 1 fire, and the three honest processes vote for <span class="m">⊥<sub>1</sub></span>. At event 5, each honest process receives the votes. At event 6, each honest process enters iteration 2 on the <a class="term" href="#def-notarized-blockchain">notarized blockchain</a> <span class="m"><var>b</var><sub>0</sub>, ⊥<sub>1</sub></span>, and process 0 proposes a block with its transaction.</figcaption></figure>
+
+<p>The processes do not send finalize votes at event 6, because their timers of iteration 1 fired.</p>
+
+<p class="spec">No TLA+ check gives the execution of <a class="sr" href="#fig-psync_run">Figure 4</a>.</p>
+
+<p>The specification <span class="m"><var>Spec</var><sub>PS</sub></span> of the partially synchronous model has the initial states and the rules of this model <span class="src-ref">[<a class="src-row" href="#src-60" title="PSSpec, SimplexPartialSync.tla:134">tla:60</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-61" title="PSNext, SimplexPartialSync.tla:125">tla:61</a>]</span>. A state is <a class="term" href="#def-reachable">reachable</a> when it is a state of an execution that satisfies <span class="m"><var>Spec</var><sub>PS</sub></span>.</p>
+
+<h2 id="trust">What the machine checked</h2>
+
+<p>The TLA+ proof system TLAPS checks each proof. The command <code>make all</code> in the folder of the TLA+ files runs each check. It also makes sure that no proof is incomplete, so each <a class="term" href="#def-step">step</a> has a proof that TLAPS checked.</p>
+
+<p>The files declare no axiom. The proofs use the two assumptions of the specification   and the theorems of the standard library of TLAPS.</p>
+
+<p>The model checker TLC also checks small models with four processes. In the asynchronous model, it checks the safety claims on 20,000 random <a class="term" href="#def-execution">executions</a> of at most 80 steps. These executions have at most 3 <a class="term" href="#def-iterations">iterations</a> and no transactions. Its <a class="term" href="#def-faulty">faulty</a> process sends only a fixed set of messages.</p>
+
+<p>In the partially synchronous model, TLC checks the claims on each execution of models with <span class="m"><var>δ</var> = 1</span> and <span class="m">Δ = 2</span>. The models have limits on the clock and on the iterations. In them, a faulty process sends no message, and a message arrives only at its deadline. The transactions arrive at one time. TLC checks Theorem 5 only for one schedule of <a class="term" href="#def-leader">leaders</a>.</p>
+
+<p>Three checks of TLC find long executions. In the asynchronous model, the <a class="term" href="#def-honest-view">honest view</a> gets a <a class="term" href="#def-finalization">finalization</a> . In the partially synchronous model, the clock passes the time bounds of Theorems 3 and 5 of the <a href="liveness.html">liveness document</a> <span class="src-ref">[<a class="src-row" href="#src-62" title="MCUnreachedTheorem3, SimplexPartialSyncMC.tla:103">tla:62</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-63" title="MCUnreachedTheorem5, SimplexPartialSyncMC.tla:104">tla:63</a>]</span>. These checks show that the other checks of TLC do not pass only because the models have no long execution.</p>
+
+<p>The model has fewer executions than the paper in three ways. The rule Deliver gives a process all its pending messages in one step. In the paper, the adversary can deliver the messages in any order. The signatures and the hash function are symbolic, so a faulty process cannot forge a vote. In the partially synchronous model, an <a class="term" href="#def-honest">honest</a> process does each step that it can do before the clock advances, by condition 2 of Tick. Thus a claim about the model covers only the executions of the model, and not the other executions of the paper.</p>
+
+<h2 id="differences">Differences from the paper</h2>
+
+<table>
+<tr><th>Topic</th><th>The paper</th><th>The model</th></tr>
+<tr><td>Signatures and hashes</td><td>A signature scheme and a hash function with collision resistance.</td><td>Symbolic: a message holds its sender, and a <a class="term" href="#def-block">block</a> holds its parent blockchain.</td></tr>
+<tr><td><a class="term" href="#def-leader">Leaders</a></td><td>Random, from a random oracle.</td><td>Constants. The TLA+ proofs have no claim about a probability.</td></tr>
+<tr><td>Delivery</td><td>The adversary schedules the delivery of each message. A message of an <a class="term" href="#def-honest">honest</a> process sent at <span class="m"><var>t</var></span> arrives by <span class="m">max(GST, <var>t</var> + <var>δ</var>)</span>.</td><td>The rule Deliver gives a process all its pending messages in one <a class="term" href="#def-step">step</a>.</td></tr>
+<tr><td><a class="term" href="#def-outputs">Outputs</a></td><td>Item 5 outputs a new list.</td><td>A function of the <a class="term" href="#def-view">view</a>.</td></tr>
+<tr><td>Time</td><td>Ticks of the environment.</td><td>The variable <span class="m"><span class="k-model"><var>now</var></span></span>, and the rule Tick.</td></tr>
+<tr><td>Timer when the leader equivocates</td><td>Footnote 10 tells that a timer could fire early. The protocol omits this rule.</td><td>No such rule, as in the protocol of the paper.</td></tr>
+<tr><td>Readings of the protocol</td><td>The text allows more than one reading at five places.</td><td>One reading at each place, as the list in the section on the <a class="term" href="#def-transition-rule">transition rules</a> gives.</td></tr>
+</table>
+
+<h2 id="appendix">Appendix: names in the TLA+ files</h2>
+
+<div class="table-wrap"><table class="appx"><thead><tr><th>Reference</th><th>Part of this document</th><th>TLA+ name</th><th>Definition</th></tr></thead><tbody><tr id="src-1"><td class="src-n">tla:1</td><td class="grp" rowspan="5"><a href="#config">Processes, leaders, and quorums</a></td><td><code>Processes</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L19">SimplexAsync.tla:19</a>]</span></td></tr><tr id="src-2"><td class="src-n">tla:2</td><td><code>ConfigAssumption</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L26">SimplexAsync.tla:26</a>]</span></td></tr><tr id="src-3"><td class="src-n">tla:3</td><td><code>Honest</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L32">SimplexAsync.tla:32</a>]</span></td></tr><tr id="src-4"><td class="src-n">tla:4</td><td><code>Leader</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L21">SimplexAsync.tla:21</a>]</span></td></tr><tr id="src-5"><td class="src-n">tla:5</td><td><code>IsQuorum</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L36">SimplexAsync.tla:36</a>]</span></td></tr><tr id="src-6"><td class="src-n">tla:6</td><td class="grp" rowspan="3"><a href="#blocks">Blocks and blockchains</a></td><td><code>Block</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L67">SimplexAsync.tla:67</a>]</span></td></tr><tr id="src-7"><td class="src-n">tla:7</td><td><code>IsBlockchain</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L95">SimplexAsync.tla:95</a>]</span></td></tr><tr id="src-8"><td class="src-n">tla:8</td><td><code>Linearize</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L103">SimplexAsync.tla:103</a>]</span></td></tr><tr id="src-9"><td class="src-n">tla:9</td><td class="grp" rowspan="2"><a href="#messages">Messages</a></td><td><code>Message</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L138">SimplexAsync.tla:138</a>]</span></td></tr><tr id="src-10"><td class="src-n">tla:10</td><td><code>NoForgery</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L270">SimplexAsync.tla:270</a>]</span></td></tr><tr id="src-11"><td class="src-n">tla:11</td><td class="grp" rowspan="7"><a href="#views">Views, notarizations, and finalizations</a></td><td><code>view</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L224">SimplexAsync.tla:224</a>]</span></td></tr><tr id="src-12"><td class="src-n">tla:12</td><td><code>Expand</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L150">SimplexAsync.tla:150</a>]</span></td></tr><tr id="src-13"><td class="src-n">tla:13</td><td><code>HasNotarization</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L158">SimplexAsync.tla:158</a>]</span></td></tr><tr id="src-14"><td class="src-n">tla:14</td><td><code>NotarizedChain</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L170">SimplexAsync.tla:170</a>]</span></td></tr><tr id="src-15"><td class="src-n">tla:15</td><td><code>HasFinalization</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L176">SimplexAsync.tla:176</a>]</span></td></tr><tr id="src-16"><td class="src-n">tla:16</td><td><code>FinalizedChain</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L182">SimplexAsync.tla:182</a>]</span></td></tr><tr id="src-17"><td class="src-n">tla:17</td><td><code>Outputs</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L190">SimplexAsync.tla:190</a>]</span></td></tr><tr id="src-18"><td class="src-n">tla:18</td><td class="grp" rowspan="8"><a href="#state">The state</a></td><td><code>vars</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L227">SimplexAsync.tla:227</a>]</span></td></tr><tr id="src-19"><td class="src-n">tla:19</td><td><code>iteration</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L220">SimplexAsync.tla:220</a>]</span></td></tr><tr id="src-20"><td class="src-n">tla:20</td><td><code>timerFired</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L221">SimplexAsync.tla:221</a>]</span></td></tr><tr id="src-21"><td class="src-n">tla:21</td><td><code>checkedProposal</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L222">SimplexAsync.tla:222</a>]</span></td></tr><tr id="src-22"><td class="src-n">tla:22</td><td><code>pending</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L223">SimplexAsync.tla:223</a>]</span></td></tr><tr id="src-23"><td class="src-n">tla:23</td><td><code>sent</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L225">SimplexAsync.tla:225</a>]</span></td></tr><tr id="src-24"><td class="src-n">tla:24</td><td><code>SentAfter</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L280">SimplexAsync.tla:280</a>]</span></td></tr><tr id="src-25"><td class="src-n">tla:25</td><td><code>ViewAfter</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L281">SimplexAsync.tla:281</a>]</span></td></tr><tr id="src-26"><td class="src-n">tla:26</td><td class="grp" rowspan="16"><a href="#rules">The transition rules</a></td><td><code>Next</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L369">SimplexAsync.tla:369</a>]</span></td></tr><tr id="src-27"><td class="src-n">tla:27</td><td><code>Init</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L232">SimplexAsync.tla:232</a>]</span></td></tr><tr id="src-28"><td class="src-n">tla:28</td><td><code>InitProposal</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L212">SimplexAsync.tla:212</a>]</span></td></tr><tr id="src-29"><td class="src-n">tla:29</td><td><code>CheckProposalGuard</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L247">SimplexAsync.tla:247</a>]</span></td></tr><tr id="src-30"><td class="src-n">tla:30</td><td><code>CheckProposal</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L297">SimplexAsync.tla:297</a>]</span></td></tr><tr id="src-31"><td class="src-n">tla:31</td><td><code>ProposalPasses</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L204">SimplexAsync.tla:204</a>]</span></td></tr><tr id="src-32"><td class="src-n">tla:32</td><td><code>FireTimerGuard</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L256">SimplexAsync.tla:256</a>]</span></td></tr><tr id="src-33"><td class="src-n">tla:33</td><td><code>FireTimer</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L308">SimplexAsync.tla:308</a>]</span></td></tr><tr id="src-34"><td class="src-n">tla:34</td><td><code>NextIterationGuard</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L261">SimplexAsync.tla:261</a>]</span></td></tr><tr id="src-35"><td class="src-n">tla:35</td><td><code>NextIteration</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L323">SimplexAsync.tla:323</a>]</span></td></tr><tr id="src-36"><td class="src-n">tla:36</td><td><code>NewBlock</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L286">SimplexAsync.tla:286</a>]</span></td></tr><tr id="src-37"><td class="src-n">tla:37</td><td><code>NewProposal</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L292">SimplexAsync.tla:292</a>]</span></td></tr><tr id="src-38"><td class="src-n">tla:38</td><td><code>VotesFor</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L194">SimplexAsync.tla:194</a>]</span></td></tr><tr id="src-39"><td class="src-n">tla:39</td><td><code>Deliver</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L337">SimplexAsync.tla:337</a>]</span></td></tr><tr id="src-40"><td class="src-n">tla:40</td><td><code>FaultyStep</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L342">SimplexAsync.tla:342</a>]</span></td></tr><tr id="src-41"><td class="src-n">tla:41</td><td><code>Input</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L350">SimplexAsync.tla:350</a>]</span></td></tr><tr id="src-42"><td class="src-n">tla:42</td><td class="grp" rowspan="2"><a href="#executions">Executions</a></td><td><code>MCNoFinalization</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsyncMC.tla#L54">SimplexAsyncMC.tla:54</a>]</span></td></tr><tr id="src-43"><td class="src-n">tla:43</td><td><code>Spec</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexAsync.tla#L377">SimplexAsync.tla:377</a>]</span></td></tr><tr id="src-44"><td class="src-n">tla:44</td><td class="grp" rowspan="9"><a href="#time">Constants and variables of the clock</a></td><td><code>Delta</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L17">SimplexPartialSync.tla:17</a>]</span></td></tr><tr id="src-45"><td class="src-n">tla:45</td><td><code>GST</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L18">SimplexPartialSync.tla:18</a>]</span></td></tr><tr id="src-46"><td class="src-n">tla:46</td><td><code>TimerDelta</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L19">SimplexPartialSync.tla:19</a>]</span></td></tr><tr id="src-47"><td class="src-n">tla:47</td><td><code>TimingAssumption</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L23">SimplexPartialSync.tla:23</a>]</span></td></tr><tr id="src-48"><td class="src-n">tla:48</td><td><code>now</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L30">SimplexPartialSync.tla:30</a>]</span></td></tr><tr id="src-49"><td class="src-n">tla:49</td><td><code>sentTime</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L31">SimplexPartialSync.tla:31</a>]</span></td></tr><tr id="src-50"><td class="src-n">tla:50</td><td><code>timerExpiry</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L32">SimplexPartialSync.tla:32</a>]</span></td></tr><tr id="src-51"><td class="src-n">tla:51</td><td><code>enteredAt</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L33">SimplexPartialSync.tla:33</a>]</span></td></tr><tr id="src-52"><td class="src-n">tla:52</td><td><code>PSInit</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L44">SimplexPartialSync.tla:44</a>]</span></td></tr><tr id="src-53"><td class="src-n">tla:53</td><td class="grp" rowspan="1"><a href="#deadlines">Deadlines</a></td><td><code>Deadline</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L58">SimplexPartialSync.tla:58</a>]</span></td></tr><tr id="src-54"><td class="src-n">tla:54</td><td class="grp" rowspan="8"><a href="#tick">The rules with time</a></td><td><code>PSFireTimer</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L95">SimplexPartialSync.tla:95</a>]</span></td></tr><tr id="src-55"><td class="src-n">tla:55</td><td><code>PSNextIteration</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L99">SimplexPartialSync.tla:99</a>]</span></td></tr><tr id="src-56"><td class="src-n">tla:56</td><td><code>Stamp</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L84">SimplexPartialSync.tla:84</a>]</span></td></tr><tr id="src-57"><td class="src-n">tla:57</td><td><code>Tick</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L116">SimplexPartialSync.tla:116</a>]</span></td></tr><tr id="src-58"><td class="src-n">tla:58</td><td><code>TickGuard</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L72">SimplexPartialSync.tla:72</a>]</span></td></tr><tr id="src-59"><td class="src-n">tla:59</td><td><code>CanStep</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L62">SimplexPartialSync.tla:62</a>]</span></td></tr><tr id="src-60"><td class="src-n">tla:60</td><td><code>PSSpec</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L134">SimplexPartialSync.tla:134</a>]</span></td></tr><tr id="src-61"><td class="src-n">tla:61</td><td><code>PSNext</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSync.tla#L125">SimplexPartialSync.tla:125</a>]</span></td></tr><tr id="src-62"><td class="src-n">tla:62</td><td class="grp" rowspan="2"><a href="#trust">What the machine checked</a></td><td><code>MCUnreachedTheorem3</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncMC.tla#L103">SimplexPartialSyncMC.tla:103</a>]</span></td></tr><tr id="src-63"><td class="src-n">tla:63</td><td><code>MCUnreachedTheorem5</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/tla/SimplexPartialSyncMC.tla#L104">SimplexPartialSyncMC.tla:104</a>]</span></td></tr></tbody></table></div>
+
+</main>
+<footer>The links go to the TLA+ files in <a href="https://github.com/hvanz/consensus-proofs/tree/main/simplex/tla">simplex/tla</a> on the branch main. A script made this document from its source file in <code>gen/src/</code>.</footer>
+</body>
+</html>

@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consistency proof (Simplex in Lean, explained)</title>
+<style>
+/* Light theme first. On screens, the dark theme follows the setting of the
+   system. Print always uses the light theme.
+   Give each token of project.py (each kind, and each figure token) a color in
+   both themes. build.py makes its classes: k-<token> for text, and s-, f-,
+   t-, tint-, and qfill-<token> for the figures. build.py --check tests the
+   contrast and the distance of the colors, and build.py --palette helps to
+   choose a new color. */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --fg: #1d2127;
+  --muted: #5b6470;
+  --rule: #dfe2e6;
+  --rule-strong: #9aa3ad;
+  --link: #0b5fb5;
+  --card: #f3f4f6;
+  --code-bg: #eef0f3;
+  --insight: #8a5a00;
+  --insight-bg: #fcf5e3;
+  --reminder: #0f6b7a;
+  --reminder-bg: #e9f3f4;
+  --band: #eef1f4;
+  --band-strong: #e2e7ec;
+  --repair: #a3323f;
+  --repair-bg: #fbeff0;
+  --paper: #6b5e4a;
+  --paper-bg: #f5f2ec;
+  --src-ref: #6b4f8a;
+  --goal: #1b7f3a;
+  --time: #6b7480;
+  --math-word: #556b2f;
+  /* The kinds of project.py */
+  --prop: #a21caf;
+  --vote: #be185d;
+  --fin: #831843;
+  --ntz: #4338ca;
+  --state: #556b2f;
+  --view: #92400e;
+  --pend: #7f6a00;
+  --model: #7b5034;
+  --honest: #334155;
+  --faulty: #b91c1c;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418;
+    --fg: #e3e7ec;
+    --muted: #9aa4b1;
+    --rule: #2a3139;
+    --rule-strong: #5b6673;
+    --link: #6cb2ff;
+    --card: #171c22;
+    --code-bg: #1d232b;
+    --insight: #e3b341;
+    --insight-bg: #262014;
+    --reminder: #9fb3c8;
+    --reminder-bg: #1a2027;
+    --band: #182029;
+    --band-strong: #212b36;
+    --repair: #ff8f96;
+    --repair-bg: #2c1a1c;
+    --paper: #c9b99a;
+    --paper-bg: #221f19;
+    --src-ref: #c9b3e8;
+    --goal: #56d364;
+    --time: #8b949e;
+    --math-word: #a3b86c;
+    --prop: #e879f9;
+    --vote: #f9a8d4;
+    --fin: #ec4899;
+    --ntz: #a5b4fc;
+    --state: #a3b86c;
+    --view: #fb923c;
+    --pend: #facc15;
+    --model: #d6a77a;
+    --honest: #cbd5e1;
+    --faulty: #f87171;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 0 16px 4rem;
+}
+
+a { color: var(--link); }
+
+h1, h2, h3 {
+  font-family: var(--sans);
+  line-height: 1.25;
+  font-weight: 650;
+}
+h1 { font-size: 2rem; margin: 2rem 0 0.5rem; }
+h2 {
+  font-size: 1.45rem;
+  margin: 3rem 0 0.8rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--rule);
+}
+h3 { font-size: 1.15rem; margin: 2rem 0 0.6rem; }
+
+p.lead { font-size: 1.1rem; color: var(--muted); }
+
+dfn { font-style: italic; font-weight: 600; }
+
+/* A word with a note: a dashed underline. The word is a label with a hidden
+   check box, so a click on the word opens or closes the note. CSS only.
+   On a narrow screen, the note opens above the word on hover, on keyboard
+   focus, or after a click. On a wide screen, an icon in the right margin, at
+   the line of the word, marks the note. A click on the word or on the icon
+   shows the note next to the icon. In print, each note shows in the margin. */
+.tip {
+  position: relative;
+  text-decoration: underline dashed var(--reminder);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.tip-box {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.tip:has(> .tip-box:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+.tip-icon { display: none; }
+.tip-text {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(100% + 0.5rem);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 0.55rem 0.75rem;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font: normal 0.85rem/1.45 var(--sans);
+  text-align: left;
+  text-indent: 0;
+  white-space: normal;
+}
+.tip:hover, .tip:has(> .tip-box:checked) { color: var(--reminder); }
+.tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text, .tip-box:checked ~ .tip-text { display: block; color: var(--fg); }
+
+/* Margin notes. The main column gets a second column at its right. Each note
+   and each icon is placed against the right edge of the main column. Its top
+   is its static position, that is, the line of the word, because it is an
+   inline box with no top. */
+@media print, screen and (min-width: 1200px) {
+  main, footer { max-width: calc(47rem + 17rem); padding-right: calc(16px + 17rem); }
+  main { position: relative; }
+  .tip { position: static; }
+  .tip-text {
+    left: auto;
+    right: 16px;
+    bottom: auto;
+    transform: none;
+    width: 15rem;
+    max-width: none;
+    padding: 0.1rem 0 0.1rem 0.7rem;
+    background: none;
+    border: 0;
+    border-left: 2px solid var(--reminder);
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+  .tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text { display: none; }
+  .tip-box:checked ~ .tip-text { display: inline; color: var(--muted); }
+  .tip:hover .tip-box:checked ~ .tip-text { color: var(--fg); }
+}
+@media screen and (min-width: 1200px) {
+  .tip-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: calc(16px + 15rem + 0.4rem);
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+    box-sizing: border-box;
+    border: 1.5px solid var(--reminder);
+    border-radius: 50%;
+    color: var(--reminder);
+    font: italic 700 0.7rem/1 var(--serif);
+  }
+  .tip-icon::before { content: "i"; }
+  .tip:hover .tip-icon, .tip-box:checked ~ .tip-icon { background: var(--reminder); color: var(--bg); }
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  background: var(--code-bg);
+  padding: 0.05em 0.3em;
+  border-radius: 3px;
+}
+
+/* Top bar */
+header.top {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.6rem 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  align-items: baseline;
+}
+header.top .site { font-weight: 650; }
+header.top nav { color: var(--muted); }
+header.top .here { font-weight: 600; color: var(--fg); }
+header.top .todo { color: var(--muted); opacity: 0.7; }
+
+/* Table of contents */
+nav.toc {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  background: var(--card);
+  border-radius: 6px;
+  padding: 0.6rem 1.2rem 0.8rem;
+  margin: 1.5rem 0 2rem;
+}
+nav.toc h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 0;
+  margin: 0.3rem 0 0.4rem;
+  padding: 0;
+}
+nav.toc ul { margin: 0; padding-left: 1.1rem; }
+nav.toc li { margin: 0.15rem 0; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+/* Math */
+.m, .mb { font-family: var(--serif); }
+.m { white-space: nowrap; }
+.mb .mpart { display: inline-block; white-space: nowrap; margin: 0 0.12em; }
+var { font-style: italic; }
+.msg { font-size: 0.82em; letter-spacing: 0.04em; }
+/* A math word of project.py, for example a step name */
+.math-word { font-style: italic; color: var(--math-word); }
+/* One font for the temporal operators, so that their sizes agree. */
+.op {
+  font-family: "STIX Two Math", "Cambria Math", "Noto Sans Math", "Apple Symbols", "DejaVu Sans", serif;
+  font-style: normal;
+  padding: 0 0.08em;
+}
+.mb {
+  margin: 0.8rem 0;
+  padding: 0.5rem 0.8rem;
+  text-align: center;
+  overflow-x: auto;
+  font-size: 1.05rem;
+}
+sub { font-size: 0.72em; line-height: 0; }
+.mb-label {
+  float: left;
+  color: var(--muted);
+  font-size: 0.95rem;
+  padding-right: 0.6rem;
+}
+
+/* References to the formal source: [label:N] goes to row N of the appendix, and the row links to the file */
+.src-ref {
+  font-family: var(--mono);
+  font-size: 0.72em;
+  color: var(--src-ref);
+  white-space: nowrap;
+}
+a.src-row { color: inherit; text-decoration: none; }
+a.src-row:hover { text-decoration: underline; }
+.src-n { font-family: var(--mono); font-size: 0.85em; color: var(--src-ref); white-space: nowrap; }
+table.appx tr:target { background: var(--band); }
+a.src { color: inherit; text-decoration-style: dotted; }
+a.src::after { content: " ↗"; }
+a.src:hover { color: var(--link); }
+
+/* Lists of definitions */
+ul.defs { padding-left: 1.2rem; }
+ul.defs li { margin: 0.35rem 0; }
+
+p.rule {
+  margin: 1rem 0;
+  padding: 0.6rem 1rem;
+  border-left: 3px solid var(--goal);
+  background: var(--card);
+}
+
+/* Insight, Reminder, and Repair blocks */
+aside.blk {
+  margin: 1.6rem 0;
+  padding: 0.1rem 1rem 0.2rem;
+  border-radius: 6px;
+}
+aside.blk ul { margin: 0.5rem 0 0.4rem; padding-left: 1.2rem; }
+aside.blk li { margin: 0.35rem 0; }
+.blk-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.blk-head::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid currentColor;
+  opacity: 0.55;
+}
+.blk-end { border-top: 1px solid currentColor; opacity: 0.55; margin: 0.3rem 0 0.5rem; }
+aside.insight { background: var(--insight-bg); }
+aside.insight .blk-head, aside.insight .blk-end { color: var(--insight); }
+aside.reminder { background: var(--reminder-bg); }
+aside.reminder .blk-head, aside.reminder .blk-end { color: var(--reminder); }
+aside.repair { background: var(--repair-bg); padding-bottom: 0.4rem; }
+aside.repair .blk-head, aside.repair .blk-end { color: var(--repair); }
+aside.repair figure { margin: 1.2rem 0; }
+a.back { text-decoration: none; font-family: var(--sans); }
+
+/* A paragraph that talks only about the formal files */
+p.spec {
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  border-left: 2px solid var(--rule);
+  padding-left: 0.8rem;
+}
+
+/* A comparison of the proof with the paper */
+div.paper {
+  margin: 1.2rem 0;
+  padding: 0.05rem 1rem;
+  background: var(--paper-bg);
+  border-left: 3px solid var(--paper);
+  border-radius: 0 6px 6px 0;
+}
+div.paper ul { padding-left: 1.2rem; }
+
+/* Notes */
+div.note {
+  margin: 1.4rem 0;
+  padding: 0.5rem 1rem;
+  background: var(--card);
+  border-left: 3px solid var(--rule-strong);
+  border-radius: 0 6px 6px 0;
+}
+div.note p.note-title {
+  font-family: var(--sans);
+  font-weight: 650;
+  font-size: 0.9rem;
+  margin: 0.4rem 0;
+}
+div.note ul { padding-left: 1.2rem; }
+
+/* Statements in two forms */
+div.stmt {
+  margin: 0.9rem 0;
+  padding: 0.4rem 1rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+div.stmt-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.stmt-part { text-transform: none; }
+span.stmt-name, span.stmt-lead {
+  margin-left: 0.6em;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+span.stmt-lead { margin-left: 0.4em; font-weight: 400; }
+div.stmt .mb {
+  position: relative;
+  text-align: left;
+  margin: 0.55rem 0 0;
+  padding: 0.15rem 0 0.1rem 2.4rem;
+}
+div.stmt .mb .mb-label { position: absolute; left: 0; top: 0.4rem; float: none; padding: 0; }
+/* The references of a formula stay on its right, also when the formula wraps. */
+div.stmt .mb:has(> .mb-ref) { display: flex; align-items: flex-start; gap: 0.6rem; }
+.mb-ref { flex: none; white-space: nowrap; }
+.mb-ref .src-ref + .src-ref { margin-left: 0.3em; }
+/* With several formulas, the reference is on the line of the label (a), at the right edge of the box. */
+div.stmt .mb > .mb-ref { margin-left: auto; padding-top: 0.3rem; }
+/* With one formula, the reference is on the label line of the box, at the right. */
+div.stmt-label .mb-ref {
+  float: right;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+div.stmt p { margin: 0.35rem 0; }
+/* In a statement, the formula is on a shaded panel, and its words are below
+   it in a different font, so that the reader sees which line is which. */
+div.stmt .mb .mbody {
+  display: inline-block;
+  background: var(--band);
+  border-radius: 4px;
+  padding: 0.2rem 0.6rem;
+}
+/* In a claim with parts, a line with "and" separates the parts. */
+div.stmt-and {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: -0.3rem 0 0;
+  padding-left: 2.4rem;
+}
+div.stmt .mb + p {
+  font-family: var(--sans);
+  font-size: calc(0.9rem + 1pt);
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0.3rem 0 0.8rem;
+  padding-left: 2.4rem;
+}
+
+/* Proofs */
+div.proof {
+  margin: 1rem 0 1.4rem;
+  padding: 0.1rem 0 0.1rem 1rem;
+  border-left: 2px solid var(--rule-strong);
+}
+div.proof-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-top: 0.3rem;
+}
+div.proof ol, div.proof ul { padding-left: 1.3rem; }
+div.proof li { margin: 0.3rem 0; }
+div.qed { text-align: right; color: var(--muted); line-height: 1; margin: -0.6rem 0 0.2rem; }
+
+/* Structured proofs: numbered steps, and a <details> element for each lower level */
+p.sketch { margin: 0.4rem 0 0.6rem; }
+.sketch-label, .pf-label, .kw { font-variant: small-caps; letter-spacing: 0.04em; }
+.sketch-label, .pf-label { color: var(--muted); }
+.step { margin: 0.45rem 0; }
+div.step, details.step > summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.55rem;
+}
+.step-num { font-weight: 600; font-variant-numeric: tabular-nums; }
+details.step > summary { list-style: none; cursor: pointer; position: relative; }
+details.step > summary::-webkit-details-marker { display: none; }
+details.step > summary::before {
+  content: "▾";
+  position: absolute;
+  left: -0.85rem;
+  top: 0.1rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+details.step:not([open]) > summary::before { content: "▸"; }
+details.step > .step-sub {
+  margin: 0.2rem 0 0.4rem 0.35rem;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--rule);
+}
+div.pf { margin-top: 0.15rem; }
+.hyp { display: block; margin: 0.15rem 0 0.15rem 1rem; }
+.hyp-name { font-weight: 600; }
+a.sr { text-decoration: none; font-variant-numeric: tabular-nums; }
+a.sr:hover { text-decoration: underline; }
+/* The first use of a defined term in a section: a link to its definition */
+a.term { text-decoration: none; }
+a.term:hover { text-decoration: underline; }
+
+/* Lists of rules */
+ul.rules { padding-left: 1.2rem; }
+ul.rules li { margin: 0.5rem 0; }
+ul.rules .mb { margin: 0.3rem 0; }
+
+/* Pseudo-code */
+.pseudo-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table.pseudo {
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  min-width: 34rem;
+  width: 100%;
+}
+table.pseudo th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.2rem 0.5rem;
+}
+table.pseudo th var { text-transform: none; }
+table.pseudo td { padding: 0.05rem 0.5rem; vertical-align: top; }
+table.pseudo td.pl {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-align: right;
+  padding-top: 0.2rem;
+  border-right: 1px solid var(--rule);
+}
+table.pseudo tr.gap td { height: 0.5rem; }
+table.pseudo .anchor { scroll-margin-top: 1.5rem; }
+table.pseudo tbody:has(.anchor:target) td { background: var(--band-strong); }
+table.pseudo td.d1 { padding-left: 2rem; }
+table.pseudo td.d2 { padding-left: 3.5rem; }
+table.pseudo td.d3 { padding-left: 5rem; }
+
+/* The legend of the pseudo-code: one item for each kind of project.py */
+p.pseudo-legend {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  margin: 1.2rem 0 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.1rem;
+}
+p.pseudo-legend span::before { content: "■"; margin-right: 0.35em; }
+p.pseudo-legend + .pseudo-wrap { margin-top: 0; }
+
+/* Figures */
+figure { margin: 1.8rem 0; }
+.fig-scroll { overflow-x: auto; }
+figure svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+figcaption {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 0.6rem;
+}
+
+/* SVG diagrams. build.py adds the classes of each color token. */
+svg.dg { font-family: var(--sans); font-size: 13px; }
+svg.dg text { fill: var(--fg); }
+svg.dg .small { font-size: 11px; }
+svg.dg .bold { font-weight: 650; }
+svg.dg .muted, svg.dg tspan.muted { fill: var(--muted); }
+svg.dg .band { fill: var(--band); }
+svg.dg .band2 { fill: var(--band-strong); }
+svg.dg .grid { stroke: var(--rule); stroke-width: 1; }
+svg.dg .lane { stroke: var(--rule-strong); stroke-width: 1.5; }
+svg.dg .msgline { fill: none; stroke-width: 1.4; }
+svg.dg .dash { stroke-dasharray: 6 4; }
+svg.dg text.t-math-word, svg.dg tspan.t-math-word { fill: var(--math-word); font-style: italic; }
+svg.dg .f-none { fill: none; }
+svg.dg .badge { fill: var(--bg); font-size: 10.5px; font-weight: 700; }
+svg.dg .box { fill: var(--bg); stroke-width: 1.5; }
+svg.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Appendix tables, and the table of the differences from the paper */
+.table-wrap { overflow-x: auto; }
+table.appx {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+  margin: 1rem 0;
+}
+table.appx th, table.appx td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+table.appx th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+table.appx .src-ref { font-size: 0.75em; }
+table.appx td.grp { font-family: var(--sans); font-size: 0.85rem; }
+table.diff td:first-child { font-family: var(--sans); font-size: 0.85rem; }
+table.diff { table-layout: fixed; }
+table.diff th:nth-child(1) { width: 17%; }
+table.diff th:nth-child(2) { width: 29%; }
+table.diff th:nth-child(3) { width: 36%; }
+table.diff .m { white-space: normal; }
+
+footer {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 1.5rem 16px 3rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  body { font-size: 17px; }
+  /* A long file name can be wider than a list item on a phone. */
+  .src-ref { white-space: normal; overflow-wrap: anywhere; }
+  h1 { font-size: 1.6rem; }
+}
+
+@media print {
+  header.top, nav.toc { display: none; }
+  a.src::after { content: ""; }
+  aside.blk, div.stmt, figure, div.step { break-inside: avoid; }
+  details.step > summary::before { content: ""; }
+  aside.repair { break-inside: auto; }
+  h2, h3 { break-after: avoid; }
+  main, footer { max-width: none; padding-right: 12rem; }
+  .tip-text, .tip-box:checked ~ .tip-text { display: inline; right: 0; width: 10.5rem; font-size: 7.5pt; color: #333; }
+}
+.k-fg { color: var(--fg); }
+svg.dg .s-fg { stroke: var(--fg); }
+svg.dg .f-fg, svg.dg text.t-fg, svg.dg tspan.t-fg { fill: var(--fg); }
+svg.dg .tint-fg { fill: var(--fg); fill-opacity: 0.10; }
+svg.dg .qfill-fg { fill: var(--fg); fill-opacity: 0.08; stroke: var(--fg); stroke-width: 1.4; }
+.k-time { color: var(--time); }
+svg.dg .s-time { stroke: var(--time); }
+svg.dg .f-time, svg.dg text.t-time, svg.dg tspan.t-time { fill: var(--time); }
+svg.dg .tint-time { fill: var(--time); fill-opacity: 0.10; }
+svg.dg .qfill-time { fill: var(--time); fill-opacity: 0.08; stroke: var(--time); stroke-width: 1.4; }
+.k-goal { color: var(--goal); }
+svg.dg .s-goal { stroke: var(--goal); }
+svg.dg .f-goal, svg.dg text.t-goal, svg.dg tspan.t-goal { fill: var(--goal); }
+svg.dg .tint-goal { fill: var(--goal); fill-opacity: 0.10; }
+svg.dg .qfill-goal { fill: var(--goal); fill-opacity: 0.08; stroke: var(--goal); stroke-width: 1.4; }
+.k-prop { color: var(--prop); }
+svg.dg .s-prop { stroke: var(--prop); }
+svg.dg .f-prop, svg.dg text.t-prop, svg.dg tspan.t-prop { fill: var(--prop); }
+svg.dg .tint-prop { fill: var(--prop); fill-opacity: 0.10; }
+svg.dg .qfill-prop { fill: var(--prop); fill-opacity: 0.08; stroke: var(--prop); stroke-width: 1.4; }
+.k-vote { color: var(--vote); }
+svg.dg .s-vote { stroke: var(--vote); }
+svg.dg .f-vote, svg.dg text.t-vote, svg.dg tspan.t-vote { fill: var(--vote); }
+svg.dg .tint-vote { fill: var(--vote); fill-opacity: 0.10; }
+svg.dg .qfill-vote { fill: var(--vote); fill-opacity: 0.08; stroke: var(--vote); stroke-width: 1.4; }
+.k-fin { color: var(--fin); }
+svg.dg .s-fin { stroke: var(--fin); }
+svg.dg .f-fin, svg.dg text.t-fin, svg.dg tspan.t-fin { fill: var(--fin); }
+svg.dg .tint-fin { fill: var(--fin); fill-opacity: 0.10; }
+svg.dg .qfill-fin { fill: var(--fin); fill-opacity: 0.08; stroke: var(--fin); stroke-width: 1.4; }
+.k-ntz { color: var(--ntz); }
+svg.dg .s-ntz { stroke: var(--ntz); }
+svg.dg .f-ntz, svg.dg text.t-ntz, svg.dg tspan.t-ntz { fill: var(--ntz); }
+svg.dg .tint-ntz { fill: var(--ntz); fill-opacity: 0.10; }
+svg.dg .qfill-ntz { fill: var(--ntz); fill-opacity: 0.08; stroke: var(--ntz); stroke-width: 1.4; }
+.k-state { color: var(--state); }
+svg.dg .s-state { stroke: var(--state); }
+svg.dg .f-state, svg.dg text.t-state, svg.dg tspan.t-state { fill: var(--state); }
+svg.dg .tint-state { fill: var(--state); fill-opacity: 0.10; }
+svg.dg .qfill-state { fill: var(--state); fill-opacity: 0.08; stroke: var(--state); stroke-width: 1.4; }
+.k-view { color: var(--view); }
+svg.dg .s-view { stroke: var(--view); }
+svg.dg .f-view, svg.dg text.t-view, svg.dg tspan.t-view { fill: var(--view); }
+svg.dg .tint-view { fill: var(--view); fill-opacity: 0.10; }
+svg.dg .qfill-view { fill: var(--view); fill-opacity: 0.08; stroke: var(--view); stroke-width: 1.4; }
+.k-pend { color: var(--pend); }
+svg.dg .s-pend { stroke: var(--pend); }
+svg.dg .f-pend, svg.dg text.t-pend, svg.dg tspan.t-pend { fill: var(--pend); }
+svg.dg .tint-pend { fill: var(--pend); fill-opacity: 0.10; }
+svg.dg .qfill-pend { fill: var(--pend); fill-opacity: 0.08; stroke: var(--pend); stroke-width: 1.4; }
+.k-model { color: var(--model); }
+svg.dg .s-model { stroke: var(--model); }
+svg.dg .f-model, svg.dg text.t-model, svg.dg tspan.t-model { fill: var(--model); }
+svg.dg .tint-model { fill: var(--model); fill-opacity: 0.10; }
+svg.dg .qfill-model { fill: var(--model); fill-opacity: 0.08; stroke: var(--model); stroke-width: 1.4; }
+.k-honest { color: var(--honest); }
+svg.dg .s-honest { stroke: var(--honest); }
+svg.dg .f-honest, svg.dg text.t-honest, svg.dg tspan.t-honest { fill: var(--honest); }
+svg.dg .tint-honest { fill: var(--honest); fill-opacity: 0.10; }
+svg.dg .qfill-honest { fill: var(--honest); fill-opacity: 0.08; stroke: var(--honest); stroke-width: 1.4; }
+.k-faulty { color: var(--faulty); }
+svg.dg .s-faulty { stroke: var(--faulty); }
+svg.dg .f-faulty, svg.dg text.t-faulty, svg.dg tspan.t-faulty { fill: var(--faulty); }
+svg.dg .tint-faulty { fill: var(--faulty); fill-opacity: 0.10; }
+svg.dg .qfill-faulty { fill: var(--faulty); fill-opacity: 0.08; stroke: var(--faulty); stroke-width: 1.4; }
+</style>
+</head>
+<body>
+<svg class="dg defs" aria-hidden="true" focusable="false"><defs><marker id="ah-fg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fg"/></marker><marker id="ah-time" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-time"/></marker><marker id="ah-goal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-goal"/></marker><marker id="ah-prop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-prop"/></marker><marker id="ah-vote" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-vote"/></marker><marker id="ah-fin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fin"/></marker><marker id="ah-ntz" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-ntz"/></marker><marker id="ah-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-state"/></marker><marker id="ah-view" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-view"/></marker><marker id="ah-pend" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-pend"/></marker><marker id="ah-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-model"/></marker><marker id="ah-honest" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-honest"/></marker><marker id="ah-faulty" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-faulty"/></marker></defs></svg>
+<header class="top"><span class="site">Simplex in Lean, explained</span><nav aria-label="Documents"><a href="model.html">Protocol and model</a> · <span class="here">Consistency proof</span> · <a href="liveness.html">Liveness proofs</a> · <a href="counting.html">Counting proofs</a></nav></header>
+<main>
+<h1>Consistency proof</h1>
+
+<p class="lead">This document explains the machine-checked proof of consistency: of two outputs of honest processes, one output starts with the other. It uses the notation and the models of <a class="sr" href="model.html">the model document</a>.</p>
+
+<nav class="toc" aria-label="Contents"><h2>Contents</h2><ul><li><a href="#plan">The theorem and the plan of the proof</a><ul><li><a href="#terms">Invariants and the honest view</a></li></ul></li><li><a href="#partA">Part A: consistency in the asynchronous model</a><ul><li><a href="#c1">C1. No forgery</a></li><li><a href="#c2">C2. The votes of an honest process</a></li><li><a href="#c3">C3. One notarized block at each height</a></li><li><a href="#c4">C4. No notarized dummy block at a finalized height</a></li><li><a href="#c5">C5. Consistency</a></li></ul></li><li><a href="#partB">Part B: consistency in the partially synchronous model</a><ul><li><a href="#c6">C6. The refinement</a></li><li><a href="#c7">C7. Consistency with a clock</a></li></ul></li><li><a href="#differences">Differences from the paper</a></li><li><a href="#appendix">Appendix: names in the Lean files</a></li></ul></nav>
+
+<h2 id="plan">The theorem and the plan of the proof</h2>
+
+<p>The formula <span class="m"><span class="op">□</span> <var>P</var></span> reads “always <span class="m"><var>P</var></span>”: <span class="m"><var>P</var></span> is true in each state of each <a class="term" href="model.html#def-execution">execution</a>. An output is a list of transactions. A list <span class="m"><var>l</var></span> is a <dfn id="def-prefix">prefix</dfn> of a list <span class="m"><var>l</var>′</span>, written <span class="m"><var>l</var> ⪯ <var>l</var>′</span>, when <span class="m"><var>l</var>′</span> starts with the elements of <span class="m"><var>l</var></span>, in the same order.</p>
+
+<div class="stmt"><div class="stmt-label">Theorem<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-1" title="theorem2_consistency, Safety/Consistency.lean:101">lean:1</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var>, <var>q</var> ∈ HP :</span> <span class="mpart">∀ <var>l</var> ∈ <var>outputs</var><sub><var>p</var></sub>,</span> <span class="mpart"><var>l</var>′ ∈ <var>outputs</var><sub><var>q</var></sub> :</span> <span class="mpart"><var>l</var> ⪯ <var>l</var>′</span> <span class="mpart">∨</span> <span class="mpart"><var>l</var>′ ⪯ <var>l</var>)</span></span></div>
+<p>In each execution of the asynchronous model, let <span class="m"><var>l</var></span> and <span class="m"><var>l</var>′</span> be two <a class="term" href="model.html#def-outputs">outputs</a> of <a class="term" href="model.html#def-honest">honest</a> processes. Then <span class="m"><var>l</var></span> is a prefix of <span class="m"><var>l</var>′</span>, or <span class="m"><var>l</var>′</span> is a prefix of <span class="m"><var>l</var></span>.</p></div></div>
+
+<p class="spec">The Lean theorem has the premise that the state is <a class="term" href="model.html#def-reachable">reachable</a>, in place of <span class="m"><span class="op">□</span></span>. Claim <a class="sr" href="#c7">C7</a> gives the same theorem for the partially synchronous model.</p>
+
+<div class="paper"><p>The proof follows Section 3.2 of the paper.</p></div>
+
+<p>The proof has seven claims in two parts. The first part proves the theorem in the asynchronous model:</p>
+
+<ul>
+<li><a class="sr" href="#c1">C1</a> and <a class="sr" href="#c2">C2</a> are invariants. <a class="sr" href="#c1">C1</a> says that a <a class="term" href="model.html#def-faulty">faulty</a> process cannot forge a message of an honest process, and <a class="sr" href="#c2">C2</a> says which votes an honest process sends.</li>
+<li><a class="sr" href="#c3">C3</a> and <a class="sr" href="#c4">C4</a> use quorum intersection: two <a class="term" href="model.html#def-notarization">notarizations</a> at one height are for the same <a class="term" href="model.html#def-block">block</a>, if neither block is the <a class="term" href="model.html#def-dummy-block">dummy block</a>. A finalized height has no notarized dummy block.</li>
+<li><a class="sr" href="#c5">C5</a> is the theorem.</li>
+</ul>
+
+<p>The second part transfers the theorem to the partially synchronous model. <a class="sr" href="#c6">C6</a> is the refinement, and <a class="sr" href="#c7">C7</a> is the theorem in the partially synchronous model.</p>
+
+<figure id="fig-consistency_claims"><div class="fig-scroll"><svg class="dg" viewBox="0 0 842 306" width="842" height="306" role="img" aria-label="The claims of the consistency proof. C3 and C4 use C1 and C2. C5 uses C3 and C4. C7 uses C5 and C6."><rect x="16.0" y="14.0" width="150" height="62" class="box s-fg" rx="6"/><text x="26.0" y="33.0" class="bold">C1</text><text x="26.0" y="51.0" class="small">no forgery</text><text x="26.0" y="67.0" class="small">(Lemma 1 of the paper)</text><rect x="16.0" y="102.0" width="150" height="62" class="box s-fg" rx="6"/><text x="26.0" y="121.0" class="bold">C2</text><text x="26.0" y="139.0" class="small">the votes of</text><text x="26.0" y="155.0" class="small">an honest process</text><rect x="16.0" y="190.0" width="150" height="62" class="box s-fg" rx="6"/><text x="26.0" y="209.0" class="bold">C6</text><text x="26.0" y="227.0" class="small">the refinement</text><rect x="236.0" y="58.0" width="150" height="62" class="box s-fg" rx="6"/><text x="246.0" y="77.0" class="bold">C3</text><text x="246.0" y="95.0" class="small">one notarized block</text><text x="246.0" y="111.0" class="small">(Lemma 2 of the paper)</text><rect x="236.0" y="146.0" width="150" height="62" class="box s-fg" rx="6"/><text x="246.0" y="165.0" class="bold">C4</text><text x="246.0" y="183.0" class="small">no notarized dummy</text><text x="246.0" y="199.0" class="small">(Lemma 3 of the paper)</text><rect x="456.0" y="102.0" width="150" height="62" class="box s-fg" rx="6"/><text x="466.0" y="121.0" class="bold">C5</text><text x="466.0" y="139.0" class="small">consistency</text><text x="466.0" y="155.0" class="small">(Theorem 2 of the paper)</text><rect x="676.0" y="102.0" width="150" height="62" class="box s-goal" rx="6"/><text x="686.0" y="121.0" class="bold t-goal">C7</text><text x="686.0" y="139.0" class="small">consistency with</text><text x="686.0" y="155.0" class="small">a clock</text><path d="M167.0,39.0 H185.0 V83.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,127.0 H193.0 V95.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,51.0 H201.0 V171.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,139.0 H209.0 V183.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,89.0 H417.0 V127.0 H454.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,177.0 H425.0 V139.0 H454.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M607.0,133.0 H637.0 V127.0 H674.0" class="msgline s-goal" marker-end="url(#ah-goal)"/><path d="M167.0,221.0 H217.0 V262 H645.0 V139.0 H674.0" class="msgline s-goal" marker-end="url(#ah-goal)"/><line x1="20" y1="292" x2="42" y2="292" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="48" y="296" class="small">the claim at the head of the arrow uses the other claim</text></svg></div><figcaption><b>Figure 1.</b> This figure shows the claims of the consistency proof. An arrow goes from a claim to each claim whose proof uses it.</figcaption></figure>
+
+<h3 id="terms">Invariants and the honest view</h3>
+
+<p>An <dfn id="def-invariant">invariant</dfn> is a property of states that is true in each <a class="term" href="model.html#def-reachable">reachable</a> state. An <dfn id="def-inductive-invariant">inductive invariant</dfn> is a property with two conditions. It is true in each initial state, and each <a class="term" href="model.html#def-step">step</a> keeps it: if it is true before a step, then it is true after the step. By induction on the number of steps, an inductive invariant is an invariant.</p>
+
+<p>The claims <a class="sr" href="#c3">C3</a> and <a class="sr" href="#c4">C4</a> are about the messages that the <a class="term" href="model.html#def-honest">honest</a> processes saw. Write <span class="m">HV</span> for the <a class="term" href="model.html#def-honest-view">honest view</a>, the union of the <a class="term" href="model.html#def-view">views</a> of the honest processes <span class="src-ref">[<a class="src-row" href="#src-2" title="honestView, Safety/Notarization.lean:25">lean:2</a>]</span>:</p>
+
+<div class="mb"><span class="mbody"><span class="mpart">HV</span> <span class="mpart">=</span> <span class="mpart">⋃<sub><var>p</var> ∈ HP</sub> <span class="k-view"><var>view</var><sub><var>p</var></sub></span></span></span></div>
+
+<p>For a message <span class="m"><var>m</var></span>, <span class="m">sender(<var>m</var>)</span> is the process that sent it. The set <span class="m">inner(<var>m</var>)</span> holds the votes in the set <span class="m"><var>S</var></span> of <span class="m"><var>m</var></span> <span class="src-ref">[<a class="src-row" href="#src-3" title="inner, Core/Types.lean:159">lean:3</a>]</span>. For a vote or a finalize vote, <span class="m">inner(<var>m</var>)</span> is empty.</p>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The model has no random values, and its signatures are symbolic. Thus each claim of this document is true in each <a class="term" href="model.html#def-execution">execution</a>, not only with an overwhelming probability.</li><li>The theorem needs no clock, no timer bound, and no delivery bound. Thus the proof uses the asynchronous model, and <a class="sr" href="#c6">C6</a> transfers the result to the model with a clock.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="partA">Part A: consistency in the asynchronous model</h2>
+
+<h3 id="c1">C1. No forgery</h3>
+
+<p>A <a class="term" href="model.html#def-faulty">faulty</a> process can put votes of <a class="term" href="model.html#def-honest">honest</a> processes into the set <span class="m"><var>S</var></span> of its messages. C1 makes sure that each such vote is a vote that an honest process sent.</p>
+
+<div class="stmt" id="c1a"><div class="stmt-label">Claim <span class="stmt-part">(a)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-4" title="sent_honest, Safety/Pool.lean:213">lean:4</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>m</var> ∈ <span class="k-model"><var>sent</var></span> :</span> <span class="mpart">sender(<var>m</var>) ∈ HP)</span></span></div>
+<p>Each message of <span class="m"><span class="k-model"><var>sent</var></span></span> has an honest sender.</p></div></div>
+<div class="stmt" id="c1b"><div class="stmt-label">Claim <span class="stmt-part">(b)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-5" title="sent_mem_view, Safety/Pool.lean:218">lean:5</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>m</var> ∈ <span class="k-model"><var>sent</var></span> :</span> <span class="mpart"><var>m</var> ∈ <span class="k-view"><var>view</var><sub>sender(<var>m</var>)</sub></span>)</span></span></div>
+<p>The sender of each message of <span class="m"><span class="k-model"><var>sent</var></span></span> has the message in its <a class="term" href="model.html#def-view">view</a>.</p></div></div>
+<div class="stmt" id="c1c"><div class="stmt-label">Claim <span class="stmt-part">(c)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-6" title="PoolInv, Safety/Pool.lean:26">lean:6</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>m</var> ∈ <span class="k-model"><var>sent</var></span>,</span> <span class="mpart"><var>v</var> ∈ inner(<var>m</var>) :</span> <span class="mpart">sender(<var>v</var>) ∈ HP</span> <span class="mpart">⇒</span> <span class="mpart"><var>v</var> ∈ <span class="k-model"><var>sent</var></span>)</span></span></div>
+<p>Each vote of an honest process in the set <span class="m"><var>S</var></span> of a message of <span class="m"><span class="k-model"><var>sent</var></span></span> was sent by its sender.</p></div></div>
+<div class="stmt" id="c1d"><div class="stmt-label">Claim <span class="stmt-part">(d)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-7" title="lemma1_noForgery, Safety/Pool.lean:287">lean:7</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var> ∈ HP,</span> <span class="mpart"><var>m</var> ∈ <span class="k-view"><var>view</var><sub><var>p</var></sub></span> :</span> <span class="mpart">sender(<var>m</var>) ∈ HP</span> <span class="mpart">⇒</span> <span class="mpart"><var>m</var> ∈ <span class="k-model"><var>sent</var></span>)</span></span></div>
+<p>Each message of an honest process in the view of an honest process was sent by its sender.</p></div></div>
+
+<p class="spec">The four parts are the four parts of one Lean <a class="term" href="#def-invariant">invariant</a> <span class="src-ref">[<a class="src-row" href="#src-6" title="PoolInv, Safety/Pool.lean:26">lean:6</a>]</span>, and a Lean theorem proves it for each <a class="term" href="model.html#def-reachable">reachable</a> state <span class="src-ref">[<a class="src-row" href="#src-8" title="poolInv_of_reachable, Safety/Pool.lean:205">lean:8</a>]</span>. Each Lean theorem has the premise that the state is reachable, in place of <span class="m"><span class="op">□</span></span>. A view holds each vote in the set <span class="m"><var>S</var></span> of each message in it, so part (d) also covers these votes.</p>
+
+<div class="paper"><p>Part (d) is Lemma 1 of the paper. The paper gets Lemma 1 from the signature scheme, with an overwhelming probability. In the model, it is an invariant of the rules, and it is true in each <a class="term" href="model.html#def-execution">execution</a>.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>An honest process sends a message only with CheckProposal, FireTimer, and NextIteration, and an honest <span class="m"><var>L</var><sub>1</sub></span> also sends its proposal in the initial state. A multicast adds the message to <span class="m"><span class="k-model"><var>sent</var></span></span> and to the view of the sender. <a class="back" href="model.html#rules" aria-label="Go to the definition">↩</a></li><li>The rule Deliver gives an honest process each message of <span class="m"><span class="k-model"><var>sent</var></span></span> that it did not receive. The rule FaultyStep sends a message of a faulty process to one honest process. The message does not forge a vote of an honest process. <a class="back" href="model.html#rules" aria-label="Go to the definition">↩</a></li><li>A view also holds each vote in the set <span class="m"><var>S</var></span> of each message in it. <a class="back" href="model.html#views" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof shows that the four parts together are an <a class="term" href="#def-inductive-invariant">inductive invariant</a>. The four parts are true in the initial state. Each <a class="term" href="model.html#def-step">step</a> keeps them, for each rule. Each new message in a view comes from <span class="m"><span class="k-model"><var>sent</var></span></span> or from a faulty process. Each other new message is a vote in the set <span class="m"><var>S</var></span> of such a message.</p>
+<div class="step" id="c1d-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">The four parts are true in each initial state.</div><div class="pf"><span class="pf-label">Proof:</span> In an initial state, <span class="m"><span class="k-model"><var>sent</var></span></span> holds only the proposal of <span class="m"><var>L</var><sub>1</sub></span> for iteration 1, if <span class="m"><var>L</var><sub>1</sub></span> is honest. The view of <span class="m"><var>L</var><sub>1</sub></span> holds this proposal, and each other view is empty. The proposal has an empty set <span class="m"><var>S</var></span>.</div>
+</div></div>
+<details class="step" id="c1d-2" open><summary><span class="step-num">2.</span><span class="step-claim"><span class="kw">Assume</span>
+<span class="hyp" id="c1d-H1"><span class="hyp-name">H1:</span> the four parts are true in a state <span class="m"><var>s</var></span>,</span>
+<span class="hyp" id="c1d-H2"><span class="hyp-name">H2:</span> a step goes from <span class="m"><var>s</var></span> to a state <span class="m"><var>s</var>′</span>.</span>
+Prove that the four parts are true in <span class="m"><var>s</var>′</span>.</span></summary><div class="step-sub"><details class="step" id="c1d-2-1" open><summary><span class="step-num">2.1.</span><span class="step-claim"><span class="kw">Case</span>: the step is a CheckProposal, FireTimer, or NextIteration step of an honest process <span class="m"><var>p</var></span>.</span></summary><div class="step-sub"><div class="step" id="c1d-2-1-1"><span class="step-num">2.1.1.</span><div class="step-body"><div class="step-claim">The step multicasts a set <span class="m"><var>M</var></span> of messages with the sender <span class="m"><var>p</var></span>. Each vote of an honest process in the set <span class="m"><var>S</var></span> of a message of <span class="m"><var>M</var></span> was sent before the step.</div><div class="pf"><span class="pf-label">Proof:</span> A vote of CheckProposal or FireTimer has no set <span class="m"><var>S</var></span>. NextIteration multicasts a <a class="term" href="model.html#def-notarized-blockchain">notarized blockchain</a>, and a proposal if <span class="m"><var>p</var></span> is the <a class="term" href="model.html#def-leader">leader</a> of the next iteration. The set <span class="m"><var>S</var></span> of each of these messages holds votes from <span class="m"><span class="k-view"><var>view</var><sub><var>p</var></sub></span></span>. By <a class="sr" href="#c1d-H1">H1</a> and part (d), each vote of an honest process in <span class="m"><span class="k-view"><var>view</var><sub><var>p</var></sub></span></span> was sent.</div>
+</div></div>
+<div class="step" id="c1d-2-1-2"><span class="step-num">2.1.2.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> The step adds the messages of <span class="m"><var>M</var></span> to <span class="m"><span class="k-model"><var>sent</var></span></span> and to <span class="m"><span class="k-view"><var>view</var><sub><var>p</var></sub></span></span>, and it adds the votes in their sets <span class="m"><var>S</var></span> to <span class="m"><span class="k-view"><var>view</var><sub><var>p</var></sub></span></span>. Parts (a) and (b) hold for the new messages, because <span class="m"><var>p</var></span> is honest and is their sender. Parts (c) and (d) hold for the new messages and votes, by <a class="sr" href="#c1d-2-1-1">2.1.1</a>. The step does not change the other views.</div>
+</div></div>
+</div></details>
+<div class="step" id="c1d-2-2"><span class="step-num">2.2.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: the step is a Deliver step of an honest process <span class="m"><var>p</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The step adds messages of <span class="m"><span class="k-model"><var>sent</var></span></span> to <span class="m"><span class="k-view"><var>view</var><sub><var>p</var></sub></span></span>, with the votes in their sets <span class="m"><var>S</var></span>. These messages were sent. By <a class="sr" href="#c1d-H1">H1</a> and part (c), each vote of an honest process in their sets <span class="m"><var>S</var></span> was sent. The step does not change <span class="m"><span class="k-model"><var>sent</var></span></span>.</div>
+</div></div>
+<div class="step" id="c1d-2-3"><span class="step-num">2.3.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: the step is a FaultyStep step that sends a message <span class="m"><var>m</var></span> to an honest process <span class="m"><var>q</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The step adds <span class="m"><var>m</var></span> to <span class="m"><span class="k-view"><var>view</var><sub><var>q</var></sub></span></span>, with the votes in its set <span class="m"><var>S</var></span>. The sender of <span class="m"><var>m</var></span> is faulty, so part (d) does not apply to <span class="m"><var>m</var></span>. The condition of FaultyStep makes sure that each vote of an honest process in the set <span class="m"><var>S</var></span> of <span class="m"><var>m</var></span> was sent. The step does not change <span class="m"><span class="k-model"><var>sent</var></span></span>.</div>
+</div></div>
+<div class="step" id="c1d-2-4"><span class="step-num">2.4.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: the step is an Input step.</div><div class="pf"><span class="pf-label">Proof:</span> The step changes only the pending transactions of one process.</div>
+</div></div>
+<div class="step" id="c1d-2-5"><span class="step-num">2.5.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> The cases <a class="sr" href="#c1d-2-1">2.1</a>, <a class="sr" href="#c1d-2-2">2.2</a>, <a class="sr" href="#c1d-2-3">2.3</a>, and <a class="sr" href="#c1d-2-4">2.4</a> cover the six rules of the asynchronous model.</div>
+</div></div>
+</div></details>
+<div class="step" id="c1d-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#c1d-1">1</a> and <a class="sr" href="#c1d-2">2</a>, the four parts are an inductive invariant, so they are true in each reachable state.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The condition of FaultyStep is necessary. Without it, a faulty process could put a vote that an honest process never sent into the view of an honest process.</li><li>Part (d) alone is not inductive. A Deliver step adds the votes in the sets <span class="m"><var>S</var></span> of the messages of <span class="m"><span class="k-model"><var>sent</var></span></span>, so the proof also needs part (c).</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="c2">C2. The votes of an honest process</h3>
+
+<p>Quorum intersection gives an <a class="term" href="model.html#def-honest">honest</a> process in two quorums. C2 gives the two facts about the votes of this process that the next two claims use.</p>
+
+<div class="stmt" id="c2a"><div class="stmt-label">Claim <span class="stmt-part">(a)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-9" title="vote_unique, Safety/Votes.lean:360">lean:9</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var>,</span> <span class="mpart"><var>h</var>,</span> <span class="mpart"><var>b</var>,</span> <span class="mpart"><var>b</var>′ :</span> <span class="mpart">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, <var>b</var>⟩ from <var>p</var> ∈ <span class="k-model"><var>sent</var></span></span> <span class="mpart">∧</span> <span class="mpart">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, <var>b</var>′⟩ from <var>p</var> ∈ <span class="k-model"><var>sent</var></span></span> <span class="mpart">∧</span> <span class="mpart"><var>b</var> ≠ ⊥<sub><var>h</var></sub></span> <span class="mpart">∧</span> <span class="mpart"><var>b</var>′ ≠ ⊥<sub><var>h</var></sub></span> <span class="mpart">⇒</span> <span class="mpart"><var>b</var> = <var>b</var>′)</span></span></div>
+<p>A process sends at most one vote for a <a class="term" href="model.html#def-block">block</a> other than <span class="m">⊥<sub><var>h</var></sub></span> at the height <span class="m"><var>h</var></span>.</p></div></div>
+<div class="stmt" id="c2b"><div class="stmt-label">Claim <span class="stmt-part">(b)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-10" title="finalize_dummy_excl, Safety/Votes.lean:366">lean:10</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var>,</span> <span class="mpart"><var>h</var> :</span> <span class="mpart">¬ (⟨<span class="k-fin"><span class="msg">finalize</span></span>, <var>h</var>⟩ from <var>p</var> ∈ <span class="k-model"><var>sent</var></span></span> <span class="mpart">∧</span> <span class="mpart">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, ⊥<sub><var>h</var></sub>⟩ from <var>p</var> ∈ <span class="k-model"><var>sent</var></span>))</span></span></div>
+<p>A process does not send both a finalize vote for <span class="m"><var>h</var></span> and a vote for <span class="m">⊥<sub><var>h</var></sub></span>.</p></div></div>
+
+<p class="spec">Each message of <span class="m"><span class="k-model"><var>sent</var></span></span> has an honest sender, so the claim is about the honest processes. Each Lean theorem has the premise that the state is <a class="term" href="model.html#def-reachable">reachable</a>, in place of <span class="m"><span class="op">□</span></span>. The two parts are parts 4 and 5 of one Lean <a class="term" href="#def-invariant">invariant</a> with five parts <span class="src-ref">[<a class="src-row" href="#src-11" title="VoteInv, Safety/Votes.lean:29">lean:11</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-12" title="voteInv_of_reachable, Safety/Votes.lean:351">lean:12</a>]</span>. The facts F1, F2, and F3 of the proof are the other three parts.</p>
+
+<div class="paper"><p>The proofs of Lemma 2 and Lemma 3 in the paper use one fact for each lemma. The paper says "by the construction of the protocol, each honest process signs at most one" of the two messages. C2 states these two facts, and the machine-checked proof gives their reason.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>CheckProposal needs <span class="m"><span class="k-state"><var>checkedProposal</var><sub><var>p</var></sub></span> = false</span>, and it sets it to true. If the proposal of the current iteration passes the checks, CheckProposal votes for its last block. This block is not <span class="m">⊥<sub><var>h</var></sub></span>. <a class="back" href="model.html#rules" aria-label="Go to the definition">↩</a></li><li>FireTimer votes for <span class="m">⊥<sub><var>h</var></sub></span> of the current iteration. It needs <span class="m"><span class="k-state"><var>timerFired</var><sub><var>p</var></sub></span> = false</span>, and it sets it to true. <a class="back" href="model.html#rules" aria-label="Go to the definition">↩</a></li><li>NextIteration sends the finalize vote for the current iteration only if <span class="m"><span class="k-state"><var>timerFired</var><sub><var>p</var></sub></span></span> is false. It adds 1 to <span class="m"><span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span> and sets the two flags to false. <a class="back" href="model.html#rules" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof is by an <a class="term" href="#def-inductive-invariant">inductive invariant</a> with five parts. Three facts F1, F2, and F3 link each vote of a process to its iteration and its flags. The parts (a) and (b) of the claim are the other two parts. In each <a class="term" href="model.html#def-step">step</a>, F1, F2, and F3 show that the step cannot send a vote that breaks part (a) or part (b).</p>
+<div class="step" id="c2b-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">Let</span> F1, F2, and F3 be these facts, for each process <span class="m"><var>p</var></span> and each height <span class="m"><var>h</var></span>:
+<span class="hyp" id="c2b-F1"><span class="hyp-name">F1:</span> if <span class="m">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, <var>b</var>⟩</span> from <span class="m"><var>p</var></span> was sent and <span class="m"><var>b</var> ≠ ⊥<sub><var>h</var></sub></span>, then <span class="m"><var>h</var> &lt; <span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span>, or <span class="m"><var>h</var> = <span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span> and <span class="m"><span class="k-state"><var>checkedProposal</var><sub><var>p</var></sub></span></span> is true;</span>
+<span class="hyp" id="c2b-F2"><span class="hyp-name">F2:</span> if <span class="m">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, ⊥<sub><var>h</var></sub>⟩</span> from <span class="m"><var>p</var></span> was sent, then <span class="m"><var>h</var> &lt; <span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span>, or <span class="m"><var>h</var> = <span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span> and <span class="m"><span class="k-state"><var>timerFired</var><sub><var>p</var></sub></span></span> is true;</span>
+<span class="hyp" id="c2b-F3"><span class="hyp-name">F3:</span> if <span class="m">⟨<span class="k-fin"><span class="msg">finalize</span></span>, <var>h</var>⟩</span> from <span class="m"><var>p</var></span> was sent, then <span class="m"><var>h</var> &lt; <span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span>.</span></div></div></div>
+<div class="step" id="c2b-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">F1, F2, F3, and the parts (a) and (b) are true in each initial state.</div><div class="pf"><span class="pf-label">Proof:</span> In an initial state, <span class="m"><span class="k-model"><var>sent</var></span></span> holds no vote and no finalize vote.</div>
+</div></div>
+<details class="step" id="c2b-3" open><summary><span class="step-num">3.</span><span class="step-claim"><span class="kw">Assume</span>
+<span class="hyp" id="c2b-H1"><span class="hyp-name">H1:</span> F1, F2, F3, and the parts (a) and (b) are true in a state <span class="m"><var>s</var></span>,</span>
+<span class="hyp" id="c2b-H2"><span class="hyp-name">H2:</span> a step goes from <span class="m"><var>s</var></span> to a state <span class="m"><var>s</var>′</span>.</span>
+Prove that they are true in <span class="m"><var>s</var>′</span>.</span></summary><div class="step-sub"><div class="step" id="c2b-3-1"><span class="step-num">3.1.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: the step is a Deliver, FaultyStep, or Input step.</div><div class="pf"><span class="pf-label">Proof:</span> The step does not change <span class="m"><span class="k-model"><var>sent</var></span></span>, the <a class="term" href="model.html#def-iterations">iterations</a>, or the flags. Thus <a class="sr" href="#c2b-H1">H1</a> gives the goal.</div>
+</div></div>
+<details class="step" id="c2b-3-2" open><summary><span class="step-num">3.2.</span><span class="step-claim"><span class="kw">Case</span>: the step is a CheckProposal, FireTimer, or NextIteration step of an honest process <span class="m"><var>p</var></span>.</span></summary><div class="step-sub"><div class="step" id="c2b-3-2-1"><span class="step-num">3.2.1.</span><div class="step-body"><div class="step-claim">F1 is true in <span class="m"><var>s</var>′</span>.</div><div class="pf"><span class="pf-label">Proof:</span> Only CheckProposal sends a vote for a block other than <span class="m">⊥<sub><var>h</var></sub></span>. It votes in the current iteration, and it sets <span class="m"><span class="k-state"><var>checkedProposal</var><sub><var>p</var></sub></span></span> to true. Only NextIteration changes the iteration, and it adds 1 to it. Thus <a class="sr" href="#c2b-H1">H1</a> gives F1 in <span class="m"><var>s</var>′</span>.</div>
+</div></div>
+<div class="step" id="c2b-3-2-2"><span class="step-num">3.2.2.</span><div class="step-body"><div class="step-claim">F2 is true in <span class="m"><var>s</var>′</span>.</div><div class="pf"><span class="pf-label">Proof:</span> Only FireTimer sends a vote for <span class="m">⊥<sub><var>h</var></sub></span>, because a proposal that passes the checks does not end with <span class="m">⊥<sub><var>h</var></sub></span>. FireTimer votes in the current iteration, and it sets <span class="m"><span class="k-state"><var>timerFired</var><sub><var>p</var></sub></span></span> to true. Thus <a class="sr" href="#c2b-H1">H1</a> gives F2 in <span class="m"><var>s</var>′</span>, as in <a class="sr" href="#c2b-3-2-1">3.2.1</a>.</div>
+</div></div>
+<div class="step" id="c2b-3-2-3"><span class="step-num">3.2.3.</span><div class="step-body"><div class="step-claim">F3 is true in <span class="m"><var>s</var>′</span>.</div><div class="pf"><span class="pf-label">Proof:</span> Only NextIteration sends a finalize vote. It sends it for the current iteration, and it then adds 1 to the iteration. Thus <a class="sr" href="#c2b-H1">H1</a> gives F3 in <span class="m"><var>s</var>′</span>.</div>
+</div></div>
+<div class="step" id="c2b-3-2-4"><span class="step-num">3.2.4.</span><div class="step-body"><div class="step-claim">Part (a) is true in <span class="m"><var>s</var>′</span>.</div><div class="pf"><span class="pf-label">Proof:</span> FireTimer and NextIteration send no vote for a block other than <span class="m">⊥<sub><var>h</var></sub></span>. Assume that a CheckProposal step of <span class="m"><var>p</var></span> sends a vote for a block other than <span class="m">⊥<sub><var>h</var></sub></span>, with <span class="m"><var>h</var> = <span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span>. The step needs that <span class="m"><span class="k-state"><var>checkedProposal</var><sub><var>p</var></sub></span></span> is false. By <a class="sr" href="#c2b-H1">H1</a> and F1, <span class="m"><var>p</var></span> then sent no such vote at the height <span class="m"><var>h</var></span> before the step.</div>
+</div></div>
+<div class="step" id="c2b-3-2-5"><span class="step-num">3.2.5.</span><div class="step-body"><div class="step-claim">Part (b) is true in <span class="m"><var>s</var>′</span>.</div><div class="pf"><span class="pf-label">Proof:</span> A NextIteration step of <span class="m"><var>p</var></span> sends <span class="m">⟨<span class="k-fin"><span class="msg">finalize</span></span>, <var>h</var>⟩</span> only if <span class="m"><span class="k-state"><var>timerFired</var><sub><var>p</var></sub></span></span> is false, with <span class="m"><var>h</var> = <span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span>. By <a class="sr" href="#c2b-H1">H1</a> and F2, <span class="m"><var>p</var></span> then sent no vote for <span class="m">⊥<sub><var>h</var></sub></span> before the step. A FireTimer step of <span class="m"><var>p</var></span> sends <span class="m">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, ⊥<sub><var>h</var></sub>⟩</span> with <span class="m"><var>h</var> = <span class="k-state"><var>iteration</var><sub><var>p</var></sub></span></span>. By <a class="sr" href="#c2b-H1">H1</a> and F3, <span class="m"><var>p</var></span> then sent no finalize vote for <span class="m"><var>h</var></span> before the step.</div>
+</div></div>
+<div class="step" id="c2b-3-2-6"><span class="step-num">3.2.6.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#c2b-3-2-1">3.2.1</a>, <a class="sr" href="#c2b-3-2-2">3.2.2</a>, <a class="sr" href="#c2b-3-2-3">3.2.3</a>, <a class="sr" href="#c2b-3-2-4">3.2.4</a>, and <a class="sr" href="#c2b-3-2-5">3.2.5</a>.</div>
+</div></div>
+</div></details>
+<div class="step" id="c2b-3-3"><span class="step-num">3.3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> The cases <a class="sr" href="#c2b-3-1">3.1</a> and <a class="sr" href="#c2b-3-2">3.2</a> cover each step.</div>
+</div></div>
+</div></details>
+<div class="step" id="c2b-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#c2b-2">2</a> and <a class="sr" href="#c2b-3">3</a>, the five facts are an inductive invariant, so they are true in each reachable state. The parts (a) and (b) of the claim are two of them.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The flag <span class="m"><span class="k-state"><var>checkedProposal</var><sub><var>p</var></sub></span></span> gives part (a). Item 3 of the protocol checks only one proposal in each iteration, so an honest process cannot vote for two blocks of the <a class="term" href="model.html#def-leader">leader</a>.</li><li>An honest process sends a finalize vote only if its timer did not fire, and it votes for <span class="m">⊥<sub><var>h</var></sub></span> only when its timer fires. This is the reason why part (b) is true. Without part (b), a finalized height could have a notarized <a class="term" href="model.html#def-dummy-block">dummy block</a>.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="c3">C3. One notarized block at each height</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-13" title="lemma2_notarizedUnique, Safety/Notarization.lean:66">lean:13</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>h</var>,</span> <span class="mpart"><var>b</var>,</span> <span class="mpart"><var>b</var>′ :</span> <span class="mpart"><var>b</var> ≠ <var>b</var>′</span> <span class="mpart">∧</span> <span class="mpart"><var>b</var> ≠ ⊥<sub><var>h</var></sub></span> <span class="mpart">∧</span> <span class="mpart"><var>b</var>′ ≠ ⊥<sub><var>h</var></sub></span> <span class="mpart">⇒</span> <span class="mpart">¬ (<span class="k-ntz"><span class="msg">notarized</span></span><sub>HV</sub>(<var>h</var>, <var>b</var>)</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-ntz"><span class="msg">notarized</span></span><sub>HV</sub>(<var>h</var>, <var>b</var>′)))</span></span></div>
+<p>The <a class="term" href="model.html#def-honest-view">honest view</a> does not have <a class="term" href="model.html#def-notarization">notarizations</a> for two different <a class="term" href="model.html#def-block">blocks</a> of the height <span class="m"><var>h</var></span>, if neither block is the <a class="term" href="model.html#def-dummy-block">dummy block</a>.</p></div></div>
+
+<p class="spec">The Lean theorem has the premise that the state is <a class="term" href="model.html#def-reachable">reachable</a>, in place of <span class="m"><span class="op">□</span></span>.</p>
+
+<div class="paper"><p>C3 is Lemma 2 of the paper. The proof of the paper counts the signed votes: at most <span class="m"><var>n</var> + <var>f</var> &lt; 4<var>n</var>/3</span> exist, but two notarizations need <span class="m">4<var>n</var>/3</span>. The machine-checked proof picks an <a class="term" href="model.html#def-honest">honest</a> process in the two quorums, and <a class="sr" href="#c1d">C1 (d)</a> and <a class="sr" href="#c2a">C2 (a)</a> give its two votes.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>Two quorums have an honest process in common. <a class="back" href="model.html#config" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#c1d">C1 (d)</a>: each message of an honest process in the <a class="term" href="model.html#def-view">view</a> of an honest process was sent by its sender. <a class="back" href="#c1d" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="c3-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to assume
+<span class="hyp" id="c3-H1"><span class="hyp-name">H1:</span> <span class="m"><var>b</var> ≠ ⊥<sub><var>h</var></sub></span>,</span>
+<span class="hyp" id="c3-H2"><span class="hyp-name">H2:</span> <span class="m"><var>b</var>′ ≠ ⊥<sub><var>h</var></sub></span>,</span>
+<span class="hyp" id="c3-H3"><span class="hyp-name">H3:</span> <span class="m">HV</span> has a notarization for <span class="m"><var>b</var></span> with a quorum <span class="m"><var>Q</var></span>, and a notarization for <span class="m"><var>b</var>′</span> with a quorum <span class="m"><var>Q</var>′</span>,</span>
+and prove <span class="m"><var>b</var> = <var>b</var>′</span>.</div><div class="pf"><span class="pf-label">Proof:</span> The claim then follows by contradiction with <span class="m"><var>b</var> ≠ <var>b</var>′</span>.</div>
+</div></div>
+<div class="step" id="c3-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">Pick</span> an honest process <span class="m"><var>q</var> ∈ <var>Q</var> ∩ <var>Q</var>′</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By quorum intersection.</div>
+</div></div>
+<div class="step" id="c3-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="m"><var>q</var></span> sent <span class="m">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, <var>b</var>⟩</span> and <span class="m">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, <var>b</var>′⟩</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#c3-H3">H3</a> and <a class="sr" href="#c3-2">2</a>, the two votes are in the view of an honest process. By <a class="sr" href="#c3-2">2</a>, <span class="m"><var>q</var></span> is honest. Then <a class="sr" href="#c1d">C1 (d)</a> shows that <span class="m"><var>q</var></span> sent them.</div>
+</div></div>
+<div class="step" id="c3-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#c3-3">3</a> and <a class="sr" href="#c2a">C2 (a)</a>, with <a class="sr" href="#c3-H1">H1</a> and <a class="sr" href="#c3-H2">H2</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The claim excludes the dummy block. In one iteration, an honest process can vote for the block of the <a class="term" href="model.html#def-leader">leader</a> and for <span class="m">⊥<sub><var>h</var></sub></span>. Thus a block and <span class="m">⊥<sub><var>h</var></sub></span> can both have notarizations.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="c4">C4. No notarized dummy block at a finalized height</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-14" title="lemma3_noDummyNotarization, Safety/Notarization.lean:77">lean:14</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>h</var> :</span> <span class="mpart">finalized<sub>HV</sub>(<var>h</var>)</span> <span class="mpart">⇒</span> <span class="mpart">¬ <span class="k-ntz"><span class="msg">notarized</span></span><sub>HV</sub>(<var>h</var>, ⊥<sub><var>h</var></sub>))</span></span></div>
+<p>If the <a class="term" href="model.html#def-honest-view">honest view</a> has a <a class="term" href="model.html#def-finalization">finalization</a> for the height <span class="m"><var>h</var></span>, then it has no <a class="term" href="model.html#def-notarization">notarization</a> for the <a class="term" href="model.html#def-dummy-block">dummy block</a> <span class="m">⊥<sub><var>h</var></sub></span>.</p></div></div>
+
+<p class="spec">The Lean theorem has the premise that the state is <a class="term" href="model.html#def-reachable">reachable</a>, in place of <span class="m"><span class="op">□</span></span>.</p>
+
+<div class="paper"><p>C4 is Lemma 3 of the paper. The paper counts the signed messages, as in the proof of Lemma 2.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>Two quorums have an <a class="term" href="model.html#def-honest">honest</a> process in common. <a class="back" href="model.html#config" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#c1d">C1 (d)</a>: each message of an honest process in the <a class="term" href="model.html#def-view">view</a> of an honest process was sent by its sender. <a class="back" href="#c1d" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#c2b">C2 (b)</a>: a process does not send both a finalize vote for <span class="m"><var>h</var></span> and a vote for <span class="m">⊥<sub><var>h</var></sub></span>. <a class="back" href="#c2b" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="c4-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to assume
+<span class="hyp" id="c4-H1"><span class="hyp-name">H1:</span> <span class="m">HV</span> has a finalization for <span class="m"><var>h</var></span> with a quorum <span class="m"><var>Q</var></span>, and a notarization for <span class="m">⊥<sub><var>h</var></sub></span> with a quorum <span class="m"><var>Q</var>′</span>,</span>
+and prove a contradiction.</div></div></div>
+<div class="step" id="c4-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">Pick</span> an honest process <span class="m"><var>q</var> ∈ <var>Q</var> ∩ <var>Q</var>′</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By quorum intersection.</div>
+</div></div>
+<div class="step" id="c4-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="m"><var>q</var></span> sent <span class="m">⟨<span class="k-fin"><span class="msg">finalize</span></span>, <var>h</var>⟩</span> and <span class="m">⟨<span class="k-vote"><span class="msg">vote</span></span>, <var>h</var>, ⊥<sub><var>h</var></sub>⟩</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#c4-H1">H1</a> and <a class="sr" href="#c4-2">2</a>, the two messages are in the view of an honest process. By <a class="sr" href="#c4-2">2</a>, <span class="m"><var>q</var></span> is honest. Then <a class="sr" href="#c1d">C1 (d)</a> gives the <a class="term" href="model.html#def-step">step</a>.</div>
+</div></div>
+<div class="step" id="c4-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> <a class="sr" href="#c4-3">3</a> contradicts <a class="sr" href="#c2b">C2 (b)</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A finalization for <span class="m"><var>h</var></span> does not name a <a class="term" href="model.html#def-block">block</a>. C4 makes sure that it still fixes one block: the notarized blocks of height <span class="m"><var>h</var></span> are not <span class="m">⊥<sub><var>h</var></sub></span>, so by <a class="sr" href="#c3">C3</a> there is at most one.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="c5">C5. Consistency</h3>
+
+<p>C5 is the theorem of the plan, for the asynchronous model.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-1" title="theorem2_consistency, Safety/Consistency.lean:101">lean:1</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var>, <var>q</var> ∈ HP :</span> <span class="mpart">∀ <var>l</var> ∈ <var>outputs</var><sub><var>p</var></sub>,</span> <span class="mpart"><var>l</var>′ ∈ <var>outputs</var><sub><var>q</var></sub> :</span> <span class="mpart"><var>l</var> ⪯ <var>l</var>′</span> <span class="mpart">∨</span> <span class="mpart"><var>l</var>′ ⪯ <var>l</var>)</span></span></div>
+<p>Let <span class="m"><var>l</var></span> and <span class="m"><var>l</var>′</span> be two <a class="term" href="model.html#def-outputs">outputs</a> of <a class="term" href="model.html#def-honest">honest</a> processes. Then <span class="m"><var>l</var></span> is a <a class="term" href="#def-prefix">prefix</a> of <span class="m"><var>l</var>′</span>, or <span class="m"><var>l</var>′</span> is a prefix of <span class="m"><var>l</var></span>.</p></div></div>
+
+<p class="spec">The Lean theorem has the premise that the state is <a class="term" href="model.html#def-reachable">reachable</a>, in place of <span class="m"><span class="op">□</span></span>. Two helper theorems give the main <a class="term" href="model.html#def-step">steps</a> <span class="src-ref">[<a class="src-row" href="#src-15" title="finalized_prefix, Safety/Consistency.lean:73">lean:15</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-16" title="chain_prefix, Safety/Consistency.lean:44">lean:16</a>]</span>.</p>
+
+<div class="paper"><p>C5 is Theorem 2 of the paper. The paper uses the collision resistance of the hash function to show that two equal <a class="term" href="model.html#def-block">blocks</a> have equal parent blockchains. In the model, a block holds its parent blockchain, so this fact needs no assumption. The paper also shows that the block of height <span class="m"><var>h</var></span> of the longer blockchain has a <a class="term" href="model.html#def-notarization">notarization</a>: an honest process voted for its last block, and this implies the notarization. In the model, a <a class="term" href="model.html#def-notarized-blockchain">notarized blockchain</a> has a notarization for each block by definition.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>The outputs of <span class="m"><var>p</var></span> are the lists <span class="m">linearize(<var>c</var>)</span> for each <a class="term" href="model.html#def-finalized-blockchain">finalized blockchain</a> <span class="m"><var>c</var></span> in <span class="m"><span class="k-view"><var><a class="term" href="model.html#def-view">view</a></var><sub><var>p</var></sub></span></span>. A finalized blockchain is the <a class="term" href="model.html#def-genesis-block">genesis block</a> alone, or a notarized blockchain of height <span class="m"><var>h</var> ≥ 1</span> with a <a class="term" href="model.html#def-finalization">finalization</a> for <span class="m"><var>h</var></span>. <a class="back" href="model.html#views" aria-label="Go to the definition">↩</a></li><li>A block of height <span class="m"><var>i</var></span> other than <span class="m">⊥<sub><var>i</var></sub></span> holds its parent blockchain <span class="m"><var>b</var><sub>0</sub>, …, <var>b</var><sub><var>i</var>−1</sub></span>. <a class="back" href="model.html#blocks" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#c3">C3</a>: the <a class="term" href="model.html#def-honest-view">honest view</a> does not have notarizations for two different blocks of the height <span class="m"><var>h</var></span>, if neither block is the <a class="term" href="model.html#def-dummy-block">dummy block</a>. <a class="back" href="#c3" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof compares the two finalized blockchains of the outputs at the height of the shorter one. <a class="sr" href="#c4">C4</a> shows that the two blocks at this height are not dummy blocks, and <a class="sr" href="#c3">C3</a> shows that they are equal. The block holds its parent blockchain, so the shorter blockchain is a prefix of the longer one.</p>
+<div class="step" id="c5-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">Pick</span> finalized blockchains <span class="m"><var>c</var></span> in <span class="m"><span class="k-view"><var>view</var><sub><var>p</var></sub></span></span> and <span class="m"><var>c</var>′</span> in <span class="m"><span class="k-view"><var>view</var><sub><var>q</var></sub></span></span> with <span class="m"><var>l</var> = linearize(<var>c</var>)</span> and <span class="m"><var>l</var>′ = linearize(<var>c</var>′)</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By the definition of the outputs.</div>
+</div></div>
+<div class="step" id="c5-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><var>c</var></span> or <span class="m"><var>c</var>′</span> is the genesis block alone.</div><div class="pf"><span class="pf-label">Proof:</span> The genesis block has no transactions, so <span class="m"><var>l</var></span> or <span class="m"><var>l</var>′</span> is the empty list, which is a prefix of each list.</div>
+</div></div>
+<details class="step" id="c5-3" open><summary><span class="step-num">3.</span><span class="step-claim"><span class="kw">Case</span>: neither <span class="m"><var>c</var></span> nor <span class="m"><var>c</var>′</span> is the genesis block alone. The claim is symmetric in <span class="m"><var>p</var></span> and <span class="m"><var>q</var></span>, so assume that <span class="m"><var>c</var></span> is not longer than <span class="m"><var>c</var>′</span>. Let <span class="m"><var>c</var> = <var>b</var><sub>0</sub>, …, <var>b</var><sub><var>h</var></sub></span> and <span class="m"><var>c</var>′ = <var>b</var><sub>0</sub>, <var>b</var>′_1, …, <var>b</var>′_{<var>h</var>′}</span>, with <span class="m">1 ≤ <var>h</var> ≤ <var>h</var>′</span>.</span></summary><div class="step-sub"><div class="step" id="c5-3-1"><span class="step-num">3.1.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to prove that <span class="m"><var>c</var></span> is a prefix of <span class="m"><var>c</var>′</span>.</div><div class="pf"><span class="pf-label">Proof:</span> If <span class="m"><var>c</var></span> is a prefix of <span class="m"><var>c</var>′</span>, then <span class="m">linearize(<var>c</var>) ⪯ linearize(<var>c</var>′)</span>, because <span class="m">linearize</span> gives the transactions in the order of the blocks.</div>
+</div></div>
+<div class="step" id="c5-3-2"><span class="step-num">3.2.</span><div class="step-body"><div class="step-claim"><span class="m"><span class="k-ntz"><span class="msg">notarized</span></span><sub>HV</sub>(<var>h</var>, <var>b</var><sub><var>h</var></sub>)</span> and <span class="m"><span class="k-ntz"><span class="msg">notarized</span></span><sub>HV</sub>(<var>h</var>, <var>b</var>′_<var>h</var>)</span>.</div><div class="pf"><span class="pf-label">Proof:</span> The blockchains <span class="m"><var>c</var></span> and <span class="m"><var>c</var>′</span> are notarized in the views of <span class="m"><var>p</var></span> and <span class="m"><var>q</var></span>, and <span class="m"><var>h</var> ≤ <var>h</var>′</span>. Thus each of the two blocks has a notarization in a view of an honest process, which is a part of <span class="m">HV</span>.</div>
+</div></div>
+<div class="step" id="c5-3-3"><span class="step-num">3.3.</span><div class="step-body"><div class="step-claim"><span class="m"><var>b</var><sub><var>h</var></sub> ≠ ⊥<sub><var>h</var></sub></span> and <span class="m"><var>b</var>′_<var>h</var> ≠ ⊥<sub><var>h</var></sub></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The view of <span class="m"><var>p</var></span> has a finalization for <span class="m"><var>h</var></span>, because <span class="m"><var>c</var></span> is finalized. Thus <span class="m">HV</span> has it. By <a class="sr" href="#c4">C4</a>, <span class="m">HV</span> has no notarization for <span class="m">⊥<sub><var>h</var></sub></span>. Then <a class="sr" href="#c5-3-2">3.2</a> gives the two inequalities.</div>
+</div></div>
+<div class="step" id="c5-3-4"><span class="step-num">3.4.</span><div class="step-body"><div class="step-claim"><span class="m"><var>b</var><sub><var>h</var></sub> = <var>b</var>′_<var>h</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#c5-3-2">3.2</a>, <a class="sr" href="#c5-3-3">3.3</a>, and <a class="sr" href="#c3">C3</a>.</div>
+</div></div>
+<div class="step" id="c5-3-5"><span class="step-num">3.5.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#c5-3-3">3.3</a>, the block <span class="m"><var>b</var><sub><var>h</var></sub></span> is not a dummy block. Thus <span class="m"><var>b</var><sub><var>h</var></sub></span> holds the parent blockchain <span class="m"><var>b</var><sub>0</sub>, …, <var>b</var><sub><var>h</var>−1</sub></span> of <span class="m"><var>c</var></span>, and <span class="m"><var>b</var>′_<var>h</var></span> holds <span class="m"><var>b</var><sub>0</sub>, <var>b</var>′_1, …, <var>b</var>′_{<var>h</var>−1}</span> of <span class="m"><var>c</var>′</span>. By <a class="sr" href="#c5-3-4">3.4</a>, the two parent blockchains are equal. Thus <span class="m"><var>c</var></span> is the first <span class="m"><var>h</var> + 1</span> blocks of <span class="m"><var>c</var>′</span>, and <a class="sr" href="#c5-3-1">3.1</a> gives the goal.</div>
+</div></div>
+</div></details>
+<div class="step" id="c5-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> The cases <a class="sr" href="#c5-2">2</a> and <a class="sr" href="#c5-3">3</a> cover all the cases.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The dummy block has no parent. If <span class="m"><var>b</var><sub><var>h</var></sub></span> could be <span class="m">⊥<sub><var>h</var></sub></span>, two different blockchains could end with it, and the proof could not compare their parent blockchains. <a class="sr" href="#c4">C4</a> excludes this case, and the finalize vote is the reason why <a class="sr" href="#c4">C4</a> is true.</li><li>The proof compares the blockchains only at the height <span class="m"><var>h</var></span>. A finalization for <span class="m"><var>h</var></span> also fixes each block below <span class="m"><var>h</var></span>, because each block holds its parent blockchain.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="partB">Part B: consistency in the partially synchronous model</h2>
+
+<h3 id="c6">C6. The refinement</h3>
+
+<p>A <dfn id="def-refinement">refinement</dfn> is a map from the states of the partially synchronous model to the states of the asynchronous model. It sends each <a class="term" href="model.html#def-reachable">reachable</a> state to a reachable state. Here the map is <span class="m">async</span>, defined below. The state of the partially synchronous model has the variables of the asynchronous model and four variables of time. The <dfn id="def-asynchronous-part">asynchronous part</dfn> <span class="m">async(<var>s</var>)</span> of a state <span class="m"><var>s</var></span> of the partially synchronous model is <span class="m"><var>s</var></span> without <span class="m"><span class="k-model"><var>now</var></span></span>, <span class="m"><span class="k-model"><var>sentTime</var></span></span>, <span class="m"><span class="k-model"><var>timerExpiry</var></span></span>, and <span class="m"><span class="k-model"><var>enteredAt</var></span></span>.</p>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-17" title="reachable_toState, Refinement/PartialSyncToAsync.lean:67">lean:17</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">reachable<sub>PS</sub>(<var>s</var>)</span> <span class="mpart">⇒</span> <span class="mpart">reachable(async(<var>s</var>))</span></span></div>
+<p>The asynchronous part of each reachable state of the partially synchronous model is a reachable state of the asynchronous model.</p></div></div>
+
+<p class="spec">Here <span class="m">reachable<sub>PS</sub></span> is the reachable property of the partially synchronous model. A Lean theorem gives the <a class="term" href="model.html#def-step">step</a> of the induction <span class="src-ref">[<a class="src-row" href="#src-18" title="step_simulation, Refinement/PartialSyncToAsync.lean:45">lean:18</a>]</span>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>Each rule of the asynchronous model is a rule of the partially synchronous model with the same effect on the variables of the asynchronous model. FireTimer has one more condition. The new rule Tick adds 1 to <span class="m"><span class="k-model"><var>now</var></span></span>. <a class="back" href="model.html#tick" aria-label="Go to the definition">↩</a></li><li>In the initial state of the partially synchronous model, the variables of the asynchronous model have their initial values. <a class="back" href="model.html#time" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof is by induction on the steps. A step of a rule of the asynchronous model maps to a step of the same rule, and a Tick step maps to no change.</p>
+<div class="step" id="c6-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">The asynchronous part of an initial state is an initial state of the asynchronous model.</div><div class="pf"><span class="pf-label">Proof:</span> By the initial state of the partially synchronous model <span class="src-ref">[<a class="src-row" href="#src-19" title="init_toState, Refinement/PartialSyncToAsync.lean:41">lean:19</a>]</span>.</div>
+</div></div>
+<details class="step" id="c6-2" open><summary><span class="step-num">2.</span><span class="step-claim"><span class="kw">Assume</span>
+<span class="hyp" id="c6-H1"><span class="hyp-name">H1:</span> <span class="m">async(<var>s</var>)</span> is a reachable state of the asynchronous model,</span>
+<span class="hyp" id="c6-H2"><span class="hyp-name">H2:</span> a step of the partially synchronous model goes from <span class="m"><var>s</var></span> to <span class="m"><var>s</var>′</span>.</span>
+Prove that <span class="m">async(<var>s</var>′)</span> is a reachable state of the asynchronous model.</span></summary><div class="step-sub"><div class="step" id="c6-2-1"><span class="step-num">2.1.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: the step is a step of a rule of the asynchronous model.</div><div class="pf"><span class="pf-label">Proof:</span> The condition of this rule is true in <span class="m">async(<var>s</var>)</span>, because the partially synchronous model only adds a condition to FireTimer. The step has the same effect on the variables of the asynchronous model. Thus one step of the asynchronous model goes from <span class="m">async(<var>s</var>)</span> to <span class="m">async(<var>s</var>′)</span>, and <a class="sr" href="#c6-H1">H1</a> gives the goal.</div>
+</div></div>
+<div class="step" id="c6-2-2"><span class="step-num">2.2.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: the step is a Tick step.</div><div class="pf"><span class="pf-label">Proof:</span> Tick changes only <span class="m"><span class="k-model"><var>now</var></span></span>, so <span class="m">async(<var>s</var>′) = async(<var>s</var>)</span>. Then <a class="sr" href="#c6-H1">H1</a> gives the goal.</div>
+</div></div>
+<div class="step" id="c6-2-3"><span class="step-num">2.3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> The cases <a class="sr" href="#c6-2-1">2.1</a> and <a class="sr" href="#c6-2-2">2.2</a> cover the seven rules of the partially synchronous model.</div>
+</div></div>
+</div></details>
+<div class="step" id="c6-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#c6-1">1</a>, <a class="sr" href="#c6-2">2</a>, and induction on the number of steps.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>FireTimer has one more condition, and Tick changes only the clock. Thus the asynchronous part of each <a class="term" href="model.html#def-execution">execution</a> of the partially synchronous model is an execution of the asynchronous model. Thus each <a class="term" href="#def-invariant">invariant</a> of the asynchronous model that reads only its variables is also an invariant of the partially synchronous model.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="c7">C7. Consistency with a clock</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-20" title="partialSync_consistency, Refinement/PartialSyncConsistency.lean:46">lean:20</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var>, <var>q</var> ∈ HP :</span> <span class="mpart">∀ <var>l</var> ∈ <var>outputs</var><sub><var>p</var></sub>,</span> <span class="mpart"><var>l</var>′ ∈ <var>outputs</var><sub><var>q</var></sub> :</span> <span class="mpart"><var>l</var> ⪯ <var>l</var>′</span> <span class="mpart">∨</span> <span class="mpart"><var>l</var>′ ⪯ <var>l</var>)</span></span></div>
+<p>In each <a class="term" href="model.html#def-execution">execution</a> of the partially synchronous model, let <span class="m"><var>l</var></span> and <span class="m"><var>l</var>′</span> be two <a class="term" href="model.html#def-outputs">outputs</a> of <a class="term" href="model.html#def-honest">honest</a> processes. Then <span class="m"><var>l</var></span> is a <a class="term" href="#def-prefix">prefix</a> of <span class="m"><var>l</var>′</span>, or <span class="m"><var>l</var>′</span> is a prefix of <span class="m"><var>l</var></span>.</p></div></div>
+
+<p class="spec">The Lean theorem has the premise that the state of the partially synchronous model is <a class="term" href="model.html#def-reachable">reachable</a>, in place of <span class="m"><span class="op">□</span></span>. The claims <a class="sr" href="#c1d">C1 (d)</a>, <a class="sr" href="#c3">C3</a>, and <a class="sr" href="#c4">C4</a> also have versions for the partially synchronous model <span class="src-ref">[<a class="src-row" href="#src-21" title="partialSync_noForgery, Refinement/PartialSyncConsistency.lean:24">lean:21</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-22" title="partialSync_notarizedUnique, Refinement/PartialSyncConsistency.lean:30">lean:22</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-23" title="partialSync_noDummyNotarization, Refinement/PartialSyncConsistency.lean:38">lean:23</a>]</span>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#c5">C5</a>: for each output <span class="m"><var>l</var></span> of an honest process and each output <span class="m"><var>l</var>′</span> of an honest process, <span class="m"><var>l</var> ⪯ <var>l</var>′</span> or <span class="m"><var>l</var>′ ⪯ <var>l</var></span>. <a class="back" href="#c5" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="c7-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">Let</span> <span class="m"><var>s</var></span> be a reachable state of the partially synchronous model.</div></div></div>
+<div class="step" id="c7-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="m">async(<var>s</var>)</span> is a reachable state of the asynchronous model.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#c6">C6</a>.</div>
+</div></div>
+<div class="step" id="c7-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> The <a class="term" href="model.html#def-view">views</a> and the outputs of <span class="m"><var>s</var></span> are those of <span class="m">async(<var>s</var>)</span>, so <a class="sr" href="#c5">C5</a> for <span class="m">async(<var>s</var>)</span> gives the claim, by <a class="sr" href="#c7-2">2</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The theorem holds for each <span class="m"><var>δ</var></span>, <span class="m">Δ</span>, and GST with <span class="m"><var>δ</var> &lt; Δ</span>. <a class="sr" href="#c6">C6</a> deletes the clock, so the proof does not use the bound of the timer or the bound of the delivery.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="differences">Differences from the paper</h2>
+
+<table>
+<tr><th>Topic</th><th>The paper</th><th>The machine-checked proof</th></tr>
+<tr><td>Probability</td><td>Each lemma is true except with a negligible probability.</td><td>Each claim is true in each <a class="term" href="model.html#def-execution">execution</a>, because the signatures and the hash function are symbolic.</td></tr>
+<tr><td>Lemma 1</td><td>A reduction to the signature scheme.</td><td>An <a class="term" href="#def-inductive-invariant">inductive invariant</a> of the rules, <a class="sr" href="#c1">C1</a>.</td></tr>
+<tr><td>The votes of an <a class="term" href="model.html#def-honest">honest</a> process</td><td>"By the construction of the protocol".</td><td>An inductive invariant, <a class="sr" href="#c2">C2</a>.</td></tr>
+<tr><td>Lemmas 2 and 3</td><td>A count of the signed votes: at most <span class="m"><var>n</var> + <var>f</var> &lt; 4<var>n</var>/3</span> exist, but two quorums need <span class="m">4<var>n</var>/3</span>.</td><td>An honest process in two quorums. <a class="sr" href="#c1">C1</a> and <a class="sr" href="#c2">C2</a> give its votes, in <a class="sr" href="#c3">C3</a> and <a class="sr" href="#c4">C4</a>.</td></tr>
+<tr><td>Parent blockchains in Theorem 2</td><td>The collision resistance of the hash function.</td><td>A <a class="term" href="model.html#def-block">block</a> holds its parent blockchain.</td></tr>
+<tr><td>The model with a clock</td><td>One model.</td><td><a class="sr" href="#c6">C6</a> and <a class="sr" href="#c7">C7</a> transfer the theorem to the partially synchronous model.</td></tr>
+</table>
+
+<h2 id="appendix">Appendix: names in the Lean files</h2>
+
+<div class="table-wrap"><table class="appx"><thead><tr><th>Reference</th><th>Part of this document</th><th>Lean name</th><th>Definition</th></tr></thead><tbody><tr id="src-1"><td class="src-n">lean:1</td><td class="grp" rowspan="1"><a href="#plan">The theorem and the plan of the proof</a></td><td><code>theorem2_consistency</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Consistency.lean#L101">Safety/Consistency.lean:101</a>]</span></td></tr><tr id="src-2"><td class="src-n">lean:2</td><td class="grp" rowspan="2"><a href="#terms">Invariants and the honest view</a></td><td><code>honestView</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Notarization.lean#L25">Safety/Notarization.lean:25</a>]</span></td></tr><tr id="src-3"><td class="src-n">lean:3</td><td><code>inner</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Core/Types.lean#L159">Core/Types.lean:159</a>]</span></td></tr><tr id="src-4"><td class="src-n">lean:4</td><td class="grp" rowspan="5"><a href="#c1">C1. No forgery</a></td><td><code>sent_honest</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Pool.lean#L213">Safety/Pool.lean:213</a>]</span></td></tr><tr id="src-5"><td class="src-n">lean:5</td><td><code>sent_mem_view</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Pool.lean#L218">Safety/Pool.lean:218</a>]</span></td></tr><tr id="src-6"><td class="src-n">lean:6</td><td><code>PoolInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Pool.lean#L26">Safety/Pool.lean:26</a>]</span></td></tr><tr id="src-7"><td class="src-n">lean:7</td><td><code>lemma1_noForgery</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Pool.lean#L287">Safety/Pool.lean:287</a>]</span></td></tr><tr id="src-8"><td class="src-n">lean:8</td><td><code>poolInv_of_reachable</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Pool.lean#L205">Safety/Pool.lean:205</a>]</span></td></tr><tr id="src-9"><td class="src-n">lean:9</td><td class="grp" rowspan="4"><a href="#c2">C2. The votes of an honest process</a></td><td><code>vote_unique</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Votes.lean#L360">Safety/Votes.lean:360</a>]</span></td></tr><tr id="src-10"><td class="src-n">lean:10</td><td><code>finalize_dummy_excl</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Votes.lean#L366">Safety/Votes.lean:366</a>]</span></td></tr><tr id="src-11"><td class="src-n">lean:11</td><td><code>VoteInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Votes.lean#L29">Safety/Votes.lean:29</a>]</span></td></tr><tr id="src-12"><td class="src-n">lean:12</td><td><code>voteInv_of_reachable</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Votes.lean#L351">Safety/Votes.lean:351</a>]</span></td></tr><tr id="src-13"><td class="src-n">lean:13</td><td class="grp" rowspan="1"><a href="#c3">C3. One notarized block at each height</a></td><td><code>lemma2_notarizedUnique</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Notarization.lean#L66">Safety/Notarization.lean:66</a>]</span></td></tr><tr id="src-14"><td class="src-n">lean:14</td><td class="grp" rowspan="1"><a href="#c4">C4. No notarized dummy block at a finalized height</a></td><td><code>lemma3_noDummyNotarization</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Notarization.lean#L77">Safety/Notarization.lean:77</a>]</span></td></tr><tr id="src-15"><td class="src-n">lean:15</td><td class="grp" rowspan="2"><a href="#c5">C5. Consistency</a></td><td><code>finalized_prefix</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Consistency.lean#L73">Safety/Consistency.lean:73</a>]</span></td></tr><tr id="src-16"><td class="src-n">lean:16</td><td><code>chain_prefix</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Safety/Consistency.lean#L44">Safety/Consistency.lean:44</a>]</span></td></tr><tr id="src-17"><td class="src-n">lean:17</td><td class="grp" rowspan="3"><a href="#c6">C6. The refinement</a></td><td><code>reachable_toState</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Refinement/PartialSyncToAsync.lean#L67">Refinement/PartialSyncToAsync.lean:67</a>]</span></td></tr><tr id="src-18"><td class="src-n">lean:18</td><td><code>step_simulation</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Refinement/PartialSyncToAsync.lean#L45">Refinement/PartialSyncToAsync.lean:45</a>]</span></td></tr><tr id="src-19"><td class="src-n">lean:19</td><td><code>init_toState</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Refinement/PartialSyncToAsync.lean#L41">Refinement/PartialSyncToAsync.lean:41</a>]</span></td></tr><tr id="src-20"><td class="src-n">lean:20</td><td class="grp" rowspan="4"><a href="#c7">C7. Consistency with a clock</a></td><td><code>partialSync_consistency</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Refinement/PartialSyncConsistency.lean#L46">Refinement/PartialSyncConsistency.lean:46</a>]</span></td></tr><tr id="src-21"><td class="src-n">lean:21</td><td><code>partialSync_noForgery</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Refinement/PartialSyncConsistency.lean#L24">Refinement/PartialSyncConsistency.lean:24</a>]</span></td></tr><tr id="src-22"><td class="src-n">lean:22</td><td><code>partialSync_notarizedUnique</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Refinement/PartialSyncConsistency.lean#L30">Refinement/PartialSyncConsistency.lean:30</a>]</span></td></tr><tr id="src-23"><td class="src-n">lean:23</td><td><code>partialSync_noDummyNotarization</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/simplex/lean/Refinement/PartialSyncConsistency.lean#L38">Refinement/PartialSyncConsistency.lean:38</a>]</span></td></tr></tbody></table></div>
+
+</main>
+<footer>The links go to the Lean files in <a href="https://github.com/hvanz/consensus-proofs/tree/main/simplex/lean">simplex/lean</a> on the branch main. A script made this document from its source file in <code>gen/src/</code>.</footer>
+</body>
+</html>

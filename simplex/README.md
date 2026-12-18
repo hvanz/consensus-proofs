@@ -7,7 +7,9 @@ The work follows the NSF version of the paper, and it uses its numbering: Lemmas
 ## Contents
 
 - `lean/`: the Lean 4 specification and proofs, with no Mathlib.
+  `lean/docs/explain/` has documents that explain the Lean proofs.
 - `tla/`: the TLA+ specification, the TLC models and the TLAPS proofs.
+  `tla/docs/explain/` has documents that explain the TLA+ proofs.
 
 ## Model
 
