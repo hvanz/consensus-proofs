@@ -262,7 +262,7 @@ The machine-checked proofs in TLAPS use the same structure.
   * "It suffices to assume H and prove G", or "It suffices to prove G". The goal of the rest of the level becomes G. The proof of the step shows that G gives the earlier goal.
   * "Assume H. Prove G." The assumption H holds only in the proof of this step.
   * "Case: F." It means "Assume F. Prove the goal." The Q.E.D. step shows that the cases cover all possibilities.
-  * "Pick x with P(x)." The proof of the step shows that such an x exists.
+  * "Pick x with P(x)." The proof of the step shows that a value x with P(x) exists.
   * "Let x be e." A definition for the rest of the level. It has no proof.
   * Any other claim is a simple fact.
   Start a proof by contradiction with "It suffices to assume ¬F and prove a contradiction".

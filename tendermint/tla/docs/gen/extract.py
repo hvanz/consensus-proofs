@@ -85,6 +85,23 @@ def comment_above(lines, i):
     return "\n\n".join(res).strip()
 
 MODS = {}
+def trim_trailing_comments(text):
+    """Delete the blank lines, the \\* comments and the (* *) comments at the end of a statement."""
+    while True:
+        text = text.rstrip()
+        last = text.rsplit("\n", 1)[-1]
+        if last.strip().startswith("\\*"):
+            text = text[:len(text) - len(last)]
+            continue
+        if text.endswith("*)"):
+            start = text.rfind("(*")
+            line_start = text.rfind("\n", 0, start) + 1
+            if start >= 0 and not text[line_start:start].strip():
+                text = text[:line_start]
+                continue
+        return text
+
+
 def load(path, lib=False):
     mod = os.path.basename(path)[:-4]
     raw = open(path).read()
@@ -107,11 +124,7 @@ def load(path, lib=False):
         if ps is None:
             stmt_end_line = src.count("\n", 0, nxt)
         stmt = "\n".join(rawlines[line0:max(stmt_end_line, line0 + 1)]).rstrip()
-        if ps is None:  # ASSUME or proofless: trim trailing blank and comment lines
-            sl = stmt.split("\n")
-            while sl and (not sl[-1].strip() or sl[-1].strip().startswith("\\*")):
-                sl.pop()
-            stmt = "\n".join(sl)
+        stmt = trim_trailing_comments(stmt)
         units.append(dict(name=name, kind=kind, mod=mod, line=line0 + 1, end=src.count("\n", 0, nxt), body=body, stmt=stmt,
                           comment=comment_above(rawlines, line0), lib=lib,
                           omitted=bool(re.search(r"\bOMITTED\b", body))))

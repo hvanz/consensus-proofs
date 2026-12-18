@@ -5,8 +5,10 @@ This document maps the Lean chain onto the TLA+ specifications in
 open. `explain/agreement-proof.html` describes the proof route.
 
 The Lean comments describe the Lean code only, and they do not name TLA+. This
-document gives the TLA+ counterpart of each Lean declaration. It also lists
-each deviation: a place where the Lean text says something that the TLA+ text
+document gives the TLA+ counterpart of each principal Lean declaration. The
+helper modules `Prelude/Compat.lean`, `Prelude/Set.lean`, `Prelude/Update.lean`
+and `Prelude/Weight.lean` hold only general definitions and lemmas, so they have
+no section. The document also lists each deviation: a place where the Lean text says something that the TLA+ text
 does not, or the other way round. The deviations have one number each, across
 the full document. Check this list when you review the port.
 

@@ -44,8 +44,8 @@ Some copies are changed: the links in the documents, the paths in the scripts, a
 
 | Directory | Source commit |
 |---|---|
-| `tendermint/tla/docs/` | `dff40d8` |
-| `tendermint/lean/` | `c9b7ddf` |
+| `tendermint/tla/docs/` | `29eeee6` |
+| `tendermint/lean/` | `0554bbd` |
 | `simplex/` | `90cc622`, and the documents from the same work tree |
 | `fast-tendermint/tla/` | `04e92da` |
 | `skill/` | `e1e2b47` |

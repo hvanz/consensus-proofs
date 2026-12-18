@@ -10,12 +10,16 @@ It does not refer to one of these proofs.
 - There are `n = 3f + 1` processes, and at most `f` of them are faulty.
   A quorum has `2f + 1` processes, so the correct processes alone make a quorum.
 - Before the global stabilization time (GST), the network can delay messages for any time.
-  After GST, a message that a correct process sends or receives reaches each correct process within `Δ`.
+  If a correct process sends or receives a message at time `t`, each correct process receives it by `max(t, GST) + Δ`.
+- The argument assumes that `Δ > 0`.
+  With `Δ = 0`, a faulty process that sends a new message after each delivery can stop the clock, and no timeout expires.
 - The timeout of each step grows with the round: `timeoutX(r) = initTimeoutX + r · timeoutDelta`.
   The argument assumes that `initTimeoutX > 0` and `timeoutDelta > 0`.
 - The argument assumes that each correct process is the proposer of a round above each bound.
   A faulty proposer can stay silent, so one correct proposer round is not sufficient.
 - A correct process that can do a step eventually does it.
+- Time does not advance while a correct process can do a step (maximal progress).
+  Thus a correct process acts on a message or a timeout at the time when it occurs.
 
 ## The argument in five steps
 
@@ -35,8 +39,11 @@ Thus the correct processes reach rounds above each bound, and these rounds start
 A round `r` is good when these conditions are true at the time `t` when the first correct process enters `r`:
 
 - `t ≥ GST + timeoutPrecommit(r - 1)`.
-  Then the first process received the precommits that ended round `r - 1` after GST.
-  Thus each correct process enters `r` within `Δ` after `t`.
+  Let `T = t - timeoutPrecommit(r - 1)`, so `T ≥ GST`.
+  The first process started its precommit timer of round `r - 1` at `T`, when it had `2f + 1` precommits of that round.
+  These precommits reach each correct process by `T + Δ`, also when they were sent before GST.
+  Thus by `T + Δ`, each correct process starts that timer or is in a higher round.
+  Each correct process then enters `r` within `Δ` after `t`.
 - The proposer of `r` is correct.
 - The valid round of the proposer is at or above the lock round of each correct process.
 - Each timeout of round `r` is longer than `2Δ`.

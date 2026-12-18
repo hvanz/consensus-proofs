@@ -25,8 +25,7 @@ if len(sys.argv) < 2:
                           env=dict(os.environ, BUILD_CHILD="1")).returncode:
             sys.exit(1)
     import ste  # noqa: E402
-    ste.main()
-    sys.exit(0)
+    sys.exit(ste.main())
 PAGE = sys.argv[1]
 CFG = PAGES[PAGE]
 C = importlib.import_module(CFG["content"])
@@ -688,4 +687,4 @@ open(OUT, "w").write(page)
 print("wrote", OUT, f"{len(page) / 1e6:.2f} MB", counts, file=sys.stderr)
 if os.environ.get("BUILD_CHILD") != "1":
     import ste  # noqa: E402
-    ste.main()
+    sys.exit(ste.main())
