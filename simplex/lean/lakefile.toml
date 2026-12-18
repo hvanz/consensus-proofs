@@ -1,0 +1,13 @@
+name = "simplex"
+defaultTargets = ["SimplexLean"]
+
+# The modules are in one directory for each part of the work, at the root of
+# the package. `X.+` is each module under `X/`. `SimplexLean.lean` is the root
+# module.
+[[lean_lib]]
+name = "SimplexLean"
+globs = ["SimplexLean", "Prelude.+", "Core.+", "Async.+", "PartialSync.+", "Refinement.+", "Safety.+", "Liveness.+", "Probability.+"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
