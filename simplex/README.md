@@ -110,7 +110,8 @@ The formal statements below have fewer hypotheses than the paper, so they are st
 
 1. **Theorem 4b has a smaller bound.**
    The bound is (m−k+1)·(f/n)^k, and the bound of the paper is (m−k+1)/2^k.
-2. **Two steps stay on paper** (design, Section 4.5).
+2. **Three steps stay on paper.** Section 4.5 of the design gives the last two steps.
+   The step from a count of leader schedules to a probability is not in the Lean files.
    The step of Theorem 4 to ω(log λ) uses the security parameter λ.
    The limit m → ∞ of Theorem 5 needs measure theory, so it needs Mathlib.
 3. **The eventual forms need a non-Zeno hypothesis** (design, Sections 4.3 and 6.2).
