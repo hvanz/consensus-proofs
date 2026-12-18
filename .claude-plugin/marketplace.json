@@ -1,0 +1,11 @@
+{
+  "name": "consensus-proofs",
+  "owner": { "name": "hvanz" },
+  "plugins": [
+    {
+      "name": "formal-proof-for-humans",
+      "source": "./skill",
+      "description": "Make documents that explain a machine-checked proof to readers who do not know the proof language."
+    }
+  ]
+}

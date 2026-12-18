@@ -1,0 +1,31 @@
+#!/bin/sh
+# Pre-commit hook for the documents. It runs only when the commit changes a
+# file in the folder of the documents, the parent folder of this file.
+# README.md gives the commands that install it. They work also in a
+# repository with several worktrees.
+real=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$0")
+top=$(git rev-parse --show-toplevel)
+dir=$(python3 -c 'import os, sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' \
+    "$(dirname "$(dirname "$real")")" "$top")
+case $dir in
+    .) prefix="" ;;
+    *) prefix="$dir/" ;;
+esac
+git diff --cached --name-only | grep -q "^$prefix" || exit 0
+
+# The check reads the files on disk. Thus the files on disk must be the staged files.
+if ! git -C "$top" diff --quiet -- "${prefix:-.}"; then
+    echo "pre-commit: ${prefix:-the repository} has changes that are not staged. Stage them or stash them first."
+    exit 1
+fi
+
+if ! out=$(python3 "$top/${prefix}gen/build.py" --check 2>&1); then
+    printf '%s\n' "$out" | tail -25
+    echo "pre-commit: the check of the documents failed."
+    exit 1
+fi
+if ! git -C "$top" diff --quiet -- "${prefix}*.html"; then
+    echo "pre-commit: the built documents differ from the staged documents."
+    echo "Stage them with: git add ${prefix}*.html"
+    exit 1
+fi

@@ -1,0 +1,103 @@
+
+<p class="lead">This document explains the machine-checked proof that the sender never receives more ACK messages than it sent DATA messages. It uses the notation and the rules of the model document.</p>
+
+<toc/>
+
+<h2 id="plan">The theorem and the plan of the proof</h2>
+
+<p>The proof has three claims. C1 and C2 are inductive invariants, and C3 follows from them.</p>
+
+<fig name="proof_claims">This figure shows the claims of the proof. An arrow goes from a claim to each claim whose proof uses it. C3 is the theorem.</fig>
+
+<h3 id="terms">Invariants</h3>
+
+<p>An <dfn>invariant</dfn> is a property of states that is true in each reachable state. An <dfn>inductive invariant</dfn> is a property with two conditions. It is true in the initial state, and each step keeps it: if it is true before a step, then it is true after the step. By induction on the number of steps, an inductive invariant is an invariant.</p>
+
+<p>A formula <m>□ P</m> says that <m>P</m> is true in each reachable state. The usual name of <m>□</m> is "always".</p>
+
+<h2 id="claims">The claims</h2>
+
+<h3 id="c1">C1. Received DATA was sent</h3>
+
+<stmt label="Claim">
+<mb>□ (rcvd ≤ sent)</mb><src name="Channel.rcvd_le_sent"/>
+<p>In each reachable state, the receiver received at most as many DATA messages as the sender sent.</p>
+</stmt>
+
+<reminder>
+<li ref="model.html#L5">The rule Receive needs <m>rcvd &lt; sent</m>, and it adds 1 to <m>rcvd</m>.</li>
+<li ref="model.html#L3">The rule Send adds 1 to <m>sent</m>. The rule Ack changes only <m>acked</m>.</li>
+</reminder>
+
+<proof>
+<sketch>The proof is by induction on the number of steps. The claim is true in the initial state, and each of the three rules keeps it.</sketch>
+<step n="1"><m>rcvd ≤ sent</m> is true in the initial state.
+<pf>Both counters are 0 in the initial state, at <pl>line 2</pl>.</pf>
+</step>
+<step n="2">Assume <hyp n="H1"><m>rcvd ≤ sent</m> in the state before a step.</hyp> Prove <m>rcvd′ ≤ sent′</m> in the state after the step.
+<step n="2.1">Case: the step uses the rule Send.
+<pf>The rule adds 1 to <m>sent</m> and keeps <m>rcvd</m>. By <sr>H1</sr>, <m>rcvd′ = rcvd ≤ sent &lt; sent′</m>.</pf>
+</step>
+<step n="2.2">Case: the step uses the rule Receive.
+<pf>The rule needs <m>rcvd &lt; sent</m>, so <m>rcvd + 1 ≤ sent</m>. It adds 1 to <m>rcvd</m> and keeps <m>sent</m>, so <m>rcvd′ = rcvd + 1 ≤ sent′</m>.</pf>
+</step>
+<step n="2.3">Case: the step uses the rule Ack.
+<pf>The rule changes only <m>acked</m>, so the claim follows from <sr>H1</sr>.</pf>
+</step>
+<step n="2.4">Q.E.D.
+<pf>By <sr>2.1</sr>, <sr>2.2</sr>, and <sr>2.3</sr>, because each step uses one of the three rules.</pf>
+</step>
+</step>
+<step n="3">Q.E.D.
+<pf>By <sr>1</sr> and <sr>2</sr>, <m>rcvd ≤ sent</m> is an inductive invariant, so it is true in each reachable state.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The condition of the rule Receive is necessary. Without it, the receiver could receive a DATA message that the sender did not send yet, and C1 would be false.</li>
+<li>C1 is an inductive invariant alone: the proof of each case uses only C1 in the state before the step.</li>
+</insight>
+
+<h3 id="c2">C2. Each ACK was for received DATA</h3>
+
+<stmt label="Claim">
+<mb>□ (acked ≤ rcvd)</mb><src name="Channel.acked_le_rcvd"/>
+<p>In each reachable state, the sender received at most as many ACK messages as the receiver received DATA messages.</p>
+</stmt>
+
+<proof>The proof is by induction on the number of steps, and both counters are 0 in the initial state. The rule Ack needs <m>acked &lt; rcvd</m> before it adds 1 to <m>acked</m>, the rule Receive adds 1 to <m>rcvd</m>, and the rule Send changes neither counter.</proof>
+
+<h3 id="c3">C3. Each ACK was for sent DATA</h3>
+
+<stmt label="Claim">
+<mb>□ (acked ≤ sent)</mb><src name="Channel.acked_le_sent"/>
+<p>In each reachable state, the sender received at most as many ACK messages as it sent DATA messages.</p>
+</stmt>
+
+<p class="spec">The Lean theorem has the premise <code>Reachable s</code> for a state <code>s</code>, in place of the operator <m>□</m> of the formula.</p>
+
+<repair title="fewer, or at most as many">
+<p>The informal description in the Lean file says that the receiver always received fewer messages than the sender sent. This statement is false in the initial state, where both counters are 0. C1 and C3 give the repaired statement, with "at most as many".</p>
+</repair>
+
+<div class="paper">
+<p>The informal description states only the claim about the DATA messages. The machine-checked proof also gives C2 and C3, about the ACK messages.</p>
+</div>
+
+<reminder>
+<li ref="#c1">C1: in each reachable state, <m>rcvd ≤ sent</m>.</li>
+</reminder>
+
+<proof>By C2 and C1, <m>acked ≤ rcvd ≤ sent</m> in each reachable state.</proof>
+
+<insight>
+<li>C3 needs both invariants. By C2, the number of received DATA messages is an upper limit for the number of ACK messages. By C1, the number of sent DATA messages is an upper limit for the number of received DATA messages.</li>
+</insight>
+
+<h2 id="trust">What the machine checked</h2>
+
+<p>Lean 4 checked the three theorems, and they depend on no axioms. The model has one sender, one receiver, and a channel that delivers the messages in order.</p>
+
+<h2 id="appendix">Appendix: names in the Lean files</h2>
+
+<appendix/>

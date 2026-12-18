@@ -1,0 +1,7 @@
+{
+  "name": "formal-proof-for-humans",
+  "version": "0.1.0",
+  "description": "Make documents that explain a machine-checked proof to readers who do not know the proof language.",
+  "author": { "name": "hvanz" },
+  "license": "Apache-2.0"
+}

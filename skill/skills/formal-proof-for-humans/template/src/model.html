@@ -1,0 +1,58 @@
+
+<p class="lead">This document gives the model of a channel with acknowledgments. A sender sends DATA messages to a receiver, and the receiver acknowledges each DATA message with an ACK message. The proof document shows that the sender never receives more ACK messages than it sent DATA messages.</p>
+
+<toc/>
+
+<h2 id="state">The state</h2>
+
+<p>The model has one sender and one receiver. Its state has three counters <src name="Channel.State"/>:</p>
+
+<ul class="defs colored">
+<li><m>sent</m> is the number of DATA messages that the sender sent <src name="State.sent"/>.</li>
+<li><m>rcvd</m> is the number of DATA messages that the receiver received.</li>
+<li><m>acked</m> is the number of ACK messages that the sender received.</li>
+</ul>
+
+<p>In the initial state, each counter is 0 <src name="Channel.init"/>.</p>
+
+<h2 id="rules">The transition rules</h2>
+
+<p>A <dfn>transition rule</dfn> is a condition with an effect on the state, and a <dfn>step</dfn> is one use of a rule. The model has three rules <src name="Channel.Step"/>. The table gives them as pseudo-code, with a number for each line.</p>
+
+<pseudo>
+1 | Initialization:
+2 |   sent ← 0;   rcvd ← 0;   acked ← 0
+3–4 | upon request do
+    |   sent ← sent + 1;   send ⟨DATA, sent⟩
+5–6 | upon ⟨DATA, k⟩ with k = rcvd + 1 do
+    |   rcvd ← k;   send ⟨ACK, k⟩
+7–8 | upon ⟨ACK, k⟩ with k = acked + 1 do
+    |   acked ← k
+</pseudo>
+
+<ul class="rules">
+<li>The rule Send, at <pl>lines 3 and 4</pl>, sends the next DATA message <src name="Channel.Step.send"/>.</li>
+<li>The rule Receive, at <pl>lines 5 and 6</pl>, receives the next DATA message and sends its ACK message <src name="Channel.Step.receive"/>. It needs <m>rcvd &lt; sent</m>, because the DATA message with the number <m>rcvd + 1</m> exists only after the sender sent it.</li>
+<li>The rule Ack, at <pl>lines 7 and 8</pl>, receives the next ACK message <src name="Channel.Step.ack"/>. It needs <m>acked &lt; rcvd</m>, for the same reason.</li>
+</ul>
+
+<note title="Messages and counters">
+<p>The model has no set of messages, because the channel delivers the messages in order. Thus the <tip text="The DATA message with the number <m>k</m> was sent if and only if <m>k ≤ sent</m>. The reason is that the sender gives its messages the numbers 1, 2, 3, and so on.">counters are sufficient</tip>.</p>
+</note>
+
+<h2 id="runs">Executions</h2>
+
+<p>An <dfn>execution</dfn> is a sequence of states that starts in the initial state. Each state after the first one comes from the state before it by a step. Figure 1 shows one execution.</p>
+
+<fig name="channel_run">This figure shows one execution, with four events. At event 1, the sender sends <m>⟨DATA, 1⟩</m>, so <m>sent = 1</m>. At event 2, the receiver receives this message and sends <m>⟨ACK, 1⟩</m>, so <m>rcvd = 1</m>. At event 3, the sender sends <m>⟨DATA, 2⟩</m>, and this message is in transit at the end of the execution. At event 4, the sender receives <m>⟨ACK, 1⟩</m>, so <m>acked = 1</m>.</fig>
+
+<p>The claims of the proof are about the states that an execution can contain. Such a state is a <dfn>reachable</dfn> state <src name="Channel.Reachable"/>.</p>
+
+<stmt label="Definition" name="Reachable state">
+<mb>reachable(σ)   ⇔   σ = init   ∨   ∃ τ : reachable(τ) ∧ step(τ, σ)</mb>
+<p>A state <m>σ</m> is reachable if it is the initial state, or if one step goes to it from a reachable state.</p>
+</stmt>
+
+<h2 id="appendix">Appendix: names in the Lean files</h2>
+
+<appendix/>
