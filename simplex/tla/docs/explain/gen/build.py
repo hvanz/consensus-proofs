@@ -1791,9 +1791,14 @@ def main():
     titles = {slug: title for slug, title, _ in DOCUMENTS}
     wanted = args.docs or [slug for slug in titles if (SRC / f"{slug}.html").exists()]
     # A first pass finds the ids of each document, so that a claim of another document gets a link.
-    ctx["doc_ids"] = {slug: set(re.findall(r'\bid="([^"]+)"', Document(slug, titles[slug], ctx).render(
-                          (SRC / f"{slug}.html").read_text())))
-                      for slug in titles if (SRC / f"{slug}.html").exists()}
+    ctx["doc_ids"] = {}
+    for slug in titles:
+        if (SRC / f"{slug}.html").exists():
+            try:
+                text = Document(slug, titles[slug], ctx).render((SRC / f"{slug}.html").read_text())
+            except BuildError:
+                continue  # A draft with an error gets no links from the other documents.
+            ctx["doc_ids"][slug] = set(re.findall(r'\bid="([^"]+)"', text))
     for slug in wanted:
         if slug not in titles:
             raise BuildError(f"unknown document {slug}; add it to DOCUMENTS in project.py")
