@@ -26,12 +26,19 @@ The value `worktree` reads the files on disk, for a draft.
 * `diagrams.py` draws the SVG figures. Each figure is one function. `CLAIM_GRAPHS` holds the arrows of the claim figures.
 * `figcheck.py` finds the labels of the figures that a line, a mark, or another label crosses. It opens the built documents in headless Chrome. The check runs it.
 * `shot.py` makes a screenshot or a PDF of one part of a built document, for a visual check. `--select CSS` shows only the matches, and `--theme both` writes a light and a dark screenshot in one run. `--each` writes one screenshot for each figure into a folder, for example `python3 gen/shot.py proof /tmp/figs --each`.
-* `pre-commit` is a git hook that runs the check when a commit changes the documents. It also stops a commit whose built documents are not staged. Install it with the commands below, from the root of the repository, with the path of the documents for DOCS. The installed hook runs `gen/pre-commit` only in a checkout that has it, so the other worktrees of the repository keep their commits. If the repository already has a pre-commit hook, add the last two lines of the script to that hook.
+* `pre-commit` is a git hook that runs the check when a commit changes the documents. It also stops a commit whose built documents are not staged. Install it with the commands below, from the root of the repository, with the path of the documents for DOCS. The installed hook runs `gen/pre-commit` only in a checkout that has it, so the other worktrees of the repository keep their commits.
 
   ```sh
   hook="$(git rev-parse --git-common-dir)/hooks/pre-commit"
   printf '%s\n' '#!/bin/sh' 'docs="$(git rev-parse --show-toplevel)/DOCS/gen/pre-commit"' \
       '[ -x "$docs" ] || exit 0' 'exec "$docs"' > "$hook" && chmod +x "$hook"
+  ```
+
+  If the repository already has a pre-commit hook, add these two lines to that hook. They let the rest of the hook run.
+
+  ```sh
+  docs="$(git rev-parse --show-toplevel)/DOCS/gen/pre-commit"
+  if [ -x "$docs" ]; then "$docs" || exit 1; fi
   ```
 * `STYLE.md` gives the rules of the domain. RULES.md of the skill gives the general rules.
 * `style.css` gives the style of the documents, with a light theme and a dark theme.
