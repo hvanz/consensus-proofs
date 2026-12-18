@@ -1,0 +1,589 @@
+<p class="lead">This document explains the machine-checked proof of agreement: no two correct processes decide different values. It uses the notation and the model of the <a href="protocol-and-model.html">protocol document</a>.</p>
+
+<toc/>
+
+<h2 id="plan">The theorem and the plan of the proof</h2>
+
+<stmt label="Theorem">
+<mb>□ (∀ p, q ∈ CP :   decision_p ≠ nil   ∧ decision_q ≠ nil   ⇒   decision_p = decision_q)</mb><tla name="AgreementInv" file="TendermintPartialSyncRefinement.tla"/>
+<p>In each execution of the full model, no two correct processes decide different values.</p>
+</stmt>
+
+<reminder>
+<li ref="protocol-and-model.html#faults">The full model has <m>n = 3f + 1</m> processes, and at most <m>f</m> of them are faulty. A faulty process can send any message with its own name as the sender.</li>
+<li ref="protocol-and-model.html#notation"><m>prevoteQuorum(r, v)</m> is true if <m>2f + 1</m> or more processes sent <m>⟨PREVOTE, r, v⟩</m>. <m>precommitQuorum(r, v)</m> is the same for precommits.</li>
+<li ref="protocol-and-model.html#delivery">Each correct process acts on the messages that it received. Before GST, a message can wait without a bound.</li>
+</reminder>
+
+<p>The proof does not reason about the full model directly. Instead, it uses four models of Tendermint, and each model adds details to the model above it:</p>
+
+<ol>
+<li>The <dfn>voting core</dfn> keeps only the sent messages, the locks, and the decisions <tla name="Spec" file="TendermintVoting.tla"/>. All its processes are correct.</li>
+<li>The <dfn>operational model</dfn> adds the round, the step, and the valid value of each process <tla name="Spec" file="TendermintOperational.tla"/>. All its processes are correct, and it has no timers.</li>
+<li>The <dfn>Byzantine model</dfn> adds faulty processes and the proposer of each round <tla name="Spec" file="TendermintByzantine.tla"/>. Like the models above it, it <tip text="The voting core, the operational model, and this model have a set of quorums as a parameter, with assumed facts about it. The full model makes the quorums the sets of <m>2f + 1</m> or more processes.">does not count processes</tip>.</li>
+<li>The <dfn>full model</dfn> adds received messages, delivery, the clock, the timers, and fairness <tla name="Spec" file="TendermintPartialSync.tla"/>. It is the model of the protocol document.</li>
+</ol>
+
+<p>The proof has two parts. The first part proves agreement for the voting core, with the claims A1, A2, A3, A4, A5, and A6. The second part shows that each model refines the model above it, with the claims R1, R2, and R3. Each refinement keeps the decisions, so agreement is true in each model.</p>
+
+<fig name="model_chain">The four models of the proof. Each arrow on the left means that the lower model refines the upper model, and its label tells what the map of the refinement drops. Claims A1, A2, A3, A4, A5, and A6 prove agreement in the voting core. Each map keeps the decisions, so agreement is also true in the lower models.</fig>
+
+<h3 id="terms">Invariants and refinement</h3>
+
+<p>An <dfn>invariant</dfn> is a property of states that is true in each state of each execution. An <dfn>inductive invariant</dfn> is a property with two conditions. It is true in each initial state, and each step keeps it: if it is true before a step, then it is true after the step. By induction on the number of steps, an inductive invariant is an invariant.</p>
+
+<p>Most invariants are <tip text="For example, the proof of A3 uses A1 (c) in the state before the step.">not inductive alone</tip>. Often a step keeps a property only because other properties are also true before the step. Thus the proof of each claim below can use the earlier claims, in the state before the step.</p>
+
+<p>A model <m>L</m> <dfn>refines</dfn> a model <m>U</m> if a map <m>φ</m> from the states of <m>L</m> to the states of <m>U</m> has two properties:</p>
+<ul>
+<li>For each initial state <m>σ</m> of <m>L</m>, <m>φ(σ)</m> is an initial state of <m>U</m>.</li>
+<li>For each step of <m>L</m> from <m>σ</m> to <m>σ′</m>, the step from <m>φ(σ)</m> to <m>φ(σ′)</m> is a step of <m>U</m>, or <m>φ(σ′) = φ(σ)</m>.</li>
+</ul>
+<p>Then <m>φ</m> changes each execution of <m>L</m> into an execution of <m>U</m>. Thus if <m>P</m> is an invariant of <m>U</m>, then "<m>P</m> is true at <m>φ(σ)</m>" is an invariant of <m>L</m>. A map usually drops variables. A step of <m>L</m> that changes only dropped variables gives <m>φ(σ′) = φ(σ)</m>.</p>
+
+<fig name="refinement_map">An execution of <m>L</m> and its image under the map <m>φ</m>. The image of the initial state is an initial state of <m>U</m>. The step from <m>σ_2</m> to <m>σ_3</m> changes only variables that <m>φ</m> drops, so its image is no change.</fig>
+
+<insight>
+<li>The main argument, about locks and quorums, is in the voting core. That model has three variables and six rules, so the proof of each claim there is short.</li>
+<li>Agreement needs no clock, no timers, and no fairness. Thus the upper models omit them, and the proof also covers executions before GST, when messages can wait without a bound.</li>
+<li>Under the maps, each upper model allows more executions than the model below it. Thus a proof for an upper model covers all executions of the lower model, and also executions that Tendermint never has.</li>
+</insight>
+
+<h2 id="core">The voting core</h2>
+
+<reminder>
+<li ref="protocol-and-model.html#locks">The lock <m>(lockedValue_p, lockedRound_p)</m> records the last non-nil value that <m>p</m> precommitted, and the round of that precommit.</li>
+<li ref="protocol-and-model.html#L22"><pl>Line 23</pl> of the pseudo-code prevotes a valid proposed value if the process is not locked, or is locked on that value. <pl>Line 29</pl> prevotes a valid proposed value <m>v</m> if <m>lockedRound_p ≤ vr</m> and a prevote quorum for <m>v</m> exists in the valid round <m>vr</m> of the proposal.</li>
+<li ref="protocol-and-model.html#L36"><pl>Line 36</pl> needs the proposal and a prevote quorum for its valid value in the round of the process. In the step <m>prevote</m>, the process locks the value and precommits it.</li>
+<li ref="protocol-and-model.html#L49"><pl>Line 49</pl> needs the proposal and a precommit quorum for its value. If the value is valid, the process decides it.</li>
+</reminder>
+
+<p>The voting core has three variables. Its initial state is at <tla name="Init" file="TendermintVoting.tla"/>.</p>
+<ul class="defs">
+<li><m>sent</m> is the set of all messages that were sent. For a process <m>p</m>, <m>sent_p</m> is the set of votes that <m>p</m> sent. At the start, <m>sent</m> is empty, and no step removes a message from it.</li>
+<li><m>(lockedValue_p, lockedRound_p)</m> is the lock of process <m>p</m>. At the start, it is <m>(nil, −1)</m>.</li>
+<li><m>decision_p</m> is the decision of <m>p</m>. At the start, it is <m>nil</m>.</li>
+</ul>
+<p>The voting core has no <m>round_p</m>, no <m>step_p</m>, no valid value, no proposer, and no clock. A proposal has no sender.</p>
+
+<p>The voting core also does not count processes. Instead, it has a set <m>𝒬</m> of <dfn>quorums</dfn>. Each quorum is a set of processes that is large enough to decide. The proofs use only one fact about quorums <tla name="QuorumIntersection" file="TendermintVoting.tla"/>:</p>
+
+<mb>∀ Q_1, Q_2 ∈ 𝒬 : Q_1 ∩ Q_2 ≠ ∅</mb>
+
+<p>Two quorums always have a common member. In the voting core, <m>prevoteQuorum(r, v)</m> means that each member of some quorum <m>Q ∈ 𝒬</m> sent <m>⟨PREVOTE, r, v⟩</m> <tla name="ExistsPrevoteQuorum" file="TendermintVoting.tla"/>. <m>precommitQuorum(r, v)</m> is the same for precommits. Claim R2 shows how the sets of <m>2f + 1</m> processes of the full model give quorums with this fact.</p>
+
+<h3 id="rules">The six transition rules</h3>
+
+<p>Each step of the voting core applies one of six transition rules. A step can occur only when the condition of its rule is true. No rule says when a step must occur.</p>
+
+<ul class="rules">
+<li><b>Propose.</b> A step can send <m>⟨PROPOSAL, r, v, vr⟩</m> for each round <m>r</m>, each value <m>v ∈ V</m>, and <tip text="No rule of the voting core reads <m>vr</m>. The proposals keep it, because the map of R1 keeps the sent messages unchanged.">each <m>vr ≥ −1</m></tip>. There is no condition <tla name="Propose" file="TendermintVoting.tla"/>.</li>
+<li><b>PrevoteNil.</b> Process <m>p</m> can send <m>⟨PREVOTE, r, nil⟩</m> if <m>p</m> sent no prevote and no precommit in a round <m>r′ ≥ r</m> <tla name="PrevoteNil" file="TendermintVoting.tla"/>.</li>
+<li><b>PrevoteValue.</b> Process <m>p</m> can send <m>⟨PREVOTE, r, v⟩</m> for a value <m>v ∈ V</m> under the condition of the rule PrevoteNil, with three more conditions: <m>valid(v)</m> is true, a proposal of <m>v</m> in round <m>r</m> was sent, and the lock of <m>p</m> allows the prevote <tla name="PrevoteValue" file="TendermintVoting.tla"/>:
+<mb>lockedRound_p = −1   ∨ lockedValue_p = v   ∨ ∃ vr &lt; r :   prevoteQuorum(vr, v)   ∧ lockedRound_p ≤ vr</mb></li>
+<li><b>PrecommitNil.</b> Process <m>p</m> can send <m>⟨PRECOMMIT, r, nil⟩</m> if <m>p</m> sent no precommit in a round <m>r′ ≥ r</m> and no prevote in a round <m>r′ &gt; r</m> <tla name="PrecommitNil" file="TendermintVoting.tla"/>.</li>
+<li><b>PrecommitValue.</b> Process <m>p</m> can send <m>⟨PRECOMMIT, r, v⟩</m> for a value <m>v ∈ V</m> under the condition of the rule PrecommitNil if <m>valid(v)</m> and <m>prevoteQuorum(r, v)</m> are true. In the same step, the lock of <m>p</m> becomes <m>(v, r)</m> <tla name="PrecommitValue" file="TendermintVoting.tla"/>.</li>
+<li><b>Decide.</b> If <m>decision_p = nil</m>, and a value <m>v ∈ V</m> has <m>valid(v)</m> and <m>precommitQuorum(r, v)</m> for some round <m>r</m>, then <m>p</m> can set <m>decision_p</m> to <m>v</m> <tla name="Decide" file="TendermintVoting.tla"/>.</li>
+</ul>
+
+<p>The conditions on rounds replace the round and the step of a process. Together, they put the votes of each process in order. A process never votes in a round below the round of an earlier vote, and in one round its prevote comes before its precommit.</p>
+
+<p>The third condition of the rule PrevoteValue is the exception of <pl>line 29</pl> for a locked process, in a <tip text="In the pseudo-code, <m>vr</m> is the valid round that the proposal carries. Here <m>vr</m> can be any round with these properties, so the rule allows each prevote of line 29, and more.">simpler form</tip>. It needs a prevote quorum for <m>v</m> in some round <m>vr</m> from <m>lockedRound_p</m> to <m>r − 1</m>. The proposal does not need to carry this round.</p>
+
+<p>The rule Propose has no condition, so the voting core allows each proposal in each round, and more executions than Tendermint. The rules for votes only need that some proposal of the value exists. Thus agreement in the voting core does not depend on the proposer.</p>
+
+<insight>
+<li>The conditions on rounds use only messages. They say with messages what <m>round_p</m> and <m>step_p</m> say in the full model.</li>
+<li>The rules let a process skip rounds and precommit in a round without a prevote. Such executions do not occur in Tendermint, but agreement holds for them too.</li>
+<li>Apart from the fact that a quorum is a set of processes, the proofs use only one fact about quorums: two quorums intersect. Thus the claims below hold for each set of quorums with this fact, not only for the sets of <m>2f + 1</m> processes.</li>
+</insight>
+
+<h2 id="claims">Agreement in the voting core</h2>
+
+<p>The six claims of this section are invariants of the voting core. A formula in a claim is true for all values of the variables that no <m>∀</m> or <m>∃</m> binds. Claims A3, A4, A5, and A6 use earlier claims, as the figure shows.</p>
+
+<fig name="agreement_claims">The claims of this section. A6 gives agreement. The proofs of A1, A2, A3, A4, and A6 also use the rules of the voting core. The proofs of A2, A4, and A5 also use the fact that two quorums intersect.</fig>
+
+<h3 id="a1">A1. Evidence for precommits and locks</h3>
+
+<stmt label="Claim (a)" id="a1a">
+<mb>⟨PRECOMMIT, r, v⟩ ∈ sent_p   ∧ v ∈ V   ⇒   prevoteQuorum(r, v)</mb><tla name="PrecommitHasPrevoteQuorum" file="TendermintVotingProofs.tla"/><tla name="PrecommitHasPrevoteQuorumInv" file="TendermintVotingProofs.tla" hide/>
+<p>If <m>p</m> precommitted a non-nil value <m>v</m> in round <m>r</m>, then a prevote quorum for <m>v</m> in round <m>r</m> exists.</p>
+</stmt>
+
+<reminder>
+<li ref="#rules">The rule PrecommitValue needs <m>prevoteQuorum(r, v)</m>, and in the same step it sets the lock of <m>p</m> to <m>(v, r)</m>.</li>
+<li ref="#core">No step removes a sent message. Thus a prevote quorum stays a prevote quorum.</li>
+</reminder>
+
+<proof>
+<step n="1">Claim (a) is true in each initial state.
+<pf>At the start, no message was sent.</pf>
+</step>
+<step n="2">If claim (a) is true before a step, then it is true after the step.
+<pf>Only the rule PrecommitValue adds a precommit for a non-nil value, because <m>nil ∉ V</m>. Its condition gives <m>prevoteQuorum(r, v)</m>. No step removes a sent message, so the prevote quorums of the earlier precommits stay.</pf>
+</step>
+<step n="3">Q.E.D.
+<pf>By <sr>1</sr> and <sr>2</sr>, claim (a) is an inductive invariant, and thus an invariant.</pf>
+</step>
+</proof>
+
+<stmt label="Claim (b)" id="a1b">
+<mb>lockedRound_p = ℓ ≥ 0   ∧ lockedValue_p = w   ⇒   w ∈ V   ∧ prevoteQuorum(ℓ, w)   ∧ ⟨PRECOMMIT, ℓ, w⟩ ∈ sent_p</mb><tla name="LockedHasPrevoteQuorum" file="TendermintVotingProofs.tla"/><tla name="LockedRoundHasPrecommitWitness" file="TendermintVotingProofs.tla"/><tla name="LockedHasPrevoteQuorumInv" file="TendermintVotingProofs.tla" hide/><tla name="LockedRoundHasPrecommitWitnessInv" file="TendermintVotingProofs.tla" hide/>
+<p>If <m>p</m> is locked on <m>w</m> in round <m>ℓ</m>, then <m>w</m> is a non-nil value, and a prevote quorum for <m>w</m> exists in round <m>ℓ</m>. Also, <m>p</m> precommitted <m>w</m> in round <m>ℓ</m>.</p>
+</stmt>
+
+<proof>
+<step n="1">Claim (b) is true in each initial state.
+<pf>At the start, no process is locked.</pf>
+</step>
+<step n="2">If claim (b) is true before a step, then it is true after the step.
+<pf>Only the rule PrecommitValue changes a lock. It sets the lock of <m>p</m> to <m>(v, r)</m> with <m>v ∈ V</m>, its condition gives <m>prevoteQuorum(r, v)</m>, and the same step sends <m>⟨PRECOMMIT, r, v⟩</m>. No step removes a sent message, so the evidence of each other lock stays.</pf>
+</step>
+<step n="3">Q.E.D.
+<pf>By <sr>1</sr> and <sr>2</sr>, claim (b) is an inductive invariant, and thus an invariant.</pf>
+</step>
+</proof>
+
+<stmt label="Claim (c)" id="a1c">
+<mb>⟨PRECOMMIT, r, v⟩ ∈ sent_p   ∧ v ∈ V   ⇒   r ≤ lockedRound_p</mb><tla name="PrecommitBelowLock" file="TendermintVotingProofs.tla"/><tla name="PrecommitBelowLockInv" file="TendermintVotingProofs.tla" hide/>
+<p>If <m>p</m> precommitted a non-nil value in round <m>r</m>, then the lock round of <m>p</m> is at or above <m>r</m>.</p>
+</stmt>
+
+<reminder>
+<li ref="#rules">The rule PrecommitValue for round <m>r</m> needs that <m>p</m> sent no precommit in a round <m>r′ ≥ r</m>.</li>
+</reminder>
+
+<proof>
+<step n="1">Claim (c) is true in each initial state.
+<pf>At the start, no message was sent.</pf>
+</step>
+<step n="2">Assume that claim (c) is true before a step. Prove that it is true after the step.
+<step n="2.1">Case: the step does not apply the rule PrecommitValue.
+<pf>Only this rule adds a precommit for a non-nil value or changes a lock, because <m>nil ∉ V</m>.</pf>
+</step>
+<step n="2.2">Case: process <m>p</m> sends <m>⟨PRECOMMIT, r, v⟩</m> with the rule PrecommitValue.
+<pf>The rule needs that <m>p</m> sent no precommit in a round <m>r′ ≥ r</m>. Thus each earlier precommit of <m>p</m> has a round below <m>r</m>. The new lock round <m>r</m> is then at or above the round of each precommit of <m>p</m>. The locks and the precommits of the other processes do not change.</pf>
+</step>
+<step n="2.3">Q.E.D.
+<pf>The cases <sr>2.1</sr> and <sr>2.2</sr> cover each step.</pf>
+</step>
+</step>
+<step n="3">Q.E.D.
+<pf>By <sr>1</sr> and <sr>2</sr>, claim (c) is an inductive invariant, and thus an invariant.</pf>
+</step>
+</proof>
+
+<insight>
+<li>A lock always comes with evidence in the sent messages: a prevote quorum and a precommit of the locked process. The later claims use a lock only through this evidence.</li>
+<li>The rule PrecommitValue puts the new lock round above the round of each earlier precommit of <m>p</m>. Thus <m>lockedRound_p</m> only grows, and the lock of <m>p</m> records its precommit for a non-nil value with the highest round.</li>
+</insight>
+
+<h3 id="a2">A2. One vote in each round</h3>
+
+<stmt label="Claim (a)" id="a2a">
+<mb>⟨PREVOTE, r, v⟩ ∈ sent_p   ∧ ⟨PREVOTE, r, u⟩ ∈ sent_p   ⇒   v = u</mb><tla name="VoteUniqueness" file="TendermintVotingProofs.tla"/><tla name="VoteUniquenessInv" file="TendermintVotingProofs.tla" hide/>
+<mb>⟨PRECOMMIT, r, v⟩ ∈ sent_p   ∧ ⟨PRECOMMIT, r, u⟩ ∈ sent_p   ⇒   v = u</mb>
+<p>Each process sends at most one prevote and at most one precommit in each round.</p>
+</stmt>
+
+<reminder>
+<li ref="#rules">A vote of <m>p</m> in round <m>r</m> needs that <m>p</m> sent no vote of the same kind in a round <m>r′ ≥ r</m>.</li>
+</reminder>
+
+<proof>For a prevote in round <m>r</m>, the rules PrevoteNil and PrevoteValue need that <m>p</m> sent no prevote in a round <m>r′ ≥ r</m>. No step removes a sent message, so <m>p</m> cannot send a second prevote in round <m>r</m>. The rules PrecommitNil and PrecommitValue have the same condition on the precommits of <m>p</m>.</proof>
+
+<stmt label="Claim (b)" id="a2b">
+<mb>v, u ∈ V   ∧ prevoteQuorum(r, v)   ∧ prevoteQuorum(r, u)   ⇒   v = u</mb><tla name="SameRoundPolkaAgreement" file="TendermintVotingProofs.tla"/><tla name="QuorumsShareSender" file="TendermintVotingProofs.tla" hide/>
+<p>Two prevote quorums for non-nil values in the same round are for the same value.</p>
+</stmt>
+
+<reminder>
+<li ref="#core">Two quorums intersect.</li>
+</reminder>
+
+<proof>By the fact about quorums, the two quorums have a common member <m>c</m>. By the definition of <m>prevoteQuorum</m>, <m>c</m> sent <m>⟨PREVOTE, r, v⟩</m> and <m>⟨PREVOTE, r, u⟩</m>. Then <a href="#a2a">A2 (a)</a> gives <m>v = u</m>.</proof>
+
+<fig name="quorum_overlap">Two prevote quorums in one round, with <m>n = 4</m> and quorums of 3 processes. The processes <m>p_2</m> and <m>p_3</m> are in both quorums. Each of them sends at most one prevote in round <m>r</m>, so the two quorums are for the same value.</fig>
+
+<insight>
+<li>The proof compares two quorums of the same round only through claim (b). For quorums of different rounds, the proof needs the locks, see A3 and A5.</li>
+<li>In the full model, a faulty process can send two prevotes in one round. Claim (b) is still true in the full model for two reasons. Two sets of <m>2f + 1</m> processes share a correct process, and a correct process sends one prevote in each round. Claim R2 gives the details.</li>
+</insight>
+
+<h3 id="a3">A3. Prevotes after a lock</h3>
+
+<stmt label="Claim">
+<mb>⟨PRECOMMIT, r, v⟩ ∈ sent_p   ∧ ⟨PREVOTE, s, u⟩ ∈ sent_p   ∧ v, u ∈ V   ∧ r &lt; s   ⇒   u = v   ∨ ∃ vr : r ≤ vr &lt; s   ∧ prevoteQuorum(vr, u)</mb><tla name="PrevoteAfterPrecommitJustification" file="TendermintVotingProofs.tla"/><tla name="PrevoteAfterPrecommitJustificationInv" file="TendermintVotingProofs.tla" hide/>
+<p>Assume that <m>p</m> precommitted a non-nil value <m>v</m> in round <m>r</m> and prevoted a non-nil value <m>u</m> in a round <m>s &gt; r</m>. Then <m>u = v</m>, or a prevote quorum for <m>u</m> exists in a round <m>vr</m> with <m>r ≤ vr &lt; s</m>.</p>
+</stmt>
+
+<reminder>
+<li ref="#a1b">A1 (b): if <m>p</m> is locked, then its locked value is a non-nil value with a prevote quorum in its locked round. Also, <m>p</m> precommitted that value in that round.</li>
+<li ref="#a1c">A1 (c): <m>lockedRound_p</m> is at least the round of each precommit of <m>p</m> for a non-nil value.</li>
+<li ref="#rules">The rule PrevoteValue has three conditions on the lock.</li>
+<li ref="#a2a">A2 (a): each process sends at most one precommit in each round.</li>
+</reminder>
+
+<proof>
+<sketch>The proof is by cases on the lock of <m>p</m>, in the step in which <m>p</m> prevotes <m>u</m> in round <m>s</m>. Before this step, <m>p</m> already precommitted <m>v</m>, so its lock round is at least <m>r</m>. The rule PrevoteValue allows the prevote in three cases, and each case gives the claim.</sketch>
+<step n="1">It suffices to assume
+<hyp n="H1"><m>p</m> sends <m>⟨PREVOTE, s, u⟩</m> with the rule PrevoteValue, in a step from a state <m>σ</m>,</hyp>
+<hyp n="H2"><m>⟨PRECOMMIT, r, v⟩ ∈ sent_p</m> in <m>σ</m>, with <m>v ∈ V</m> and <m>r &lt; s</m>,</hyp>
+and prove that <m>u = v</m>, or <m>prevoteQuorum(vr, u)</m> in <m>σ</m> for a round <m>vr</m> with <m>r ≤ vr &lt; s</m>.
+<pf>The premise of the claim becomes true only in a step that sends the prevote or the precommit. A precommit of <m>p</m> in round <m>r</m> needs that <m>p</m> sent no prevote in a round above <m>r</m>, and <m>r &lt; s</m>. Thus the premise becomes true in the step that sends the prevote. Because <m>u ∈ V</m>, this step applies the rule PrevoteValue. Later steps only add messages, and a prevote quorum stays a prevote quorum.</pf>
+</step>
+<step n="2">Let <m>ℓ</m> be the value of <m>lockedRound_p</m> in <m>σ</m>.
+</step>
+<step n="3"><m>ℓ ≥ r</m>.
+<pf>By <sr>H2</sr> and A1 (c).</pf>
+</step>
+<step n="4">Case: <m>ℓ = −1</m>.
+<pf>This case is not possible. By <sr>3</sr>, <m>ℓ ≥ r</m>, and <m>r ≥ 0</m> because a round is a natural number.</pf>
+</step>
+<step n="5">Case: <m>lockedValue_p = u</m>.
+<step n="5.1"><m>prevoteQuorum(ℓ, u)</m> is true in <m>σ</m>, and <m>p</m> sent <m>⟨PRECOMMIT, ℓ, u⟩</m>.
+<pf>By the case and A1 (b), because <m>ℓ ≥ 0</m> by <sr>3</sr>.</pf>
+</step>
+<step n="5.2">Case: <m>ℓ = r</m>.
+<pf>By <sr>5.1</sr> and <sr>H2</sr>, <m>p</m> sent two precommits in round <m>r</m>, for <m>u</m> and for <m>v</m>. Then A2 (a) gives <m>u = v</m>.</pf>
+</step>
+<step n="5.3">Case: <m>ℓ &gt; r</m>.
+<pf>By <sr>H1</sr>, the rule PrevoteValue needs that <m>p</m> sent no precommit in a round at or above <m>s</m>. By <sr>5.1</sr>, <m>p</m> sent a precommit in round <m>ℓ</m>, so <m>ℓ &lt; s</m>. By the case, <m>r &lt; ℓ</m>. Thus <m>vr = ℓ</m> satisfies the goal, by <sr>5.1</sr>.</pf>
+</step>
+<step n="5.4">Q.E.D.
+<pf>By <sr>5.2</sr> and <sr>5.3</sr>, because <m>ℓ ≥ r</m> by <sr>3</sr>.</pf>
+</step>
+</step>
+<step n="6">Case: some <m>vr &lt; s</m> has <m>prevoteQuorum(vr, u)</m> and <m>ℓ ≤ vr</m>.
+<pf>By <sr>3</sr>, <m>r ≤ ℓ ≤ vr &lt; s</m>.</pf>
+</step>
+<step n="7">Q.E.D.
+<pf>By <sr>H1</sr>, the lock of <m>p</m> allowed the prevote in <m>σ</m>. Thus one of the three lock conditions of the rule PrevoteValue is true. The cases <sr>4</sr>, <sr>5</sr>, and <sr>6</sr> are these three conditions.</pf>
+</step>
+</proof>
+
+<fig name="lock_rule">Prevotes after a lock, for one process <m>p</m>, with the cases <sr>5.3</sr> and <sr>6</sr> of the proof. The process precommits and locks <m>v</m> in round <m>r</m>, and it prevotes <m>u ≠ v</m> in round <m>s</m>. In case <sr>5.3</sr>, <m>p</m> locked <m>u</m> in a round <m>ℓ</m> between <m>r</m> and <m>s</m>, and A1 gives a prevote quorum for <m>u</m> in round <m>ℓ</m>. In case <sr>6</sr>, the rule used a prevote quorum for <m>u</m> in a round <m>vr ≥ lockedRound_p ≥ r</m>. In both cases, the prevote quorum for <m>u</m> is in a round from <m>r</m> to <m>s − 1</m>.</fig>
+
+<insight>
+<li>A3 says with messages what the lock of a process does. A process that precommitted <m>v</m> can prevote another value only with evidence: a prevote quorum for that value in a round at or after its precommit.</li>
+<li>The evidence is in a round below <m>s</m>, because in each round a process prevotes before it precommits. If <m>p</m> could lock <m>u</m> in round <m>s</m> before its prevote in round <m>s</m>, then the evidence could be in round <m>s</m>. Then the induction in A5 would not reach a smaller round.</li>
+</insight>
+
+<h3 id="a4">A4. Decisions and precommit quorums</h3>
+
+<stmt label="Claim (a)" id="a4a">
+<mb>decision_p ≠ nil   ⇒   ∃ r : precommitQuorum(r, decision_p)</mb><tla name="DecisionImpliesPrecommitQuorum" file="TendermintVotingProofs.tla"/><tla name="DecisionImpliesPrecommitQuorumInv" file="TendermintVotingProofs.tla" hide/>
+<p>If <m>p</m> decided, then a precommit quorum for its decision exists in some round.</p>
+</stmt>
+
+<reminder>
+<li ref="#rules">The rule Decide needs <m>precommitQuorum(r, v)</m> for some round <m>r</m>.</li>
+</reminder>
+
+<proof>At the start, no process has decided. Only the rule Decide changes <m>decision_p</m>, and its condition gives the precommit quorum. Later steps only add messages, and no step removes a message, so the precommit quorum stays.</proof>
+
+<stmt label="Claim (b)" id="a4b">
+<mb>v ∈ V   ∧ precommitQuorum(r, v)   ⇒   prevoteQuorum(r, v)</mb><tla name="CommitImpliesPolka" file="TendermintVotingProofs.tla"/>
+<p>A precommit quorum for a non-nil value in round <m>r</m> has a prevote quorum for the same value in round <m>r</m>.</p>
+</stmt>
+
+<reminder>
+<li ref="#a1a">A1 (a): a precommit for a non-nil value has a prevote quorum for that value in its round.</li>
+<li ref="#core">Two quorums intersect.</li>
+</reminder>
+
+<proof>
+<step n="1">Pick a quorum <m>Q ∈ 𝒬</m> such that each member of <m>Q</m> sent <m>⟨PRECOMMIT, r, v⟩</m>, and pick a member <m>c</m> of <m>Q</m>.
+<pf>The definition of <m>precommitQuorum</m> gives <m>Q</m>. The fact about quorums, applied to <m>Q</m> and <m>Q</m>, gives <m>Q ∩ Q ≠ ∅</m>, so <m>c</m> exists.</pf>
+</step>
+<step n="2">Q.E.D.
+<pf>By <sr>1</sr>, <m>c</m> sent <m>⟨PRECOMMIT, r, v⟩</m>, and <m>v ∈ V</m> by the premise of the claim. Then A1 (a) gives <m>prevoteQuorum(r, v)</m>.</pf>
+</step>
+</proof>
+
+<insight>
+<li>Claim (b) applies the fact about quorums to one quorum two times. The voting core has no sizes, so this is how the proof knows that a quorum is not empty.</li>
+<li>Claim (b) goes from a precommit quorum back to a prevote quorum in the same round. With it, A5 can start from a precommit quorum and use the evidence of A3.</li>
+</insight>
+
+<h3 id="a5">A5. Prevote quorums after a precommit quorum</h3>
+
+<stmt label="Claim">
+<mb>v, u ∈ V   ∧ r ≤ s   ∧ precommitQuorum(r, v)   ∧ prevoteQuorum(s, u)   ⇒   u = v</mb><tla name="PolkaDescent" file="TendermintVotingProofs.tla"/><tla name="PolkaDescentInv" file="TendermintVotingProofs.tla" hide/>
+<p>Assume a precommit quorum for a non-nil value <m>v</m> in round <m>r</m>. Then each prevote quorum for a non-nil value in a round <m>s ≥ r</m> is for <m>v</m>.</p>
+</stmt>
+
+<reminder>
+<li ref="#a2b">A2 (b): two prevote quorums for non-nil values in the same round are for the same value.</li>
+<li ref="#a3">A3: assume that <m>p</m> precommitted a non-nil value <m>v</m> in round <m>r</m> and prevoted a non-nil value <m>u</m> in a round <m>s &gt; r</m>. Then <m>u = v</m>, or a prevote quorum for <m>u</m> exists in a round from <m>r</m> to <m>s − 1</m>.</li>
+<li ref="#a4b">A4 (b): a precommit quorum for a non-nil value in round <m>r</m> has a prevote quorum for the same value in round <m>r</m>.</li>
+<li ref="#core">Two quorums intersect.</li>
+</reminder>
+
+<proof>
+<sketch>The proof is by strong induction on the round <m>s</m>, in each state. In strong induction, the proof of the claim for <m>s</m> can use the claim for each round below <m>s</m>. The claim needs no new induction on steps, because it follows from A2, A3, and A4 in each state.</sketch>
+<step n="1">It suffices to assume
+<hyp n="H1"><m>v, u ∈ V</m>, <m>r ≤ s</m>, <m>precommitQuorum(r, v)</m>, and <m>prevoteQuorum(s, u)</m>,</hyp>
+<hyp n="H2">the claim is true for the same <m>r</m> and <m>v</m>, for each round <m>s′</m> with <m>r ≤ s′ &lt; s</m>, and for each value in <m>V</m>,</hyp>
+and prove <m>u = v</m>.
+<pf>This is strong induction on <m>s</m>, with <m>r</m> and <m>v</m> fixed.</pf>
+</step>
+<step n="2">Case: <m>s = r</m>.
+<pf>By <sr>H1</sr> and A4 (b), <m>prevoteQuorum(r, v)</m> is true. By A2 (b), the two prevote quorums of round <m>r</m> are for the same value, so <m>u = v</m>.</pf>
+</step>
+<step n="3">Case: <m>s &gt; r</m>.
+<step n="3.1">Pick a process <m>c</m> that sent <m>⟨PRECOMMIT, r, v⟩</m> and <m>⟨PREVOTE, s, u⟩</m>.
+<pf>By <sr>H1</sr> and the fact about quorums, the precommit quorum and the prevote quorum have a common member.</pf>
+</step>
+<step n="3.2"><m>u = v</m>, or <m>prevoteQuorum(vr, u)</m> for a round <m>vr</m> with <m>r ≤ vr &lt; s</m>.
+<pf>By <sr>3.1</sr>, <sr>H1</sr>, and A3, because <m>r &lt; s</m>.</pf>
+</step>
+<step n="3.3">Q.E.D.
+<pf>In the first case of <sr>3.2</sr>, the goal is true. In the second case, <sr>H2</sr> for the round <m>vr</m> gives <m>u = v</m>, because <m>r ≤ vr &lt; s</m>.</pf>
+</step>
+</step>
+<step n="4">Q.E.D.
+<pf>By <sr>2</sr> and <sr>3</sr>, because <m>r ≤ s</m> by <sr>H1</sr>.</pf>
+</step>
+</proof>
+
+<fig name="descent_step">Case <sr>3</sr> of the proof of A5. The precommit quorum for <m>v</m> in round <m>r</m> and the prevote quorum for <m>u</m> in round <m>s</m> share a process <m>c</m>. A3 gives a prevote quorum for <m>u</m> in a round <m>vr</m> with <m>r ≤ vr &lt; s</m>. The claim for the smaller round <m>vr</m> then gives <m>u = v</m>.</fig>
+
+<insight>
+<li>This claim is the main claim of the agreement proof. After a precommit quorum for <m>v</m>, no other value gets a prevote quorum, so no other value gets a precommit quorum.</li>
+<li>Each use of A3 goes to a smaller round that is still at least <m>r</m>. Thus the argument ends after at most <m>s − r</m> uses of A3.</li>
+<li>The <a href="protocol-and-model.html#locks">protocol document</a> explains this claim with <tip text="A precommit quorum has <m>2f + 1</m> senders, and at most <m>f</m> of them are faulty. Each correct sender locked <m>v</m> when it precommitted.">the <m>f + 1</m> correct processes that locked <m>v</m></tip>. The voting core does not count processes. Instead, A5 follows the evidence of A3 back to round <m>r</m>.</li>
+</insight>
+
+<h3 id="a6">A6. Two precommit quorums agree, so decisions agree</h3>
+
+<stmt label="Claim (a)" id="a6a">
+<mb>v, w ∈ V   ∧ precommitQuorum(r, v)   ∧ precommitQuorum(r′, w)   ⇒   v = w</mb><tla name="PrecommitQuorumAgreement" file="TendermintVotingProofs.tla"/><tla name="PrecommitQuorumAgreementInv" file="TendermintVotingProofs.tla" hide/>
+<p>Two precommit quorums for non-nil values are for the same value, in the same round or in different rounds.</p>
+</stmt>
+
+<reminder>
+<li ref="#a4b">A4 (b): a precommit quorum for a non-nil value in round <m>r</m> has a prevote quorum for the same value in round <m>r</m>.</li>
+<li ref="#a5">A5: assume a precommit quorum for a non-nil value <m>v</m> in round <m>r</m>. Then each prevote quorum for a non-nil value in a round <m>s ≥ r</m> is for <m>v</m>.</li>
+</reminder>
+
+<proof>
+<step n="1">It suffices to assume <m>r ≤ r′</m>.
+<pf>The claim is symmetric in the two quorums. Thus the case <m>r′ ≤ r</m> follows by an exchange of <m>(r, v)</m> and <m>(r′, w)</m>.</pf>
+</step>
+<step n="2"><m>prevoteQuorum(r′, w)</m> is true.
+<pf>By the premise of the claim and A4 (b).</pf>
+</step>
+<step n="3">Q.E.D.
+<pf>A5 with <m>s = r′</m> and <m>u = w</m> gives <m>w = v</m>. Its premises hold by the premise of the claim, <sr>1</sr>, and <sr>2</sr>.</pf>
+</step>
+</proof>
+
+<stmt label="Claim (b)" id="a6b">
+<mb>decision_p ≠ nil   ∧ decision_q ≠ nil   ⇒   decision_p = decision_q</mb><tla name="AgreementInv" file="TendermintVotingProofs.tla"/><tla name="Agreement" file="TendermintVoting.tla" hide/>
+<p>If two processes decided, then they decided the same value.</p>
+</stmt>
+
+<reminder>
+<li ref="#a4a">A4 (a): if <m>p</m> decided, then a precommit quorum for its decision exists in some round.</li>
+</reminder>
+
+<proof>A4 (a) gives a precommit quorum for <m>decision_p</m> and a precommit quorum for <m>decision_q</m>. A decision is a value in <m>V</m>, because only the rule Decide sets it, and this rule sets a value. Then <a href="#a6a">A6 (a)</a> gives <m>decision_p = decision_q</m>.</proof>
+
+<insight>
+<li>Agreement is a statement about decisions, but its proof is about messages. A4 (a) is the only claim that connects the two.</li>
+<li>In the voting core, a proposal has no sender, and one round can have many proposals. Thus a proposer that sends two different proposals in one round cannot cause two different decisions. The sender matters only for termination: a correct process acts only on the proposal of the proposer of the round.</li>
+</insight>
+
+<note title="Validity">The TLA+ files also prove validity: each decided value is valid <tla name="ValidityInv" file="TendermintVotingProofs.tla"/>. The rule Decide needs <m>valid(v)</m>, and the refinements below give validity in the full model too.</note>
+
+<h2 id="transfer">Transfer to the full model</h2>
+
+<p>Claims A1, A2, A3, A4, A5, and A6 are about the voting core. Claims R1, R2, and R3 show that each execution of the full model maps to an execution of the voting core. Each claim gives one <a href="#def-refines">refinement</a> between two models, and the map of that refinement: the variables that the map keeps and the variables that it drops.</p>
+
+<h3 id="r1">R1. Rounds and steps</h3>
+
+<stmt label="Claim">The operational model refines the voting core <tla name="Refinement" file="TendermintOperationalRefinement.tla"/>. The map keeps the sent messages, the locks, and the decisions. It drops the round, the step, and the valid value of each process.</stmt>
+
+<p>The operational model has the rules of the <a href="protocol-and-model.html#pseudocode">pseudo-code</a> for correct processes <tla name="Next" file="TendermintOperational.tla"/>. It has no timers. Instead, each timeout rule can run in each state in which its condition on the step is true: prevote <m>nil</m> while <m>step_p = propose</m>, precommit <m>nil</m> while <m>step_p = prevote</m>, and the start of the next round while <m>step_p ≠ decided</m>. As in the voting core, any process can propose any value. The round skip needs <tip text="In the pseudo-code, <m>f + 1</m> messages make sure that at least one sender is correct. The operational model has only correct processes, so one message is enough.">only one message of a higher round</tip>.</p>
+
+<reminder>
+<li ref="#def-refines"><m>L</m> refines <m>U</m> if a map changes the initial states of <m>L</m> into initial states of <m>U</m>. Also, the map changes each step of <m>L</m> into a step of <m>U</m> or into no change.</li>
+<li ref="#rules">The rules for votes in the voting core have conditions on the rounds of earlier votes.</li>
+<li ref="protocol-and-model.html#L57">In the pseudo-code, a timeout makes a process prevote <m>nil</m>, precommit <m>nil</m>, or start the next round (<pl>lines 57 to 67</pl>).</li>
+</reminder>
+
+<proof>
+<sketch>The proof checks the two conditions of a refinement. The initial states agree, and each step of the operational model maps to a step of the voting core or to no change. The conditions on rounds of the voting core need one more invariant of the operational model.</sketch>
+<step n="1">The map changes each initial state of the operational model into an initial state of the voting core.
+<pf>The map keeps the sent messages, the locks, and the decisions, and these start with the same values in the two models.</pf>
+</step>
+<step n="2">The start of the next round, the round skip, and <tip text="Line 36 can also run when <m>p</m> is past the <m>prevote</m> step of its round. Then it only updates the valid value. It sends no vote, and its lock does not change.">the late update of the valid value</tip> map to no change.
+<pf>These steps change only dropped variables.</pf>
+</step>
+<step n="3">A proposal maps to the rule Propose of the voting core.
+<pf>The rule Propose has no condition, and the map keeps the proposal.</pf>
+</step>
+<step n="4">The operational model has this invariant <tla name="VoteStepProgress" file="TendermintOperationalRefinement.tla"/>:
+<mb>⟨PREVOTE, r, v⟩ ∈ sent_p   ⇒   r &lt; round_p   ∨ (r = round_p   ∧ step_p ∈ {prevote, precommit, decided})</mb>
+<mb>⟨PRECOMMIT, r, v⟩ ∈ sent_p   ⇒   r &lt; round_p   ∨ (r = round_p   ∧ step_p ∈ {precommit, decided})</mb>
+No vote of <m>p</m> is in a round above <m>round_p</m>. A vote of <m>p</m> in round <m>round_p</m> means that <m>step_p</m> is the step that the vote sets, or a later step.
+<pf>Together with a type invariant, the invariant is inductive. A process votes only in <m>round_p</m>, and each vote moves <m>step_p</m> forward. The start of the next round and the round skip set <m>step_p</m> to <m>propose</m>, but they make <m>round_p</m> larger. Thus each earlier vote is then in a round below <m>round_p</m>.<tla name="VoteStepProgressInv" file="TendermintOperationalRefinement.tla" hide/></pf>
+</step>
+<step n="5">A vote maps to the rule of the voting core with the same message, and a decision maps to the rule Decide.
+<step n="5.1">The conditions of the pseudo-code on values, locks, and quorums give the conditions of that rule on values, locks, and quorums.
+<pf>The conditions are in the rules for prevotes (<pl>lines 22 to 33</pl>), for precommits (<pl>line 36</pl>), and for the decision (<pl>line 49</pl>). For example, lines <pl>23</pl> and <pl>29</pl> give <tip text="Line 23 allows the prevote if <m>p</m> has no lock or is locked on <m>v</m>. Line 29 allows it with a prevote quorum for <m>v</m> in the valid round <m>vr &lt; r</m> of the proposal, if <m>lockedRound_p ≤ vr</m>.">the three lock conditions</tip> of the rule PrevoteValue. Lines 36 and 49 also need the proposal, but the rules PrecommitValue and Decide do not. Thus the map only drops a condition.</pf>
+</step>
+<step n="5.2">The conditions on rounds of that rule are true.
+<pf>By <sr>4</sr>, a process in the step <m>propose</m> has no vote in a round <m>r′ ≥ round_p</m>. A process in the step <m>prevote</m> has no precommit in a round <m>r′ ≥ round_p</m> and no prevote in a round <m>r′ &gt; round_p</m>. A process votes only in <m>round_p</m>, so these are the conditions on rounds of the voting core.</pf>
+</step>
+<step n="5.3">Q.E.D.
+<pf>By <sr>5.1</sr> and <sr>5.2</sr>.</pf>
+</step>
+</step>
+<step n="6">Q.E.D.
+<pf>By <sr>1</sr>, the initial states agree. By <sr>2</sr>, <sr>3</sr>, and <sr>5</sr>, each step of the operational model maps to a step of the voting core or to no change. These three kinds cover all its rules.<tla name="AgreementInv" file="TendermintOperationalRefinement.tla" hide/></pf>
+</step>
+</proof>
+
+<insight>
+<li>The voting core has no round and no step, but its conditions on rounds give the same order of votes. The invariant above connects the two forms.</li>
+<li>A timeout rule without a timer can run in more states than a timeout rule with a timer. Thus the operational model allows more executions than the full model, and agreement holds for all of them.</li>
+</insight>
+
+<h3 id="r2">R2. Faulty processes</h3>
+
+<stmt label="Claim">
+<p>The Byzantine model refines the operational model <tla name="Refinement" file="TendermintByzantineRefinement.tla"/>. The map keeps only the correct processes. It keeps all proposals without their senders and the votes of correct processes, and it drops the votes of faulty processes.</p>
+<mb>𝒬 = { Q ∩ CP : Q ⊆ Π ∧ |Q| ≥ 2f + 1 }</mb>
+<p>Each quorum of the image is the set of correct processes in a set of <m>2f + 1</m> or more processes <tla name="HonestQuorums" file="TendermintByzantineRefinement.tla"/>.</p>
+</stmt>
+
+<p>In the Byzantine model, correct processes run the rules of the operational model, but they accept only the proposal of <m>proposer(r)</m>. The Byzantine model does not fix the number of faulty processes or the size of a quorum. It only assumes two facts: two quorums share a correct process, and each set of processes that allows a round skip contains a correct process <tla name="ByzQuorumIntersection" file="TendermintByzantine.tla"/> <tla name="WeakQuorumHasHonest" file="TendermintByzantine.tla"/>. The full model makes the quorums the sets of <m>2f + 1</m> or more processes, and this document uses these sizes.<tla name="ProjByz" file="TendermintByzantineRefinement.tla" hide/><tla name="ConstantAssumptions" file="TendermintByzantineRefinement.tla" hide/><tla name="AgreementInv" file="TendermintByzantineRefinement.tla" hide/></p>
+
+<reminder>
+<li ref="protocol-and-model.html#faults">A faulty process can send any message with its own name as the sender, for example two different votes in one round.</li>
+<li ref="protocol-and-model.html#faults">Two sets of <m>2f + 1</m> or more processes have a correct process in common. A set of <m>f + 1</m> or more processes contains a correct process.</li>
+<li ref="protocol-and-model.html#L55">The round skip of <pl>line 55</pl> needs <m>f + 1</m> messages of a higher round from different processes.</li>
+<li ref="#core">In the voting core and in the operational model, two quorums intersect.</li>
+</reminder>
+
+<proof>
+<sketch>Each step of the Byzantine model maps to a step of the operational model, or to no change. The correct processes in a set of <m>2f + 1</m> senders form a quorum of the image, and two such quorums intersect.</sketch>
+<step n="1">The map changes each initial state of the Byzantine model into an initial state of the operational model.
+<pf>At the start, no message was sent, and each correct process has the same round, step, lock, valid value, and decision in the two models.</pf>
+</step>
+<step n="2">A proposal of a correct or a faulty process maps to the rule Propose of the operational model.
+<pf>The operational model allows any proposal, and the map keeps each proposal without its sender.</pf>
+</step>
+<step n="3">A vote of a faulty process maps to no change.
+<pf>The map drops it.</pf>
+</step>
+<step n="4">A rule of a correct process can need <m>2f + 1</m> prevotes for <m>v</m> in round <m>r</m>. Then the image has a prevote quorum for <m>v</m> in round <m>r</m>. The same is true for precommits.
+<pf>Let <m>Q</m> be the set of the <m>2f + 1</m> senders. The set <m>Q ∩ CP</m> of the correct processes in <m>Q</m> is a quorum of the image, and the map keeps their votes.</pf>
+</step>
+<step n="5">If the round skip needs <m>f + 1</m> messages of a higher round <m>r</m>, then the image has a message of round <m>r</m>.
+<pf>A set of <m>f + 1</m> processes contains a correct process, and the map keeps its message. This is the condition of the round skip in the operational model.</pf>
+</step>
+<step n="6">Each step of a correct process maps to the same rule of the operational model.
+<pf>A correct process acts only on the proposal of <m>proposer(r)</m>, and the map keeps this proposal without its sender. By <sr>4</sr> and <sr>5</sr>, the image also has the quorums and the messages that the rule needs.</pf>
+</step>
+<step n="7">Two quorums of the image intersect.
+<pf>By the fact that two sets of <m>2f + 1</m> processes share a correct process:
+<mb>(Q_1 ∩ CP) ∩ (Q_2 ∩ CP)   = Q_1 ∩ Q_2 ∩ CP   ≠ ∅</mb></pf>
+</step>
+<step n="8">Q.E.D.
+<pf>By <sr>1</sr>, the initial states agree. By <sr>2</sr>, <sr>3</sr>, and <sr>6</sr>, each step of the Byzantine model maps to a step of the operational model or to no change. These kinds cover all its rules. By <sr>7</sr>, the image satisfies the fact about quorums of the operational model.</pf>
+</step>
+</proof>
+
+<fig name="byz_map">The map of R2 for one round, with <m>n = 4</m>, <m>f = 1</m>, and a faulty process <m>p_4</m> that is the proposer of round <m>r</m>. The process <m>p_4</m> sends two different proposals and two different prevotes in round <m>r</m>. The map keeps both proposals without their sender, and it drops both prevotes. The set <m>{p_1, p_2, p_4}</m> sent <m>2f + 1 = 3</m> prevotes for <m>v</m>, and its correct processes <m>{p_1, p_2}</m> form a quorum of the image.</fig>
+
+<insight>
+<li>The image has no faulty processes, so the upper models can assume that all processes follow the rules. A quorum of the image holds only the correct processes of a set of <m>2f + 1</m> processes, but two such quorums still intersect.</li>
+<li>A faulty process can send two prevotes in one round. The map drops them, so the image has no double vote. In the full model, A2 (a) is true only for the correct processes.</li>
+<li>A faulty proposer can send two proposals in one round. The map keeps both, and the upper models allow them, because their proposals have no sender.</li>
+</insight>
+
+<h3 id="r3">R3. Partial synchrony</h3>
+
+<stmt label="Claim">The full model refines the Byzantine model <tla name="Refinement" file="TendermintPartialSyncRefinement.tla"/>. The map keeps the round, the step, the lock, the valid value, and the decision of each correct process. It keeps the set of sent messages, and it drops the received messages, the timers, and the clock.</stmt>
+
+<p>In the full model, <m>sent</m> is the set of messages that have a send time <tla name="sent" file="TendermintPartialSync.tla"/>. The quorums are the sets of <m>2f + 1</m> or more processes <tla name="ByzQuorum" file="TendermintPartialSync.tla"/>, and the round skip uses the sets of <m>f + 1</m> or more processes <tla name="WeakQuorum" file="TendermintPartialSync.tla"/>. Let <m>rcvd_p</m> be the set of messages that <m>p</m> received.</p>
+
+<reminder>
+<li ref="protocol-and-model.html#delivery">Each correct process has a set of received messages, and its rules read only this set.</li>
+<li ref="protocol-and-model.html#delivery">The send time of a message is the time when it becomes available to the correct processes.</li>
+<li ref="protocol-and-model.html#time">A timeout rule can run only after its timer expires.</li>
+<li ref="protocol-and-model.html#theorems">Agreement holds in all executions, also in executions that are not fair.</li>
+</reminder>
+
+<proof>
+<sketch>Each step of the full model maps to a step of the Byzantine model, or to no change. The main fact is an invariant: each correct process received only messages that were sent. The proof does not need fairness, because fairness only removes executions, and each remaining execution still maps to an execution of the Byzantine model.</sketch>
+<step n="1">The map changes each initial state of the full model into an initial state of the Byzantine model.
+<pf>The kept variables start with the same values in the two models, and no message was sent.</pf>
+</step>
+<step n="2">A delivery, a step that moves the clock forward, and the scheduling of a timer map to no change.
+<pf>They change only dropped variables.</pf>
+</step>
+<step n="3">A timeout rule maps to the rule of the Byzantine model that gives up in the same way: prevote <m>nil</m>, precommit <m>nil</m>, or the start of the next round.
+<pf>The Byzantine model has no timers, so its rule needs no expired timer.</pf>
+</step>
+<step n="4">A step of a faulty process maps to a step of a faulty process in the Byzantine model.
+<pf>In both models, a faulty process can send any message with its own name as the sender.</pf>
+</step>
+<step n="5">Each correct process received only messages that were sent <tla name="RcvdSubsetSent" file="TendermintPartialSyncRefinement.tla"/>:
+<mb>∀ p ∈ CP : rcvd_p ⊆ sent</mb>
+<pf>Together with a type invariant, this invariant is inductive<tla name="Inv" file="TendermintPartialSyncRefinement.tla" hide/>. A message enters a received set <tip text="A correct process receives its own message in the step that sends it. A step of a faulty process gives its new message to one correct process. A delivery gives a process the sent messages that it did not receive yet.">in three ways</tip>. A send and a step of a faulty process give the message a send time in the same step. A delivery adds only messages that already have a send time.</pf>
+</step>
+<step n="6">Each other rule of a correct process maps to the same rule of the Byzantine model.
+<pf>The rule of the full model reads <m>rcvd_p</m>, and the rule of the Byzantine model reads the sent messages. By <sr>5</sr>, <m>2f + 1</m> received prevotes are also <m>2f + 1</m> sent prevotes. In the same way, <m>f + 1</m> received messages of a higher round are also <m>f + 1</m> sent messages. Thus each condition of a rule in the full model gives the condition of the same rule in the Byzantine model.<tla name="InvProof" file="TendermintPartialSyncRefinement.tla" hide/></pf>
+</step>
+<step n="7">The full model satisfies the assumptions of the Byzantine model.
+<pf>The full model states the two facts about sets of processes as assumptions, see the <a href="protocol-and-model.html#checked">protocol document</a>. These facts give the assumptions of the Byzantine model <tla name="ByzQuorumIntersection" file="TendermintPartialSync.tla"/>.</pf>
+</step>
+<step n="8">Q.E.D.
+<pf>By <sr>1</sr>, the initial states agree. By <sr>2</sr>, <sr>3</sr>, <sr>4</sr>, and <sr>6</sr>, each step of the full model maps to a step of the Byzantine model or to no change. These kinds cover all its rules. By <sr>7</sr>, the full model satisfies the assumptions of the Byzantine model.<tla name="AgreementInv" file="TendermintPartialSyncRefinement.tla" hide/></pf>
+</step>
+</proof>
+
+<insight>
+<li>Time and delivery matter only for termination. For agreement, a timer is only a condition that can block a step, and a model without the condition allows more executions.</li>
+<li>The invariant <m>rcvd_p ⊆ sent</m> is the only fact about the network that agreement needs. A quorum in the received messages of a process is also a quorum in the sent messages.</li>
+</insight>
+
+<h3 id="decisions">The maps keep the decisions</h3>
+
+<reminder>
+<li ref="#a6b">A6 (b): in the voting core, if two processes decided, then they decided the same value.</li>
+<li ref="#terms">If <m>L</m> refines <m>U</m> with a map <m>φ</m>, then each invariant of <m>U</m>, applied to the mapped states, is an invariant of <m>L</m>.</li>
+</reminder>
+
+<proof>
+<sketch>The proof moves agreement down the chain of models, one refinement at a time. Each map keeps the decision of each correct process. Thus agreement in the upper model, applied to the mapped states, is agreement in the lower model.</sketch>
+<step n="1">Agreement is an invariant of the voting core.
+<pf>By <a href="#a6b">A6 (b)</a> <tla name="AgreementInv" file="TendermintVotingProofs.tla"/>.</pf>
+</step>
+<step n="2">Agreement is an invariant of the operational model.
+<pf>By <sr>1</sr>, R1, and the fact about invariants and refinement, because the map of R1 keeps the decisions <tla name="AgreementInv" file="TendermintOperationalRefinement.tla"/>.</pf>
+</step>
+<step n="3">Agreement is an invariant of the Byzantine model, for the correct processes.
+<pf>By <sr>2</sr>, R2, and the fact about invariants and refinement. The map of R2 keeps the decision of each correct process, and the processes of the image are the correct processes <tla name="AgreementInv" file="TendermintByzantineRefinement.tla"/>.</pf>
+</step>
+<step n="4">Q.E.D.
+<pf>By <sr>3</sr>, R3, and the fact about invariants and refinement, because the map of R3 keeps the decision of each correct process <tla name="AgreementInv" file="TendermintPartialSyncRefinement.tla"/>. This gives the theorem:
+<mb>□ (∀ p, q ∈ CP :   decision_p ≠ nil   ∧ decision_q ≠ nil   ⇒   decision_p = decision_q)</mb><tla name="Agreement" file="TendermintPartialSync.tla" hide/></pf>
+</step>
+</proof>
+
+<insight>
+<li>Each refinement adds one kind of detail, so each refinement proof checks only that detail. R1 checks rounds and steps, R2 checks faulty processes, and R3 checks the network and the clock.</li>
+<li>Agreement needs the fact that a faulty process cannot send a message in the name of another process. Without this fact, the map of R2 could not keep exactly the votes of the correct processes.</li>
+</insight>
+
+<h2 id="appendix">Appendix: names in the TLA+ files</h2>
+
+<p>This table gives the TLA+ name of each definition, invariant, and theorem that this document refers to. The rows follow the order of the document. The text refers to row N as [tla:N].</p>
+
+<appendix/>

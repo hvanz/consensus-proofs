@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} graph</title>
+<style>
+/*BASECSS*/
+body{padding:16px 20px}
+h1{font-size:24px}
+.intro{margin:0 0 8px;max-width:1200px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.bar button,.bar select,.bar input[type=search]{background:#161b22;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:5px 10px;font-size:14px}
+.bar button:hover{border-color:#8b949e}
+.bar button.on{background:#1f6feb33;border-color:#58a6ff}
+.bar input[type=search]{width:280px}
+.bar label{font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.bar .grp{display:inline-flex;gap:6px;align-items:center}
+.legend{margin:4px 0 8px;gap:6px 18px}
+.main{display:flex;gap:12px;height:calc(100vh - 230px);min-height:480px}
+#canvas{position:relative;flex:1;min-width:0;border:1px solid #30363d;border-radius:10px;overflow:hidden;background:#0d1117;touch-action:none}
+#g{width:100%;height:100%;cursor:grab;user-select:none}
+#g.drag{cursor:grabbing}
+#vtitle{position:absolute;left:10px;top:8px;background:#0d1117e0;padding:3px 8px;border-radius:6px;font-size:13px;color:#9aa7b4;pointer-events:none}
+#panel{width:420px;flex:none;overflow:auto;border:1px solid #30363d;border-radius:10px;padding:12px 14px;background:#0d1117;font-size:14px}
+#panel h3{margin:0 0 4px;font-size:17px;word-break:break-all}
+#panel h4{margin:14px 0 4px;font-size:13px;color:#9aa7b4;text-transform:none}
+#panel pre{white-space:pre-wrap;word-break:break-word;background:#161b22;border:1px solid #30363d;border-radius:6px;padding:8px;font-size:12px;margin:4px 0;font-family:ui-monospace,Menlo,Consolas,monospace}
+#panel pre.cm{color:#b1bac4;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
+#panel p{margin:6px 0;font-size:14px}
+#panel .meta{color:#9aa7b4;font-size:13px}
+#panel a{color:#58a6ff;text-decoration:none;cursor:pointer}
+#panel a:hover{text-decoration:underline}
+#panel .lst a{display:inline-block;margin:1px 8px 1px 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+#panel .mg{color:#9aa7b4;font-size:12px;margin-top:6px}
+#panel .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#panel .btns button{background:#161b22;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:4px 9px;font-size:13px;cursor:pointer}
+#panel .btns button:hover{border-color:#8b949e}
+#panel pre a.dl{color:inherit;text-decoration:underline dotted #8b949e;text-underline-offset:3px}
+#panel pre a.dl:hover{text-decoration:underline solid #58a6ff;background:#1f2a37}
+#panel .defs details{margin:3px 0}
+#panel .defs summary{cursor:pointer;font-size:13px}
+#panel .defs summary code{font-size:12px}
+#panel .defs summary .meta{font-size:12px}
+#panel .defs details>div{margin:2px 0 6px 16px}
+#panel .defs .defs{border-left:1px solid #30363d;padding-left:8px}
+#panel details.flash>summary{background:#1f2a37;border-radius:4px}
+#panel .chain{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.7}
+#panel table{font-size:13px}
+#panel td{padding:3px 8px}
+.badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:10px;border:1px solid;margin-right:6px;vertical-align:middle;font-family:ui-monospace,Menlo,Consolas,monospace}
+.b-T{color:#58a6ff;border-color:#58a6ff}.b-L{color:#b1bac4;border-color:#8b949e}.b-A{color:#e3b341;border-color:#e3b341}
+.b-lib{color:#bc8cff;border-color:#bc8cff}.b-root{color:#56d364;border-color:#56d364}
+/* graph */
+.cl rect{fill:#11161d;stroke:#30363d}
+.cl text{fill:#9aa7b4;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.ed{fill:none;stroke:#6e7681;stroke-width:1.2}
+.ed.ind{stroke-dasharray:5 4}
+.ed.hub{opacity:.22}
+.nd rect{stroke-width:1.5}
+.nd text{font-size:12px;fill:#e6edf3;pointer-events:none}
+.nd text.tg{font-size:10px;fill:#9aa7b4}
+.nd{cursor:pointer}
+.k-T rect{fill:#0f2238;stroke:#58a6ff}
+.k-L rect{fill:#161b22;stroke:#8b949e}
+.k-A rect{fill:#2a2410;stroke:#e3b341}
+.k-lib rect{fill:#22183a;stroke:#bc8cff}
+.k-root rect{fill:#10260f;stroke:#56d364;stroke-width:2.5}
+.g-term rect{fill:#0f2238;stroke:#58a6ff}.g-safe rect{fill:#161b22;stroke:#8b949e}
+.g-spec rect{fill:#2a2410;stroke:#e3b341}.g-lib rect{fill:#22183a;stroke:#bc8cff}
+.p-top{fill:#ffffff!important}.p-sel{fill:#58a6ff!important}.p-dom{fill:#a5d6ff!important}.p-l6{fill:#d2a8ff!important}
+.p-l5{fill:#ff7b72!important}.p-retry{fill:#ffa657!important}.p-prog{fill:#f778ba!important}.p-prop{fill:#56d364!important}
+.p-safe{fill:#9aa7b4!important}.p-ax{fill:#e3b341!important}.p-lib{fill:#bc8cff!important}
+.nd.stub rect{stroke-dasharray:4 3;fill:#0d1117}
+.focus .nd,.focus .ed{opacity:.16}
+.focus .nd.sel,.focus .nd.pre,.focus .nd.use,.focus .ed.pre,.focus .ed.use{opacity:1}
+.nd.sel rect{stroke:#ffffff;stroke-width:3}
+.nd.pre rect{stroke:#39c5cf;stroke-width:2.5}
+.nd.use rect{stroke:#f0883e;stroke-width:2.5}
+.ed.pre{stroke:#39c5cf;stroke-width:2}
+.ed.use{stroke:#f0883e;stroke-width:2}
+.nd.hit rect{stroke:#ffffff;stroke-width:3}
+.sy{display:inline-block;width:1ch;text-align:center}
+.nd .pob rect{stroke:#0d1117;stroke-width:1;stroke-dasharray:none}
+.nd .pob text{font-size:10px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.nd .pob.o0 rect{fill:#30363d}.nd .pob.o0 text{fill:#e6edf3}
+.nd .pob.o1 rect{fill:#6e7681}.nd .pob.o1 text{fill:#ffffff}
+.nd .pob.o2 rect{fill:#c9d1d9}.nd .pob.o2 text{fill:#0d1117}
+.nd .pob.o3 rect{fill:#ffffff}.nd .pob.o3 text{fill:#0d1117;font-weight:bold}
+#g:not(.showpo) .pob{display:none}
+#g:not(.showpk) .stripe{display:none}
+.nd rect.stripe{stroke:none!important;pointer-events:none}
+.pobl{display:inline-block;font:11px ui-monospace,Menlo,Consolas,monospace;padding:0 6px;border-radius:8px;margin-left:4px}
+.nd .hit{fill:transparent!important;stroke:none!important}
+#legwrap summary{cursor:pointer;color:#9aa7b4;font-size:14px;margin:2px 0;width:max-content}
+#legwrap summary:hover{color:#e6edf3}
+.lo0{background:#30363d;color:#e6edf3}.lo1{background:#6e7681;color:#fff}.lo2{background:#c9d1d9;color:#0d1117}.lo3{background:#fff;color:#0d1117;font-weight:bold}
+.notes{max-width:1200px}
+.notes h2{font-size:19px;margin:28px 0 6px}
+code{overflow-wrap:anywhere}
+@media (max-width:900px){body{padding:12px 16px}h1{font-size:20px}.main{flex-direction:column;height:auto}#canvas{height:70vh}
+#panel{width:auto}.bar input[type=search]{width:100%}.legend span{display:inline}#panel h3,#panel .meta{overflow-wrap:anywhere}}
+</style>
+</head>
+<body>
+<h1>{{title}}: dependency graph</h1>
+<p class="intro">This page shows the results that the TLAPS proof of <code>{{root}}</code> uses, in <code>{{rootmod}}</code>.
+The graph has {{nodes}} results ({{thm}} THEOREM, {{lem}} LEMMA and {{asm}} ASSUME statements) and {{edges}} citations, in {{mods}} modules.
+An arrow from A to B tells that the proof of B cites A.</p>
+<div class="bar">
+  <span class="grp"><button id="t-modules">1. Modules</button><button id="t-backbone">2. Backbone</button>
+  <label>3. Module <select id="modsel"></select></label></span>
+  <input type="search" id="search" list="names" placeholder="Search a result (press /)" autocomplete="off">
+  <datalist id="names"></datalist>
+  <label><input type="checkbox" id="trans"> All levels</label>
+  <label id="powrap"><input type="checkbox" id="po"> Proof obligations</label>
+  <label id="szwrap"><input type="checkbox" id="sz"> Size by proof obligations</label>
+  <label><input type="checkbox" id="pk"> Proof kind</label>
+  <label id="extwrap"><input type="checkbox" id="ext" checked> Premises from other modules</label>
+  <label id="hidewrap"><input type="checkbox" id="hide"> Hide auxiliary lemmas (without steps)</label>
+  <span class="grp"><button id="fit" title="Fit (f)">Fit</button><button id="zin">+</button><button id="zout">&minus;</button></span>
+</div>
+<details id="legwrap"><summary>Legend</summary><div class="legend" id="legend"></div></details>
+<div class="main">
+  <div id="canvas"><svg id="g" xmlns="http://www.w3.org/2000/svg"></svg><div id="vtitle"></div></div>
+  <aside id="panel"></aside>
+</div>
+<div class="notes"><!--NOTES--></div>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const N = DATA.nodes, M = DATA.mods, ROOT = DATA.root;
+const SVGNS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("g"), panel = document.getElementById("panel");
+const canvas = document.getElementById("canvas");
+const USERS = N.map(() => []);
+N.forEach((n, i) => n.d.forEach(d => USERS[d].push(i)));
+const KINDNAME = {T: "THEOREM", L: "LEMMA", A: "ASSUME", lib: "library theorem", root: "THEOREM"};
+const st = {view: "backbone", sel: null, trans: false, ext: true, po: false, size: false, pk: false, hide: false};
+const HUB = 10;
+// Kinds of proof: label, family and stripe color. The family gives the direction of the stripes.
+const PK = {
+  "state": ["fact about one state", "h", "#8b949e"], "step": ["fact about one step", "h", "#58a6ff"],
+  "inv-step": ["fact about every step ([] of a step fact)", "h", "#2dba9c"],
+  "inv-ind": ["induction on the steps of a behavior", "r", "#3fb950"],
+  "ind-nat": ["induction on the natural numbers", "r", "#a371f7"], "ind-set": ["induction on the finite sets", "r", "#d29922"],
+  "live-fair": ["liveness by a fairness rule", "l", "#f85149"], "live-chain": ["liveness from other liveness facts", "l", "#db61a2"],
+  "live-contra": ["liveness by contradiction", "l", "#f0883e"],
+  "inv-derived": ["invariant from other invariants", "v", "#58a6ff"], "enabled": ["enabledness", "v", "#a371f7"],
+  "refine": ["refinement", "v", "#d29922"], "other": ["other", "v", "#8b949e"]};
+// Family: name, rotation of the SVG stripes, angle of the CSS gradient for the same stripes.
+const FAMILY = {h: ["facts, horizontal stripes", 90, 0], r: ["induction, stripes /", 45, -45],
+  l: ["liveness, stripes \\", -45, 45], v: ["other kinds, vertical stripes", 0, 90]};
+const swatch = k => `<i class="sw" style="background:repeating-linear-gradient(${FAMILY[PK[k][1]][2]}deg,${PK[k][2]} 0 3px,#161b22 3px 7px);border-color:#8b949e"></i>`;
+const INDTEXT = {
+  inv: "on the steps of a behavior. The base case is on <code>Init</code> or on a hypothesis, the step case is on <code>[Next]_vars</code>, and <code>PTL</code> gives the invariant",
+  nat: "on the natural numbers, with <code>NatInduction</code> or <code>GeneralNatInduction</code>",
+  set: "on the finite sets, with <code>FS_Induction</code>"};
+const CHARW = 7.3, TAGW = 6.1;  // px per character of a name at 12px and of a tag at 10px, as in build.py
+let V = null, VB = null, PRE = null, USE = null, ELEMS = null;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function kindOf(i) { return i === ROOT ? "root" : N[i].k; }
+function rkey(i) { return "r" + i; }
+function nodeOf(key) { return key[0] === "r" ? N[+key.slice(1)] : null; }
+
+// ---- views ----------------------------------------------------------------
+function viewId() {
+  const sz = st.size ? "@s" : "";
+  if (st.view === "modules" || st.view === "backbone") return st.view + sz;
+  const b = st.view + (st.ext ? ":x" : "");
+  return (st.hide && DATA.views[b + "-h" + sz] ? b + "-h" : b) + sz;
+}
+function viewTitle() {
+  if (st.view === "modules") return `1. Modules: ${M.length} modules`;
+  if (st.view === "backbone") return `2. Backbone: ${DATA.counts.bb} results, ${DATA.counts.ax} assumptions and library theorems`;
+  const m = M[+st.view], v = DATA.views[viewId()];
+  const inner = v.nodes.filter(x => !x[5]).length, stubs = v.nodes.length - inner;
+  const hidden = st.hide ? N.filter(n => n.m === +st.view && n.aux).length : 0;
+  return `3. Module ${m.short}: ${inner} results` + (hidden ? ` (${hidden} auxiliary lemmas hidden)` : "") +
+    (st.ext ? `, ${stubs} premises from other modules` : "");
+}
+
+// ---- stretch -------------------------------------------------------------------
+// The layouts come from Graphviz. To fill the graph area, the page moves the boxes apart in the
+// direction that has free space, by MAXS or less. The boxes keep their size, and the ends of each
+// edge move with their boxes.
+const MAXS = 3;
+function stretchFactors(raw) {
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  if (!cw || !ch) return [1, 1];
+  const a = cw / ch, l = raw.w / raw.h;
+  return l < a ? [Math.min(a / l, MAXS), 1] : [1, Math.min(l / a, MAXS)];
+}
+function stretchPath(d, ca, cb, sx, sy) {
+  const parts = d.match(/[MLC]|-?\d+(?:\.\d+)?/g);
+  const nums = parts.filter(p => !/[MLC]/.test(p)).map(Number), n = nums.length / 2;
+  // The first point keeps its offset from the tail box, the last point from the head box.
+  // The points between them get a mix of the two corrections.
+  const kt = [(1 - sx) * (nums[0] - ca[0]), (1 - sy) * (nums[1] - ca[1])];
+  const kh = [(1 - sx) * (nums[2 * n - 2] - cb[0]), (1 - sy) * (nums[2 * n - 1] - cb[1])];
+  let out = "", k = 0, first = true;
+  for (const p of parts) {
+    if (/[MLC]/.test(p)) { out += p; first = true; continue; }
+    if (k % 2 === 0) {
+      const i = k / 2, t = n > 1 ? i / (n - 1) : 0;
+      const x = sx * nums[k] + (1 - t) * kt[0] + t * kh[0];
+      const y = sy * nums[k + 1] + (1 - t) * kt[1] + t * kh[1];
+      out += (first ? "" : " ") + x.toFixed(1) + "," + y.toFixed(1);
+      first = false;
+    }
+    k++;
+  }
+  return out;
+}
+function stretch(raw) {
+  const [sx, sy] = stretchFactors(raw);
+  if (sx === 1 && sy === 1) return Object.assign({sx, sy}, raw);
+  const C = {};
+  const nodes = raw.nodes.map(n => { C[n[0]] = [n[1], n[2]]; const m = n.slice(); m[1] = n[1] * sx; m[2] = n[2] * sy; return m; });
+  const edges = raw.edges.map(e => { const m = e.slice(); m[2] = stretchPath(e[2], C[e[0]], C[e[1]], sx, sy); return m; });
+  const clusters = raw.clusters.map(([x, y, w, h, cid, lx, ly]) => [x * sx, y * sy, w * sx, h * sy, cid, lx * sx, ly * sy]);
+  return {w: raw.w * sx, h: raw.h * sy, nodes, edges, clusters, sx, sy};
+}
+
+function draw() {
+  const vid = viewId();
+  V = stretch(DATA.views[vid]);
+  svg.innerHTML = "";
+  svg.classList.remove("focus");
+  const defs = el("defs", {}, svg);
+  for (const [id, col] of [["a", "#6e7681"], ["ap", "#39c5cf"], ["au", "#f0883e"]]) {
+    const mk = el("marker", {id: "m" + id, viewBox: "0 0 10 10", refX: 10, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto"}, defs);
+    el("path", {d: "M0,0 L10,5 L0,10 z", fill: col}, mk);
+  }
+  for (const k in PK) {
+    const pt = el("pattern", {id: "sp-" + k, patternUnits: "userSpaceOnUse", width: 8, height: 8,
+                              patternTransform: `rotate(${FAMILY[PK[k][1]][1]})`}, defs);
+    el("rect", {width: 3.5, height: 8, fill: PK[k][2], "fill-opacity": 0.6}, pt);
+  }
+  const root = el("g", {id: "root"}, svg);
+  for (const [x, y, w, h, cid, lx, ly] of V.clusters) {
+    const g = el("g", {class: "cl"}, root);
+    el("rect", {x, y, width: w, height: h, rx: 8}, g);
+    const t = el("text", {x: lx, y: ly + 4, "text-anchor": "middle"}, g);
+    t.textContent = clusterLabel(cid);
+  }
+  ELEMS = {nodes: {}, edges: []};
+  PRE = {}; USE = {};
+  const outdeg = {};
+  for (const e of V.edges) outdeg[e[0]] = (outdeg[e[0]] || 0) + 1;
+  for (const e of V.edges) {
+    const [a, b, d, extra] = e;
+    const cls = "ed" + (st.view !== "modules" && outdeg[a] >= HUB ? " hub" : "") + (st.view !== "modules" && extra === 0 ? " ind" : "");
+    const p = el("path", {d, class: cls, "marker-end": "url(#ma)"}, root);
+    if (st.view === "modules") { p.setAttribute("stroke-width", (1 + Math.log2(extra)).toFixed(1)); const t = el("title", {}, p); t.textContent = `${extra} citations`; }
+    ELEMS.edges.push({a, b, p});
+    (PRE[b] = PRE[b] || []).push(a);
+    (USE[a] = USE[a] || []).push(b);
+  }
+  for (const [key, x, y, w, h, stub, s, inside] of V.nodes) {
+    let cls, name, tag = "", tagcls = "tg", tip = "";
+    if (key[0] === "m") {
+      const m = M[+key.slice(1)];
+      cls = "nd g-" + m.g; name = m.short;
+      tag = `${N.filter(n => n.m === +key.slice(1)).length} results`;
+    } else {
+      const i = +key.slice(1);
+      cls = "nd k-" + kindOf(i) + (stub ? " stub" : "") + (N[i].pk ? " pk-" + N[i].pk : "");
+      name = N[i].n;
+      if (stub) tag = M[N[i].m].short;
+      if (st.view === "backbone") { tagcls = "tg p-" + DATA.ptag[i]; tag = DATA.tags[DATA.ptag[i]]; tip = M[N[i].m].short; }
+    }
+    const g = el("g", {class: cls, "data-k": key}, root);
+    // (cx, cy): the top right corner of the box, for the badge.
+    let cx = x + w / 2, cy = y - h / 2, tx = x, ty = tag ? y - 3 : y + 4, anchor = "middle";
+    const pk = key[0] === "r" ? N[+key.slice(1)].pk : "";
+    const stripes = (bx, by, bw, bh, rx) => {
+      if (pk) el("rect", {class: "stripe", x: bx, y: by, width: bw, height: bh, rx, style: `fill:url(#sp-${pk})`}, g);
+    };
+    if (s === undefined) {
+      el("rect", {class: "box", x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 5}, g);
+      stripes(x - w / 2, y - h / 2, w, h, 5);
+    } else {
+      // Size by proof obligations: a square with an area proportional to the count, or a circle without a count.
+      const r = Math.max(s, 3);
+      el("rect", {class: "hit", x: x - w / 2, y: y - h / 2, width: w, height: h}, g);
+      el("rect", {class: "box", x: x - r, y: y - r, width: 2 * r, height: 2 * r, rx: s ? 2 : 3}, g);
+      stripes(x - r, y - r, 2 * r, 2 * r, s ? 2 : 3);
+      cx = x + r; cy = y - r;
+      ty = y + r + 13;
+    }
+    if (inside) {
+      // The name fills the width of the square. The second line is smaller, below the name.
+      const avail = 2 * s - 8;
+      let f = 12 * avail / (name.length * CHARW), ft = tag ? Math.min(f * 10 / 12, 10 * avail / (tag.length * TAGW)) : 0;
+      const k = Math.min(1, avail / (f + (tag ? 4 + ft : 0)));
+      f *= k; ft *= k;
+      const top = y - (f + (tag ? 4 + ft : 0)) / 2;
+      const t = el("text", {x, y: top + f * 0.8, "text-anchor": "middle", style: `font-size:${f.toFixed(1)}px`}, g);
+      if (k === 1) { t.setAttribute("textLength", avail.toFixed(1)); t.setAttribute("lengthAdjust", "spacingAndGlyphs"); }
+      t.textContent = name;
+      if (tag) {
+        const t2 = el("text", {x, y: top + f + 4 + ft * 0.8, "text-anchor": "middle", class: tagcls, style: `font-size:${ft.toFixed(1)}px`}, g);
+        t2.textContent = tag;
+      }
+    } else {
+      const t = el("text", {x: tx, y: ty, "text-anchor": anchor}, g);
+      t.textContent = name;
+      if (tag) { const t2 = el("text", {x: tx, y: ty + (s === undefined ? 15 : 12), "text-anchor": anchor, class: tagcls}, g); t2.textContent = tag; }
+    }
+    const o = key[0] === "m" ? M[+key.slice(1)].o : N[+key.slice(1)].o;
+    if (o != null) {
+      const txt = String(o), bw = 6.2 * txt.length + 8, bx = cx - bw + 4, by = cy - 6;
+      const b = el("g", {class: "pob o" + (o < 10 ? 0 : o < 100 ? 1 : o < 1000 ? 2 : 3)}, g);
+      el("rect", {x: bx, y: by, width: bw, height: 12, rx: 6}, b);
+      const tb = el("text", {x: bx + bw / 2, y: by + 9.5, "text-anchor": "middle"}, b);
+      tb.textContent = txt;
+    }
+    if (tip) { const tt = el("title", {}, g); tt.textContent = tip; }
+    ELEMS.nodes[key] = {g, x, y, w, h, stub};
+  }
+  document.getElementById("vtitle").textContent = viewTitle();
+  syncControls();
+  fit();
+}
+function isStub(key) { const v = V.nodes.find(n => n[0] === key); return v && v[5]; }
+function clusterLabel(cid) {
+  if (st.view === "modules") return {term: "Termination proof", safe: "Safety: the refinement chain", spec: "Specifications", lib: "TLAPS library"}[cid] || cid;
+  if (st.view === "backbone") return DATA.parts[cid] || cid;
+  return M[+cid.slice(1)].short;
+}
+
+// ---- pan and zoom -----------------------------------------------------------
+function applyVB() { svg.setAttribute("viewBox", `${VB.x} ${VB.y} ${VB.w} ${VB.h}`); }
+function fit() {
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const s = Math.min(cw / V.w, ch / V.h) * 0.98;
+  const w = cw / s, h = ch / s;
+  VB = {x: (V.w - w) / 2, y: (V.h - h) / 2, w, h};
+  applyVB();
+}
+function zoomAt(f, px, py) {
+  const w = Math.min(Math.max(VB.w * f, 150), Math.max(V.w, V.h) * 3);
+  f = w / VB.w;
+  VB.x = px - (px - VB.x) * f; VB.y = py - (py - VB.y) * f;
+  VB.w *= f; VB.h *= f;
+  applyVB();
+}
+function toGraph(cx, cy) {
+  const r = svg.getBoundingClientRect();
+  return [VB.x + (cx - r.left) / r.width * VB.w, VB.y + (cy - r.top) / r.height * VB.h];
+}
+function centerOn(key) {
+  const n = ELEMS.nodes[key]; if (!n) return;
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  if (VB.w > 1500) { VB.w = 1500; VB.h = 1500 * ch / cw; }
+  VB.x = n.x - VB.w / 2; VB.y = n.y - VB.h / 2;
+  applyVB();
+}
+svg.addEventListener("wheel", e => {
+  e.preventDefault();
+  const [px, py] = toGraph(e.clientX, e.clientY);
+  zoomAt(Math.pow(1.0018, e.deltaY), px, py);
+}, {passive: false});
+let drag = null;
+svg.addEventListener("pointerdown", e => {
+  drag = {x: e.clientX, y: e.clientY, vx: VB.x, vy: VB.y, moved: false, id: e.pointerId};
+});
+svg.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) > 4) { drag.moved = true; svg.setPointerCapture(drag.id); svg.classList.add("drag"); }
+  if (drag.moved) {
+    const r = svg.getBoundingClientRect();
+    VB.x = drag.vx - dx * VB.w / r.width; VB.y = drag.vy - dy * VB.h / r.height;
+    applyVB();
+  }
+});
+// A double-click is two releases on the same box within 450 ms. The page does not use the dblclick
+// event: select() moves the box to the top of the SVG, and then the browser sends no click events.
+let lastUp = {k: null, t: 0};
+svg.addEventListener("pointerup", e => {
+  const d = drag; drag = null; svg.classList.remove("drag");
+  if (d && d.moved) return;
+  const g = e.target.closest(".nd"), k = g ? g.getAttribute("data-k") : null, t = performance.now();
+  if (k && k === lastUp.k && t - lastUp.t < 450) { lastUp = {k: null, t: 0}; openNode(k); return; }
+  lastUp = {k, t};
+  select(k);
+});
+// A module opens its module view. A result of another module opens the view of its module.
+// In a module view, a result of the module opens the backbone. If the backbone does not show the result,
+// the page selects the first backbone result in the shortest chain of users to the root.
+const inBackbone = i => String(i) in DATA.ptag;
+// The main result of a module: its backbone result with the shortest chain of users to the root.
+// A THEOREM or LEMMA comes before an ASSUME statement or a library theorem.
+function mainResult(mi) {
+  const leaf = i => N[i].k === "A" || N[i].k === "lib" ? 1 : 0, len = i => chainToRoot(i).length;
+  const c = N.map((n, i) => i).filter(i => N[i].m === mi && inBackbone(i));
+  return c.length ? c.sort((a, b) => leaf(a) - leaf(b) || len(a) - len(b) || a - b)[0] : null;
+}
+// In the modules view, a module opens the backbone with its main result selected. A module without
+// a backbone result opens its module view.
+function openNode(key) {
+  if (key[0] === "m") {
+    const j = mainResult(+key.slice(1));
+    if (j == null) openView(key.slice(1)); else openView("backbone", rkey(j));
+    return;
+  }
+  const i = +key.slice(1);
+  if (st.view !== String(N[i].m)) { openHome(i); return; }
+  const j = inBackbone(i) ? i : chainToRoot(i).find(inBackbone);
+  openView("backbone", j == null ? null : rkey(j));
+}
+// The graph area fills the window below the controls. The legend can be closed to make it larger.
+const mainEl = document.querySelector(".main"), legwrap = document.getElementById("legwrap");
+function sizeMain() {
+  mainEl.style.height = innerWidth > 900 ? Math.max(480, innerHeight - mainEl.offsetTop - 16) + "px" : "";
+}
+try { legwrap.open = localStorage.getItem(DATA.page + "-dag-legend") === "1"; } catch (e) { /* no storage */ }
+sizeMain();
+legwrap.addEventListener("toggle", () => {
+  try { localStorage.setItem(DATA.page + "-dag-legend", legwrap.open ? "1" : "0"); } catch (e) { /* no storage */ }
+  window.dispatchEvent(new Event("resize"));
+});
+let restretch = null;
+window.addEventListener("resize", () => {
+  sizeMain();
+  if (!V || !VB) return;
+  const cw = canvas.clientWidth, ch = canvas.clientHeight; if (!cw || !ch) return;
+  const cx = VB.x + VB.w / 2, cy = VB.y + VB.h / 2;
+  VB.h = VB.w * ch / cw; VB.x = cx - VB.w / 2; VB.y = cy - VB.h / 2;
+  applyVB();
+  // When the resize ends, stretch the layout again if the shape of the graph area changed.
+  clearTimeout(restretch);
+  restretch = setTimeout(() => {
+    const [sx, sy] = stretchFactors(DATA.views[viewId()]);
+    if (Math.abs(sx / V.sx - 1) < 0.03 && Math.abs(sy / V.sy - 1) < 0.03) return;
+    const s = st.sel; draw();
+    if (s && ELEMS.nodes[s]) select(s);
+  }, 150);
+});
+
+// ---- selection --------------------------------------------------------------
+function closure(start, adj) {
+  const seen = new Set(), stack = [...(adj[start] || [])];
+  while (stack.length) { const x = stack.pop(); if (seen.has(x)) continue; seen.add(x); stack.push(...(adj[x] || [])); }
+  return seen;
+}
+function highlight() {
+  for (const k in ELEMS.nodes) ELEMS.nodes[k].g.classList.remove("sel", "pre", "use");
+  for (const e of ELEMS.edges) { e.p.classList.remove("pre", "use"); e.p.setAttribute("marker-end", "url(#ma)"); }
+  const s = st.sel;
+  if (s === null || !ELEMS.nodes[s]) { svg.classList.remove("focus"); return; }
+  svg.classList.add("focus");
+  const pre = st.trans ? closure(s, PRE) : new Set(PRE[s] || []);
+  const use = st.trans ? closure(s, USE) : new Set(USE[s] || []);
+  ELEMS.nodes[s].g.classList.add("sel");
+  pre.forEach(k => ELEMS.nodes[k] && ELEMS.nodes[k].g.classList.add("pre"));
+  use.forEach(k => ELEMS.nodes[k] && ELEMS.nodes[k].g.classList.add("use"));
+  for (const e of ELEMS.edges) {
+    if (pre.has(e.a) && (e.b === s || (st.trans && pre.has(e.b)))) { e.p.classList.add("pre"); e.p.setAttribute("marker-end", "url(#map)"); }
+    else if (use.has(e.b) && (e.a === s || (st.trans && use.has(e.a)))) { e.p.classList.add("use"); e.p.setAttribute("marker-end", "url(#mau)"); }
+  }
+  // Raise the selected node and its neighbours above the other nodes.
+  const root = svg.querySelector("#root");
+  [...pre, ...use, s].forEach(k => ELEMS.nodes[k] && root.appendChild(ELEMS.nodes[k].g));
+}
+function select(key, center) {
+  st.sel = key;
+  highlight();
+  showPanel();
+  if (center && key) centerOn(key);
+  saveHash();
+}
+
+// ---- navigation -------------------------------------------------------------
+function inView(key) { return ELEMS && ELEMS.nodes[key] && !ELEMS.nodes[key].stub; }
+function openView(v, sel) {
+  st.view = String(v); st.sel = null;
+  draw();
+  if (sel != null) select(sel, true); else { showPanel(); saveHash(); }
+}
+function openHome(i) {
+  if (N[i].aux && st.hide) st.hide = false;  // show the hidden lemma that the reader asks for
+  openView(String(N[i].m), rkey(i));
+}
+function goTo(i) {
+  const key = rkey(i);
+  if (inView(key)) select(key, true); else openHome(i);
+}
+function syncControls() {
+  document.getElementById("t-modules").classList.toggle("on", st.view === "modules");
+  document.getElementById("t-backbone").classList.toggle("on", st.view === "backbone");
+  const ms = document.getElementById("modsel");
+  ms.value = /^\d+$/.test(st.view) ? st.view : "";
+  document.getElementById("extwrap").style.visibility = /^\d+$/.test(st.view) ? "visible" : "hidden";
+  document.getElementById("ext").checked = st.ext;
+  document.getElementById("trans").checked = st.trans;
+  document.getElementById("po").checked = st.po;
+  document.getElementById("powrap").style.display = DATA.po ? "" : "none";
+  document.getElementById("sz").checked = st.size;
+  document.getElementById("szwrap").style.display = DATA.po ? "" : "none";
+  document.getElementById("pk").checked = st.pk;
+  svg.classList.toggle("showpk", st.pk);
+  document.getElementById("hide").checked = st.hide;
+  document.getElementById("hidewrap").style.visibility = /^\d+$/.test(st.view) ? "visible" : "hidden";
+  svg.classList.toggle("showpo", st.po);
+}
+
+// ---- panel -------------------------------------------------------------------
+function link(i) { return `<a data-goto="${i}" title="${esc(M[N[i].m].short)}">${esc(N[i].n)}</a>`; }
+function grouped(list) {
+  if (!list.length) return "<p class=meta>None.</p>";
+  const by = {};
+  list.forEach(i => (by[N[i].m] = by[N[i].m] || []).push(i));
+  return Object.keys(by).sort((a, b) => a - b).map(m =>
+    `<div class=mg>${esc(M[m].short)} (${by[m].length})</div><div class=lst>` +
+    by[m].sort((a, b) => N[a].n.localeCompare(N[b].n)).map(link).join("") + "</div>").join("");
+}
+function fullClosure(i, adj) {
+  const seen = new Set(), stack = [...adj[i]];
+  while (stack.length) { const x = stack.pop(); if (seen.has(x)) continue; seen.add(x); stack.push(...adj[x]); }
+  return seen;
+}
+const DEPS = N.map(n => n.d);
+function chainToRoot(i) {
+  const prev = new Map([[i, -1]]), q = [i];
+  while (q.length) {
+    const x = q.shift();
+    if (x === ROOT) break;
+    for (const u of USERS[x]) if (!prev.has(u)) { prev.set(u, x); q.push(u); }
+  }
+  if (!prev.has(ROOT)) return [];
+  const path = []; let x = ROOT;
+  while (x !== -1) { path.push(x); x = prev.get(x); }
+  return path.reverse();
+}
+// ---- definitions ---------------------------------------------------------------
+// A list of definitions. Each one opens to show its comment, its text and its own definitions.
+const DEFS = DATA.defs, DMODS = DATA.dmods;
+function defList(u) {
+  return `<div class=defs>` + u.map(([j, lab]) => {
+    const d = DEFS[j], dm = DMODS[d.m];
+    return `<details data-def="${j}"><summary><code>${esc(lab)}</code> <span class=meta>${esc(dm[0])}, line ${d.l}</span></summary></details>`;
+  }).join("") + `</div>`;
+}
+function fillDef(det) {
+  if (det.dataset.filled) return;
+  det.dataset.filled = 1;
+  const d = DEFS[+det.dataset.def], dm = DMODS[d.m];
+  let h = `<div>`;
+  if (d.c) h += `<pre class=cm>${d.c}</pre>`;
+  h += `<pre>${d.s}</pre>`;
+  if (dm[1]) h += `<div class=meta><a href="https://github.com/circlefin/formal-tendermint/blob/0d8a39ee3683c6d0472a4030f6fc337648f0dce1/tendermint/tla/${esc(dm[1])}#L${d.l}" target="_blank">${esc(dm[1])}</a> line ${d.l}</div>`;
+  if (d.u) h += defList(d.u);
+  det.insertAdjacentHTML("beforeend", h + `</div>`);
+}
+panel.addEventListener("toggle", e => {
+  if (e.target.matches("details[data-def]") && e.target.open) fillDef(e.target);
+}, true);
+// A click on a name in a statement or a definition opens the definition in the list below that text.
+function openDef(a) {
+  const box = a.closest("details[data-def]");
+  const list = box ? box.querySelector(":scope > div > .defs") : panel.querySelector(":scope > .defs");
+  const det = list && list.querySelector(`:scope > details[data-def="${a.dataset.def}"]`);
+  if (!det) return;
+  fillDef(det);
+  det.open = true;
+  det.scrollIntoView({block: "nearest"});
+  det.classList.add("flash");
+  setTimeout(() => det.classList.remove("flash"), 900);
+}
+// The open definitions, as paths of indices from the top list, to open them again after a new render.
+function openPaths() {
+  return [...panel.querySelectorAll("details[data-def][open]")].map(d => {
+    const p = [];
+    for (let x = d; x; x = x.parentElement.closest("details[data-def]")) p.unshift(x.dataset.def);
+    return p;
+  });
+}
+function reopen(paths) {
+  paths.forEach(p => {
+    let box = panel;
+    for (const j of p) {
+      const list = box === panel ? panel.querySelector(":scope > .defs") : box.querySelector(":scope > div > .defs");
+      const det = list && list.querySelector(`:scope > details[data-def="${j}"]`);
+      if (!det) return;
+      fillDef(det); det.open = true; box = det;
+    }
+  });
+}
+let SHOWN = null;
+function showPanel() {
+  const s = st.sel, keep = SHOWN === s ? openPaths() : [], top = panel.scrollTop;
+  SHOWN = s;
+  showPanel1();
+  if (keep.length) { reopen(keep); panel.scrollTop = top; }
+}
+function showPanel1() {
+  const s = st.sel;
+  if (s === null) { panel.innerHTML = viewHelp(); return; }
+  if (s[0] === "m") { panel.innerHTML = modulePanel(+s.slice(1)); return; }
+  const i = +s.slice(1), n = N[i], m = M[n.m];
+  const k = kindOf(i);
+  const pre = fullClosure(i, DEPS), use = fullClosure(i, USERS);
+  const chain = chainToRoot(i);
+  let h = `<h3><span class="badge b-${k}">${esc(n.kw)}</span>${esc(n.n)}</h3>`;
+  h += `<div class=meta>Module <a data-mod="${n.m}">${esc(m.short)}</a>` +
+       (m.file ? `, <a href="https://github.com/circlefin/formal-tendermint/blob/0d8a39ee3683c6d0472a4030f6fc337648f0dce1/tendermint/tla/${esc(m.file)}#L${n.l}" target="_blank">${esc(m.file)}</a> line ${n.l}` : `, line ${n.l}`) + `</div>`;
+  if (n.o != null) {
+    let tot = n.o;
+    pre.forEach(j => { tot += N[j].o || 0; });
+    h += `<div class=meta>Proof obligations: ${n.o} in its proof, ${tot} with all its premises.</div>`;
+  }
+  if (n.pk) {
+    h += `<div class=meta>${swatch(n.pk)} Proof kind: ${PK[n.pk][0]}. ` +
+      (n.ns ? `The proof has ${n.ns} steps.` : n.aux ? `The proof has no steps: it is an auxiliary lemma.` :
+       `The proof has no steps, but it is a main result.`) + `</div>`;
+  }
+  if (n.i) {
+    h += `<p>` + n.i.map(k => `Proof by induction ${INDTEXT[k]}.`).join("<br>");
+    if (n.i.includes("inv"))
+      h += n.st && n.st.length ? ` Step lemma: ${n.st.map(link).join(", ")}.` : ` The proof itself contains the step case.`;
+    h += `</p>`;
+  }
+  if (n.p) h += `<div class=meta>Backbone part: ${esc(DATA.parts[n.p])}</div>`;
+  if (n.r) h += `<p>${n.r}</p>`;
+  h += `<h4>Statement</h4><pre>${n.s}</pre>`;
+  if (n.u) h += `<h4>Definitions in the statement: ${n.u.length}</h4>` + defList(n.u);
+  if (n.c) h += `<h4>Comment in the source</h4><pre class=cm>${n.c}</pre>`;
+  h += `<div class=btns>` +
+       (inView(s) && st.view === String(n.m) ? "" : `<button data-mod="${n.m}" data-sel="${i}">Open in module view</button>`) +
+       (n.p && st.view !== "backbone" ? `<button data-bb="${i}">Open in backbone</button>` : "") + `</div>`;
+  h += `<h4>Premises: ${n.d.length} direct, ${pre.size} in total</h4>` + grouped(n.d);
+  h += `<h4>Used by: ${USERS[i].length} direct, ${use.size} in total</h4>` + grouped(USERS[i]);
+  if (chain.length > 1) h += `<h4>A shortest chain of users to ${esc(N[ROOT].n)}</h4><div class=chain>` +
+       chain.map(link).join(" &rarr; ") + `</div>`;
+  panel.innerHTML = h;
+}
+function modulePanel(mi) {
+  const m = M[mi];
+  const inner = N.map((n, i) => i).filter(i => N[i].m === mi);
+  const cites = {}, citedBy = {};
+  inner.forEach(i => {
+    N[i].d.forEach(d => { if (N[d].m !== mi) cites[N[d].m] = (cites[N[d].m] || 0) + 1; });
+    USERS[i].forEach(u => { if (N[u].m !== mi) citedBy[N[u].m] = (citedBy[N[u].m] || 0) + 1; });
+  });
+  const tbl = o => Object.keys(o).length ? "<table>" + Object.keys(o).sort((a, b) => a - b).map(k =>
+      `<tr><td><a data-mod="${k}">${esc(M[k].short)}</a></td><td>${o[k]}</td></tr>`).join("") + "</table>" : "<p class=meta>None.</p>";
+  const exported = inner.filter(i => USERS[i].some(u => N[u].m !== mi));
+  let h = `<h3>${esc(m.name)}</h3><p>${m.desc}</p>`;
+  h += `<div class=meta>${inner.length} results reach ${esc(N[ROOT].n)}` + (m.ext.length ? `. EXTENDS ${esc(m.ext.join(", "))}` : "") + `.</div>`;
+  if (m.o != null) h += `<div class=meta>Proof obligations: ${m.o} in the results that reach ${esc(N[ROOT].n)}, ${m.ot} in the module.</div>`;
+  h += `<div class=btns><button data-mod="${mi}">Open module view</button></div>`;
+  h += `<h4>Cites results of these modules (count of citations)</h4>` + tbl(cites);
+  h += `<h4>Results of these modules cite it (count of citations)</h4>` + tbl(citedBy);
+  h += `<h4>Results that other modules cite: ${exported.length}</h4><div class=lst>` + exported.map(link).join("") + "</div>";
+  return h;
+}
+function viewHelp() {
+  if (st.view === "modules")
+    return `<h3>1. Modules</h3><p>Each node is a module. An arrow from A to B tells that results of B cite results of A. A wider arrow has more citations.</p>
+      <p>Click a module to show its citations. Double-click it to open the backbone with the main result of the module selected. Double-click this result to open the module view.</p>`;
+  if (st.view === "backbone")
+    return `<h3>2. Backbone</h3><p>The backbone shows ${DATA.counts.bb} results of the main argument and the ${DATA.counts.ax} assumptions and library theorems that they reach. The second line of each node names its part of the paper proof.</p>
+      <p>A solid arrow is a direct citation. A dashed arrow from A to B tells that the proof of B reaches A only through results that the backbone does not show.</p>
+      <p>Click a result to show its role, its statement and its premises. Double-click it to open its module view.</p>`;
+  return modulePanel(+st.view) + `<p>Double-click a result of this module to open the backbone. If the backbone does not show the result, the page selects the first backbone result in its chain of users to ${esc(N[ROOT].n)}.</p>`;
+}
+panel.addEventListener("click", e => {
+  const dl = e.target.closest("a.dl");
+  if (dl) { openDef(dl); return; }
+  const a = e.target.closest("[data-goto],[data-mod],[data-bb]");
+  if (!a) return;
+  if (a.hasAttribute("data-goto")) { goTo(+a.getAttribute("data-goto")); return; }
+  if (a.hasAttribute("data-bb")) { openView("backbone", rkey(+a.getAttribute("data-bb"))); return; }
+  const sel = a.getAttribute("data-sel");
+  openView(a.getAttribute("data-mod"), sel == null ? null : rkey(+sel));
+});
+
+// ---- controls ----------------------------------------------------------------
+const ms = document.getElementById("modsel");
+ms.innerHTML = `<option value="">(choose)</option>` + M.map((m, i) => `<option value="${i}">${esc(m.short)}</option>`).join("");
+ms.addEventListener("change", () => { if (ms.value !== "") openView(ms.value); });
+document.getElementById("t-modules").onclick = () => openView("modules");
+document.getElementById("t-backbone").onclick = () => openView("backbone");
+document.getElementById("fit").onclick = fit;
+document.getElementById("zin").onclick = () => zoomAt(1 / 1.4, VB.x + VB.w / 2, VB.y + VB.h / 2);
+document.getElementById("zout").onclick = () => zoomAt(1.4, VB.x + VB.w / 2, VB.y + VB.h / 2);
+document.getElementById("trans").onchange = e => { st.trans = e.target.checked; highlight(); saveHash(); };
+document.getElementById("po").onchange = e => { st.po = e.target.checked; syncControls(); saveHash(); };
+document.getElementById("pk").onchange = e => { st.pk = e.target.checked; syncControls(); saveHash(); };
+document.getElementById("hide").onchange = e => { st.hide = e.target.checked; redraw(); };
+// Draw the view again after an option changed its layout. Keep the zoom, and keep one box at the same
+// place on the screen: the selected result, or else the box nearest the center that is still in the view.
+function redraw() {
+  const s = st.sel, old = ELEMS ? ELEMS.nodes : {}, ovb = VB ? {...VB} : null;
+  draw();
+  if (ovb) {
+    let a = s && old[s] && ELEMS.nodes[s] ? s : null;
+    if (!a) {
+      const cx = ovb.x + ovb.w / 2, cy = ovb.y + ovb.h / 2;
+      let best = Infinity;
+      for (const k in old) {
+        if (!ELEMS.nodes[k]) continue;
+        const d = Math.hypot(old[k].x - cx, old[k].y - cy);
+        if (d < best) { best = d; a = k; }
+      }
+    }
+    if (a) {
+      const o = old[a], n = ELEMS.nodes[a];
+      VB = {x: n.x - (o.x - ovb.x), y: n.y - (o.y - ovb.y), w: ovb.w, h: ovb.h};
+      applyVB();
+    }
+  }
+  if (s && ELEMS.nodes[s]) select(s); else select(null);
+}
+document.getElementById("ext").onchange = e => { st.ext = e.target.checked; redraw(); };
+document.getElementById("sz").onchange = e => { st.size = e.target.checked; redraw(); };
+const search = document.getElementById("search");
+const dl = document.getElementById("names");
+const LABELS = N.map((n, i) => `${n.n} (${M[n.m].short})`);
+dl.innerHTML = LABELS.map(l => `<option value="${esc(l)}">`).join("");
+function doSearch() {
+  const v = search.value.trim(); if (!v) return;
+  let i = LABELS.indexOf(v);
+  if (i < 0) i = N.findIndex(n => n.n === v);
+  if (i < 0) i = N.findIndex(n => n.n.toLowerCase().startsWith(v.toLowerCase()));
+  if (i < 0) i = N.findIndex(n => n.n.toLowerCase().includes(v.toLowerCase()));
+  if (i >= 0) { goTo(i); search.blur(); }
+}
+search.addEventListener("change", doSearch);
+search.addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+document.addEventListener("keydown", e => {
+  if (e.target === search) { if (e.key === "Escape") search.blur(); return; }
+  if (e.key === "/") { e.preventDefault(); search.focus(); search.select(); }
+  else if (e.key === "Escape") select(null);
+  else if (e.key === "f") fit();
+});
+
+// ---- legend ------------------------------------------------------------------
+const sw = (stroke, fill, t, dash) => `<span><i class="sw" style="background:${fill};border-color:${stroke};${dash ? "border-style:dashed" : ""}"></i>${t}</span>`;
+const ln = (c, t, dash) => `<span><i class="ln" style="border-color:${c};${dash ? "border-top-style:dashed" : ""}"></i>${t}</span>`;
+document.getElementById("legend").innerHTML =
+  sw("#56d364", "#10260f", `<code><span class=n-op>${esc(N[ROOT].n)}</span></code>`) + sw("#58a6ff", "#0f2238", "THEOREM") +
+  sw("#8b949e", "#161b22", "LEMMA") + sw("#e3b341", "#2a2410", "ASSUME (axiom)") + sw("#bc8cff", "#22183a", "TLAPS library") +
+  sw("#8b949e", "#0d1117", "result of another module", true) + sw("#ffffff", "#161b22", "selected") +
+  ln("#39c5cf", "premise of the selected result") + ln("#f0883e", "user of the selected result") +
+  ln("#6e7681", "indirect citation", true) + `<span><i class="ln" style="border-color:#6e7681;opacity:.35"></i>from a premise with 10 or more users in the view</span>` +
+  `<span>Names: <code><span class=n-var>now</span></code> variable, <code><span class=n-con>Delta</span></code> constant, <code><span class=n-act>Tick</span></code> action, <code><span class=n-op>Lemma5Hyp</span></code> operator or result, <code><span class=n-val>nil</span></code> value</span>` +
+  (DATA.po ? `<span>Proof obligations:<i class="pobl lo0">&lt;10</i><i class="pobl lo1">10+</i><i class="pobl lo2">100+</i><i class="pobl lo3">1000+</i></span>` +
+     `<span>Size by proof obligations: the area of a square is proportional to the count. A circle has no count.</span>` : "") +
+  Object.entries(FAMILY).map(([f, [name]]) => `<span>Proof kind, ${name}:` +
+    Object.keys(PK).filter(k => PK[k][1] === f).map(k => `<span style="margin-left:8px">${swatch(k)}${PK[k][0]}</span>`).join("") + `</span>`).join("");
+
+// ---- URL hash ------------------------------------------------------------------
+function saveHash() {
+  const p = new URLSearchParams();
+  p.set("v", /^\d+$/.test(st.view) ? M[+st.view].name : st.view);
+  if (st.sel) p.set("s", st.sel[0] === "m" ? "module:" + M[+st.sel.slice(1)].name : M[N[+st.sel.slice(1)].m].name + "::" + N[+st.sel.slice(1)].n);
+  if (!st.ext) p.set("ext", "0");
+  if (st.trans) p.set("all", "1");
+  if (st.po) p.set("po", "1");
+  if (DATA.po && !st.size) p.set("size", "0");
+  if (st.pk) p.set("pk", "1");
+  if (!st.hide) p.set("hide", "0");
+  history.replaceState(null, "", "#" + p.toString());
+}
+function loadHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const v = p.get("v");
+  if (v === "modules" || v === "backbone") st.view = v;
+  else if (v) { const i = M.findIndex(m => m.name === v); if (i >= 0) st.view = String(i); }
+  st.ext = p.get("ext") !== "0";
+  st.trans = p.get("all") === "1";
+  st.po = p.get("po") === "1" && DATA.po;
+  st.size = DATA.po && p.get("size") !== "0";  // on by default
+  st.pk = p.get("pk") === "1";
+  st.hide = p.get("hide") !== "0";  // on by default
+  draw();
+  const s = p.get("s");
+  let key = null;
+  if (s && s.startsWith("module:")) { const i = M.findIndex(m => m.name === s.slice(7)); if (i >= 0) key = "m" + i; }
+  else if (s) { const i = N.findIndex(n => M[n.m].name + "::" + n.n === s); if (i >= 0) key = rkey(i); }
+  if (key && ELEMS.nodes[key]) select(key, true); else { showPanel(); saveHash(); }
+}
+loadHash();
+</script>
+</body>
+</html>

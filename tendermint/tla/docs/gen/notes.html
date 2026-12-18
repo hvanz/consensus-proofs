@@ -1,0 +1,96 @@
+<h2>How to read the graph</h2>
+<ul>
+<li>An arrow from A to B tells that the proof of B cites A by name.</li>
+<li>In the backbone and in the module views, <code>{{root}}</code> is at the right. The ASSUME statements and the library theorems are at the left.</li>
+<li>In the modules view, <code>{{rootmod}}</code> is at the right. Without "Size by proof obligations", it is at the top.</li>
+<li>Click a result to show its statement, its comment in the source, its premises and its users.</li>
+<li>The panel also shows a shortest chain of users from the selected result to <code>{{root}}</code>.</li>
+<li>Below the statement, the panel lists the definitions that the statement uses. Click a definition to show its comment, its text and the definitions that it uses.</li>
+<li>In a statement or in a definition, a name with a dotted underline has a definition. Click the name to open its definition in the list below the text.</li>
+<li>A name of the form <code>B!Spec</code> has two links. <code>B</code> opens the INSTANCE statement with its substitutions. <code>Spec</code> opens the definition in the module of the instance.</li>
+<li>Cyan shows the premises of the selected result. Orange shows the results that use it.</li>
+<li>Select "All levels" to show all the premises and all the users in the view, not only the direct ones.</li>
+<!--PO--><li>Select "Proof obligations" to show the count of proof obligations of each THEOREM and LEMMA. In the modules view, each module shows the total of its results.</li>
+<li>A brighter badge has more proof obligations.</li>
+<li>"Size by proof obligations" is on at first. It shows each result as a square. The area of the square is proportional to the count of proof obligations of the result.</li>
+<li>In the modules view, the area of a module is proportional to the total of its results.</li>
+<li>If the name fits in the square with a font of 9 px or more, the name is in the square and fills its width. Otherwise the name is below the square.</li>
+<li>An ASSUME statement and a library theorem have no count. They are small circles.</li>
+<li>The squares have different sizes, thus this option uses a different layout. Clear the option to show the normal boxes.</li><!--/PO-->
+<li>Select "Proof kind" to put stripes on each THEOREM and LEMMA. The stripes tell the kind of the result and of its proof.</li>
+<li>The direction of the stripes gives the family: horizontal for facts, / for induction, \ for liveness, and vertical for the other kinds. The color gives the kind in the family. The legend gives all the kinds.</li>
+<li>There are {{ind_inv}} proofs by induction on the steps of a behavior, {{ind_nat}} on the natural numbers and {{ind_set}} on the finite sets.
+An induction on the natural numbers or on the finite sets has this kind, also when its statement is of another kind.</li>
+<li>For a proof by induction on the steps of a behavior, the panel also shows the step lemma.</li>
+<li>In the module views, "Hide auxiliary lemmas (without steps)" is on at first. It hides the {{aux}} auxiliary lemmas. Clear it to show them. An auxiliary lemma is a THEOREM or LEMMA whose proof is one <code>BY</code> or <code>OBVIOUS</code>.</li>
+<li>The backbone results and <code>{{root}}</code> are never hidden, also when their proofs have no steps.</li>
+<li>When the lemmas are hidden, a dashed arrow from A to B tells that the proof of B reaches A only through hidden lemmas.</li>
+<li>The statements show the TLA+ operators as symbols, for example &isin; for <code>\in</code>, &and; for <code>/\</code> and &#9633; for <code>[]</code>.</li>
+<li>The legend is closed at first. Click "Legend" to open or close it. The page keeps your choice.</li>
+<li>The graph fills the graph area. If the graph area has free space at the sides or above and below, the page moves the boxes apart in that direction. The boxes keep their size and their order. When you resize the window, the page does this again.</li>
+<li>Drag to move the graph. Use the mouse wheel, or the + and &minus; buttons, to zoom.</li>
+<li>In the modules view, double-click a module to open the backbone with the main result of the module selected. Double-click this result to open the module view.</li>
+<li>The main result of a module is its backbone result with the shortest chain of users to <code>{{root}}</code>. If the backbone shows no result of the module, the double-click opens the module view.</li>
+<li>In the backbone and in a module view, double-click a result of another module to open its module view.</li>
+<li>In a module view, double-click a result of the module to open the backbone. If the backbone does not show the result, the page selects the first backbone result in the shortest chain of users to <code>{{root}}</code>.</li>
+<li>Press / to search for a result. Press Esc to clear the selection. Press f to fit the graph in the window.</li>
+<li>The address of the page keeps the view and the selection. You can copy it to show the same state again.</li>
+</ul>
+
+<h2>The three views</h2>
+<ol>
+<li><b>Modules.</b> Each node is a module. An arrow from module A to module B tells that results of B cite results of A. A wider arrow has more citations.</li>
+<li><b>Backbone.</b> {{bb}} results that make the main argument, and the {{ax}} assumptions and library theorems that they reach.
+The second line of each node names its part of the proof, for example {{part_ex}}.
+A solid arrow is a direct citation.
+A dashed arrow from A to B tells that the proof of B reaches A only through results that the backbone does not show.
+The backbone does not show an arrow from an assumption when a longer path of the backbone gives the same order.</li>
+<li><b>Module.</b> All the results of one module that <code>{{root}}</code> reaches.
+Dashed boxes are premises from other modules, grouped by module.
+Clear "Premises from other modules" to show only the results of the module.</li>
+</ol>
+
+<h2>How the graph is made</h2>
+<ul>
+<li>A Python script reads each <code>.tla</code> file of <code>tendermint/tla</code> and of the TLAPS standard library. It removes the comments first.</li>
+<li>Each named THEOREM, LEMMA and ASSUME statement is one node.</li>
+<li>The proof of a result is the text from its header to the next top-level definition or result.</li>
+<li>The script adds an edge from A to B when the name of A occurs in the proof of B. It resolves each name through EXTENDS and INSTANCE.</li>
+<li>The graph keeps only the results that <code>{{root}}</code> reaches.</li>
+<li>Each top-level definition of an operator, a function or an instance is a definition. Its text starts at its name and stops before the next top-level definition or result.</li>
+<li>The script resolves each name of a statement or of a definition through EXTENDS and INSTANCE.
+A name that the text binds, for example with <code>NEW</code>, <code>\A</code> or <code>LET</code>, has no link.</li>
+<li>A proof by induction on the natural numbers cites <code>NatInduction</code> or <code>GeneralNatInduction</code>. A proof by induction on the finite sets cites <code>FS_Induction</code>.</li>
+<li>A proof by induction on the steps of a behavior proves a formula <code>[]P</code> with <code>PTL</code>. Its base case is on <code>Init</code>, or one of its premises is a step lemma.</li>
+<li>The second case gives the latches, for example <code>{{ex_latch}}</code>: their base case is a hypothesis, of the form <code>[](P =&gt; []Q)</code>.</li>
+<li>A step lemma is a premise of such a proof that assumes <code>[Next]_vars</code>.</li>
+<li>The proof kind comes from the conclusion of the statement. A conclusion with <code>~&gt;</code> or <code>&lt;&gt;</code> is liveness, with <code>ENABLED</code> is enabledness, and with <code>[]</code> is an invariant. A conclusion <code>[]</code> of a formula with a primed variable is a fact about every step.
+A statement with <code>[Next]_vars</code> or a primed variable is about one step. Other statements are about one state.</li>
+<li>For a liveness proof, a proof that cites <code>WF_</code>, <code>SF_</code> or <code>ENABLED</code> uses a fairness rule. A proof that assumes <code>~P</code> or <code>[]~P</code> is by contradiction. Other liveness proofs combine liveness facts with <code>PTL</code>.</li>
+<li>Graphviz <code>dot</code> computes each layout when the script runs. The page only draws the layouts.</li>
+<!--PO--><li>The script <code>po.py</code> runs <code>tlapm --toolbox 0 0 -N</code> on each module. This command makes the proof obligations and does not prove them.</li>
+<li>tlapm gives the line of each obligation. The count of a result is the count of the obligations in the lines of its proof.</li>
+<li>The panel also gives the count with all the premises of the result. This count adds the counts of all the results that the proof reaches.</li>
+<li>The counts come from tlapm version {{tlapm}}.</li><!--/PO-->
+<li>The data comes from commit {{commit}}.</li>
+</ul>
+
+<h2>Limits</h2>
+<ul>
+<li>The page does not compute a new layout when you resize the window. It only increases the distances in one direction, by a factor of 3 or less.</li>
+<li>A proof of <code>[]P</code> that only combines invariants that are already proved is not marked as an induction, for example <code>{{ex_derived}}</code>.</li>
+<li>The script does not parse TLA+. It finds the names with regular expressions.</li>
+<li>An unnamed result cannot be cited, so the graph does not show it.</li>
+<li>Backend pragmas, for example <code>PTL</code> and <code>SMT</code>, are not results. The graph does not show them.</li>
+<li>The graph does not show the definitions that a proof expands with DEF. The panel shows only the definitions that the statement uses.</li>
+<li>The panel does not show the definitions in a proof, for example with DEFINE.</li>
+<li>A definition through INSTANCE is the text in the module of the instance, without the substitutions of WITH. The INSTANCE statement shows the substitutions.</li>
+<li>A bound name hides a definition with the same name in all of the text, also outside the scope of the bound name.</li>
+<li>The graph does not show the proofs inside the TLAPS library. Its theorems are leaves.</li>
+<!--PO--><li>The counts of proof obligations do not include the TLAPS library.</li>
+<li>The counts include the obligations that tlapm proves without a backend.</li>
+<li><code>tlapm --summary</code> counts {{po_summary}} obligations in the {{po_mods}} modules. The toolbox mode reports {{po_toolbox}} of them with a line. The page cannot assign the other obligations to a result.</li>
+<li>{{po_assigned}} obligations are in the proofs of the results of the graph. The other obligations are in results that <code>{{root}}</code> does not reach, or in unnamed results.</li><!--/PO-->
+<li>The proof reaches the ASSUME statements of <code>TendermintByzantine</code> and <code>TendermintOperational</code> through INSTANCE.
+The header comment of <code>TendermintPartialSyncRefinement</code> tells how it discharges them.</li>
+</ul>

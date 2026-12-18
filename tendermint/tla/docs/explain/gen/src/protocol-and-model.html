@@ -1,0 +1,338 @@
+<p class="lead">This document describes Tendermint consensus for one height and the model that the machine-checked proofs use. Two more documents explain the proof of agreement and the proof of termination.</p>
+
+<toc/>
+
+<h2 id="what">What the documents prove</h2>
+
+<p>Tendermint is a consensus protocol for a fixed set of processes. Some processes can be faulty, and a faulty process can act arbitrarily. The repository has machine-checked proofs of two properties of Tendermint. The proofs are written in TLA+, and the TLA+ Proof System checked each step. These documents explain the proofs without TLA+.</p>
+
+<ul>
+<li><b>Agreement.</b> No two correct processes decide different values. The <a href="agreement-proof.html">agreement document</a> explains the proof.</li>
+<li><b>Termination.</b> Assume that each correct process is the proposer of an infinite number of rounds. Then each correct process eventually decides. The <a href="termination-proof.html">termination document</a> explains the proof.</li>
+</ul>
+
+<p>The proofs cover one height, that is, one instance of consensus that decides one value. There are <m>n = 3f + 1</m> processes, and at most <m>f</m> of them are faulty. After an unknown time GST, a message arrives within a known bound <m>Δ</m>. Before GST, a message can wait longer than <m>Δ</m>.</p>
+
+<h2 id="notation">Notation</h2>
+
+<ul class="defs colored">
+<li><m>Π</m> is the set of processes, with <m>n = 3f + 1</m> members.</li>
+<li><m>CP</m> and <m>FP</m> are the correct and the faulty processes. They divide <m>Π</m>, and <m>FP</m> has at most <m>f</m> members. No process knows which processes are faulty.</li>
+<li><m>c</m>, <m>p</m>, and <m>q</m> are processes. <m>v</m>, <m>u</m>, and <m>w</m> are values. <m>r</m> and <m>s</m> are rounds, which are natural numbers, and <m>ℓ</m> is the round of a lock, as defined below. <m>t</m> and <m>e</m> are times. <m>σ</m> is a state.</li>
+<li><m>V</m> is the set of values, and <m>nil ∉ V</m>. <m>valid(v)</m> is the validity predicate of the application. At least one value is valid.</li>
+<li><m>proposer(r)</m> is the proposer of round <m>r</m>. It can be faulty.</li>
+<li><m>⟨PROPOSAL, r, v, vr⟩</m> is a proposal of <m>v</m> in round <m>r</m>, with the valid round <m>vr</m>. If the proposal has no valid round, then <m>vr = −1</m>.</li>
+<li><m>⟨PREVOTE, r, v⟩</m> and <m>⟨PRECOMMIT, r, v⟩</m> are votes in round <m>r</m>, with <m>v ∈ V ∪ {nil}</m>. Each message also has a sender.</li>
+<li><m>prevoteQuorum(r, v)</m> is true if <m>2f + 1</m> or more processes sent <m>⟨PREVOTE, r, v⟩</m>. <m>precommitQuorum(r, v)</m> is the same for <m>⟨PRECOMMIT, r, v⟩</m>. These two predicates use all the messages that were sent. A process only sees the messages that it received.</li>
+<li><m>round_p</m> and <m>step_p</m> are the round and the step of process <m>p</m>. The steps are <m>propose</m>, <m>prevote</m>, <m>precommit</m>, and <m>decided</m>.</li>
+<li><m>lockedValue_p</m>, <m>lockedRound_p</m>, <m>validValue_p</m>, <m>validRound_p</m>, and <m>decision_p</m> are the variables of <m>p</m>, with the names of the paper. At the start, <m>lockedValue_p</m>, <m>validValue_p</m>, and <m>decision_p</m> are <m>nil</m>, and <m>lockedRound_p</m> and <m>validRound_p</m> are <m>−1</m>.</li>
+<li><m>now</m> is the global clock. GST is the global stabilization time. <m>Δ</m> is the bound on message delays after GST.</li>
+<li><m>timeoutPropose(r)</m>, <m>timeoutPrevote(r)</m>, and <m>timeoutPrecommit(r)</m> are the timeouts of round <m>r</m>. Each one is <m>T_0 + r · T_Δ</m>, with its own constant <m>T_0</m> for each step and one common constant <m>T_Δ</m>. The four constants are positive.</li>
+</ul>
+
+<note>Tendermint documents call a prevote quorum a <i>polka</i>, and a precommit quorum a <i>commit</i>. These documents use the longer names.</note>
+
+<h3 id="executions">Executions and temporal operators</h3>
+
+<p>An <dfn>execution</dfn> is an infinite sequence of states <m>σ_0, σ_1, σ_2, …</m> The first state is an initial state. Each next state comes from one step: a step of a correct process, a delivery of messages, a step of a faulty process, or a tick of the clock. Two consecutive states can also be equal.</p>
+
+<p>A <dfn>fair execution</dfn> satisfies weak fairness for each <a class="term" href="#def-transition-rules">rule</a> of each correct process. It also satisfies weak fairness for the delivery of messages to each correct process and for the tick of the clock. <dfn>Weak fairness</dfn> for a step means this: if the step is possible in each state from some state on, then the step eventually occurs. Faulty processes get no fairness.</p>
+
+<p>Let <m>φ</m> and <m>ψ</m> be properties of states:</p>
+<ul>
+<li><m>□ φ</m>, read "always <m>φ</m>", is true at a state if <m>φ</m> is true at that state and at each later state.</li>
+<li><m>◇ φ</m>, read "eventually <m>φ</m>", is true at a state if <m>φ</m> is true at that state or at a later state.</li>
+<li><m>φ ↝ ψ</m>, read "<m>φ</m> leads to <m>ψ</m>", means <m>□ (φ ⇒ ◇ ψ)</m>. At each state where <m>φ</m> is true, <m>ψ</m> is true at that state or at a later state.</li>
+</ul>
+<p>An execution satisfies a formula if the formula is true at the first state of the execution. Each liveness claim in these documents has a formula with these symbols. Just below the formula, the same claim is in words, with explicit times.</p>
+
+<h2 id="protocol">The protocol for one height</h2>
+
+<p>Tendermint decides one value in a sequence of rounds 0, 1, 2, and so on. Each round <m>r</m> has one proposer, <m>proposer(r)</m>, and three steps:</p>
+<ol>
+<li>In the <m>propose</m> step, the proposer sends a proposal for a value.</li>
+<li>In the <m>prevote</m> step, each process sends a prevote for the proposed value or for <m>nil</m>.</li>
+<li>In the <m>precommit</m> step, each process sends a precommit for a value or for <m>nil</m>.</li>
+</ol>
+<p>A process decides <m>v</m> when it has a proposal of <m>v</m> and <m>2f + 1</m> precommits for <m>v</m> from one round. If a round does not decide, a timeout moves the processes to the next round.</p>
+
+<fig name="good_round">One round in the good case, with <m>n = 4</m> and <m>f = 1</m>. The proposer <m>p_1</m> proposes <m>v</m>. Each process receives at least <m>2f + 1 = 3</m> prevotes for <m>v</m>, so it precommits <m>v</m> and locks it, as defined below. Then each process receives at least 3 precommits for <m>v</m> and decides <m>v</m>.</fig>
+
+<h3 id="pseudocode">Pseudo-code</h3>
+
+<p>This pseudo-code gives the <dfn>transition rules</dfn>, or <em>rules</em> for short, of a correct process <m>p</m> in the model. A transition rule has a condition and an effect, and each step of the process applies one rule. The left column gives the lines of Algorithm 1 in the paper by Buchman, Kwon, and Milosevic, <a href="https://arxiv.org/abs/1807.04938">The latest gossip on BFT consensus</a>. A rule that starts with <b>upon</b> runs when its condition is true. A condition on messages uses the messages that <m>p</m> received. Thus <m>2f + 1 ⟨PREVOTE, r, v⟩</m> means prevotes for <m>v</m> in round <m>r</m> from <m>2f + 1</m> different processes. The colors of the pseudo-code are the same as the colors of the figures.</p>
+
+<pseudo>
+2–9 | Initialization:
+    |   round_p ← 0,  step_p ← propose,  decision_p ← nil
+    |   lockedValue_p ← nil,  lockedRound_p ← −1,  validValue_p ← nil,  validRound_p ← −1
+10 | upon start: StartRound(0)
+    |
+11–13, 21 | function StartRound(r):
+    |   round_p ← r,  step_p ← propose
+    |   schedule OnTimeoutPropose(r) after timeoutPropose(r)
+    |
+14–19 | upon step_p = propose ∧ proposer(round_p) = p, once in each round:
+    |   if validValue_p ≠ nil then v ← validValue_p
+    |   else v ← some value with valid(v)
+    |   broadcast ⟨PROPOSAL, round_p, v, validRound_p⟩
+    |
+22–27 | upon ⟨PROPOSAL, round_p, v, −1⟩ from proposer(round_p) while step_p = propose:
+    |   if valid(v) ∧ (lockedRound_p = −1 ∨ lockedValue_p = v) then
+    |     broadcast ⟨PREVOTE, round_p, v⟩
+    |   else
+    |     broadcast ⟨PREVOTE, round_p, nil⟩
+    |   step_p ← prevote
+    |
+28–33 | upon ⟨PROPOSAL, round_p, v, vr⟩ from proposer(round_p) and 2f + 1 ⟨PREVOTE, vr, v⟩
+    |       while step_p = propose ∧ 0 ≤ vr &lt; round_p:
+    |   if valid(v) ∧ (lockedRound_p ≤ vr ∨ lockedValue_p = v) then
+    |     broadcast ⟨PREVOTE, round_p, v⟩
+    |   else
+    |     broadcast ⟨PREVOTE, round_p, nil⟩
+    |   step_p ← prevote
+    |
+34–35 | upon 2f + 1 ⟨PREVOTE, round_p, ∗⟩ while step_p = prevote, for the first time:
+    |   schedule OnTimeoutPrevote(round_p) after timeoutPrevote(round_p)
+    |
+36–43 | upon ⟨PROPOSAL, round_p, v, ∗⟩ from proposer(round_p) and 2f + 1 ⟨PREVOTE, round_p, v⟩
+    |       while valid(v) ∧ step_p = prevote:
+    |   lockedValue_p ← v,  lockedRound_p ← round_p
+    |   broadcast ⟨PRECOMMIT, round_p, v⟩,  step_p ← precommit
+    |   validValue_p ← v,  validRound_p ← round_p
+    |
+36, 42–43 | upon ⟨PROPOSAL, round_p, v, ∗⟩ from proposer(round_p) and 2f + 1 ⟨PREVOTE, round_p, v⟩
+    |       while valid(v) ∧ step_p ∈ {precommit, decided} ∧ validRound_p &lt; round_p:
+    |   validValue_p ← v,  validRound_p ← round_p
+    |
+44–46 | upon 2f + 1 ⟨PREVOTE, round_p, nil⟩ while step_p = prevote:
+    |   broadcast ⟨PRECOMMIT, round_p, nil⟩,  step_p ← precommit
+    |
+47–48 | upon 2f + 1 ⟨PRECOMMIT, round_p, ∗⟩ while step_p ≠ decided, for the first time:
+    |   schedule OnTimeoutPrecommit(round_p) after timeoutPrecommit(round_p)
+    |
+49–51 | upon ⟨PROPOSAL, r, v, ∗⟩ from proposer(r) and 2f + 1 ⟨PRECOMMIT, r, v⟩
+    |       while decision_p = nil:
+    |   if valid(v) then decision_p ← v,  step_p ← decided
+    |
+55–56 | upon f + 1 messages of round r from different processes
+    |       while r &gt; round_p ∧ step_p ≠ decided:
+    |   StartRound(r)
+    |
+57–60 | function OnTimeoutPropose(r):
+    |   if r = round_p ∧ step_p = propose then
+    |     broadcast ⟨PREVOTE, round_p, nil⟩,  step_p ← prevote
+61–64 | function OnTimeoutPrevote(r):
+    |   if r = round_p ∧ step_p = prevote then
+    |     broadcast ⟨PRECOMMIT, round_p, nil⟩,  step_p ← precommit
+65–67 | function OnTimeoutPrecommit(r):
+    |   if r = round_p ∧ step_p ≠ decided then StartRound(round_p + 1)
+</pseudo>
+
+<p>The functions <m>OnTimeoutPropose</m>, <m>OnTimeoutPrevote</m>, and <m>OnTimeoutPrecommit</m> are also rules. Each one runs when its timer has expired. <m>StartRound</m> is not a rule, because other rules call it. Thus the pseudo-code has 13 rules. The words "for the first time" mean that the rule runs at most once in each round. The words "schedule … after" start a timer, see <a href="#time">the section about the clock</a>.</p>
+
+<p>The rule of <pl>lines 55 and 56</pl> is a <dfn>round skip</dfn>: a process moves to a higher round <m>r</m> when it receives messages of round <m>r</m> from <m>f + 1</m> different processes.</p>
+
+<p>The appendix links each rule to its definition in the TLA+ files.</p>
+
+<h3 id="locks">Locks and valid values</h3>
+
+<p>Each process keeps two pairs of a value and a round:</p>
+<ul>
+<li>The <dfn>lock</dfn> <m>(lockedValue_p, lockedRound_p)</m> records the last non-nil value that <m>p</m> precommitted, and the round of that precommit.</li>
+<li>The <dfn>valid value</dfn> <m>(validValue_p, validRound_p)</m> is a pair of a value and a round. The value <m>v</m> is the last valid value for which <m>p</m> received a proposal of <m>v</m> and a prevote quorum for <m>v</m> in one round. The round is that round.</li>
+</ul>
+<p>A locked process prevotes for a value other than its locked value in one case only. A proposal can carry a valid round <m>vr</m>. Assume that the proposed value is valid, that <m>p</m> received a prevote quorum for it in round <m>vr</m>, and that <m>lockedRound_p ≤ vr</m>. Then <m>p</m> prevotes for the proposed value, whether it is locked on this value or on another value. In each other case, a locked process prevotes for its locked value or for <m>nil</m>. Lines <pl>23</pl> and <pl>29</pl> of the pseudo-code give the two conditions.</p>
+
+<p>A proposer proposes its valid value, if it has one, together with its valid round. Thus the proposal tells the other processes where to find the evidence that a locked process needs. Figure 2 shows a lock and its release.</p>
+
+<fig name="lock_release">A lock and its release, with <m>n = 4</m>, <m>f = 1</m>, and a faulty process <m>p_4</m>. The rounds occur before GST, so messages can wait for a long time. In round 0, only <m>p_1</m> receives the prevote quorum for <m>v</m> in time, so only <m>p_1</m> locks <m>v</m>. In round 1, <m>p_1</m> prevotes <m>nil</m> because of its lock. The prevote of <m>p_4</m> for <m>w</m> reaches <m>p_1</m> only after the prevote timeout of <m>p_1</m>. In round 2, the proposal carries the valid round 1. Because <m>lockedRound_{p_1} = 0 ≤ 1</m>, <m>p_1</m> prevotes <m>w</m>.</fig>
+
+<note title="Differences from the paper">
+<ul>
+<li>The model covers one height, so lines 52 to 54 of the paper are absent. After its decision, a process goes to the step <m>decided</m> and sends no more messages.</li>
+<li><m>proposer(r)</m> is a fixed function from rounds to processes. In the paper, the function also has the height as an argument. The termination theorem has a premise on this function, see <a href="#proposers">Proposers</a>.</li>
+<li>The proposer rule (<pl>lines 14 to 19</pl>) is a separate rule. In the paper, it is a part of StartRound. Also, each process schedules the propose timeout at the start of a round, and the proposer does too. In the paper, the proposer does not schedule it (<pl n="21">lines 20 and 21</pl>). Because of maximal progress, defined below, a correct proposer leaves the <m>propose</m> step before this timeout can expire. Thus this difference has no effect.</li>
+<li>A vote carries the value <m>v</m> and not an identifier <m>id(v)</m>.</li>
+<li>The rule of <pl>line 36</pl> is split into two rules. The first rule locks and precommits in the step <m>prevote</m>. The second rule only updates the valid value later in the round. Together they do the same as the rule of the paper, which runs only "for the first time".</li>
+<li>In the model, the rules of <pl>lines 47</pl>, <pl>55</pl>, and <pl>65</pl> also need <m>step_p ≠ decided</m>. Thus a process that decided does not start a new round.</li>
+<li>In the paper, each process has a voting power. In the model, each process has one vote.</li>
+<li>The paper says that a message arrives before <m>max(t, GST) + Δ</m>. In the model, it arrives at or before this time.</li>
+</ul>
+</note>
+
+<insight>
+<li>A lock protects a value that a correct process can decide. If <m>precommitQuorum(r, v)</m> is true, then at least <m>f + 1</m> correct processes locked <m>v</m> in round <m>r</m>. Because of these locks, no other non-nil value gets a prevote quorum in a later round. The agreement document proves this claim.</li>
+<li>The valid value lets a locked process change its vote. A proposer that proposes its valid value also sends its valid round, which is the round of a prevote quorum for that value. A process with an older lock can then prevote for that value.</li>
+<li>A round skip needs <m>f + 1</m> messages from a higher round. At least one of their senders is correct, so a correct process has reached that round. Thus faulty processes alone cannot move correct processes to a higher round.</li>
+</insight>
+
+<h2 id="model">The system model</h2>
+
+<h3 id="faults">Processes and faults</h3>
+
+<p>There are <m>n = 3f + 1</m> processes, and each process has one vote. At most <m>f</m> processes are faulty. The set <m>FP</m> of faulty processes is fixed, but the processes do not know it. A faulty process can send any message with its own name as the sender. Thus it can send two different votes in one round, propose two values, or send nothing. It cannot send a message in the name of another process. The model keeps no state for faulty processes <tla name="FaultyStep" file="TendermintPartialSync.tla"/>.</p>
+
+<p>The proofs use three facts about sets of processes <tla name="ByzQuorumIntersection" file="TendermintPartialSync.tla"/>:</p>
+<ul>
+<li>Two sets of <m>2f + 1</m> or more processes have a correct process in common.</li>
+<li>A set of <m>f + 1</m> or more processes contains a correct process.</li>
+<li>There are at least <m>2f + 1</m> correct processes.</li>
+</ul>
+<p>The three facts follow from <m>n = 3f + 1</m> and <m>|FP| ≤ f</m> by counting. For example, two sets of <m>2f + 1</m> processes have at least <m>2(2f + 1) − (3f + 1) = f + 1</m> common members, and at most <m>f</m> of them are faulty. The TLA+ files state the three facts as assumptions, see <a href="#checked">What the machine checked</a>.</p>
+
+<h3 id="delivery">Messages and delivery</h3>
+
+<p>Each correct process has a set of received messages, and its rules read only this set. When a correct process sends a message, it receives the message at once, and the message becomes available to all correct processes. A message is <dfn>available</dfn> to a correct process if the message was sent and the process did not receive it yet. A delivery step gives a process all the messages that are available to it <tla name="Deliver" file="TendermintPartialSync.tla"/>. Delivery is a separate step, so that a message can wait before it reaches a process. Without this step, each correct process would read each message as soon as it is sent, also before GST.</p>
+
+<p>A message of a faulty process becomes available when a correct process receives it for the first time. From then on, it is available to all correct processes, as the message of a correct process is.</p>
+
+<p>The <dfn>send time</dfn> of a message is the time when it becomes available. Delivery satisfies this condition <tla name="DeliveryDeadline" file="TendermintPartialSync.tla"/>:</p>
+
+<p class="rule">A message with the send time <m>t</m> reaches each correct process at or before <m>max(t, GST) + Δ</m>.</p>
+
+<p>Thus before GST, a message can wait longer than <m>Δ</m>, but it arrives by <m>GST + Δ</m>. After GST, a message arrives within <m>Δ</m>. The paper calls this property Gossip communication.</p>
+
+<fig name="delivery">The delivery deadline. The message <m>m_1</m> has a send time <m>t_1</m> before GST, so it reaches each correct process by <m>GST + Δ</m>. The message <m>m_2</m> has a send time <m>t_2</m> after GST, so it reaches each correct process by <m>t_2 + Δ</m>.</fig>
+
+<h3 id="time">The clock, timers, and maximal progress</h3>
+
+<p>The global clock <m>now</m> is a natural number. It starts at 0, and only the <dfn>tick step</dfn> changes it: the tick step adds 1 to <m>now</m>. A process uses the clock only through timers. A timer for the timeout <m>T</m> that a process schedules at time <m>t</m> expires at time <m>t + T</m>. A timeout rule can run when its timer has expired.</p>
+
+<p>The tick step <tla name="Tick" file="TendermintPartialSync.tla"/> has three conditions:</p>
+<ol>
+<li>Something waits for time: a message that is not delivered, or a timer that has not expired.</li>
+<li>No correct process can run a rule. The model calls this condition <dfn>maximal progress</dfn> <tla name="CanCompute" file="TendermintPartialSync.tla"/>.</li>
+<li>The clock is before the delivery deadline of each message that is not delivered. Thus the clock can reach a deadline, but it cannot pass it.</li>
+</ol>
+
+<p>Because of maximal progress, a correct process acts on its received messages before the clock moves. For example, a process that has a prevote quorum acts on it before its prevote timer can expire.</p>
+
+<p>The constant <m>Δ</m> must be positive <tla name="DeltaType" file="TendermintPartialSync.tla"/>. Figure 4 shows why.</p>
+
+<fig name="delta_zero">Why <m>Δ</m> must be positive. With <m>Δ = 0</m>, a message with the send time <m>t ≥ GST</m> has its deadline at <m>t</m>. A faulty process makes a new message available after each delivery. Each new message stops the tick step until all correct processes receive it. Thus the clock stays at <m>t</m>, and no timer expires. This figure shows an argument from the comments of the TLA+ files. It is not a run of the model checker.</fig>
+
+<insight>
+<li>Maximal progress changes a time bound into a property of states. For example, the claim that a process acts on a prevote quorum before its timer expires becomes a claim about each state. Induction over the steps can prove such a claim.</li>
+<li>The model gives no fairness to faulty processes. But with <m>Δ = 0</m>, a faulty process can still stop the clock. The termination proof uses <m>Δ &gt; 0</m> at one place only.</li>
+</insight>
+
+<h3 id="fairness">Fairness</h3>
+
+<p>The termination theorem is about fair executions <tla name="Fairness" file="TendermintPartialSync.tla"/>. Weak fairness holds for each of the 13 rules of each correct process, for the delivery to each correct process, and for the tick step. Thus if a rule of a correct process can run and stays able to run, then it eventually runs. Also, if the tick step stays possible, then the clock eventually advances.</p>
+
+<h3 id="proposers">Proposers</h3>
+
+<p>The function <m>proposer</m> is fixed. It can choose faulty processes, and a faulty proposer can stay silent. The termination theorem has this premise on <m>proposer</m> <tla name="EveryHonestProposesAgain" file="TendermintPartialSync.tla"/>:</p>
+
+<mb>∀ p ∈ CP : ∀ b ∈ ℕ :   ∃ r &gt; b : proposer(r) = p</mb>
+
+<p>In words, each correct process is the proposer of an infinite number of rounds. A round-robin choice of proposers satisfies the premise.</p>
+
+<insight>
+<li>A faulty proposer can stop the progress of its own round. GST is not known, so the proof needs a correct proposer in a round after each bound.</li>
+<li>The premise names each correct process, not only some correct process. The termination proof selects one correct process during the execution, and it needs a later round with this process as the proposer.</li>
+</insight>
+
+<h2 id="theorems">The two theorems</h2>
+
+<h3 id="agreement">Agreement</h3>
+
+<stmt label="Theorem">
+<mb>□ (∀ p, q ∈ CP :   decision_p ≠ nil   ∧ decision_q ≠ nil   ⇒   decision_p = decision_q)</mb><tla name="AgreementInv" file="TendermintPartialSyncRefinement.tla"/>
+<p>In each execution, no two correct processes decide different values.</p>
+</stmt>
+
+<p class="spec">The property is at <tla name="Agreement" file="TendermintPartialSync.tla"/>.</p>
+
+<p>The proof of agreement does not use fairness, the clock, the timers, or the premise on proposers.</p>
+
+<h3 id="termination">Termination</h3>
+
+<stmt label="Theorem">
+<mb>(∀ p ∈ CP : ∀ b ∈ ℕ :   ∃ r &gt; b : proposer(r) = p)   ⇒   ∀ p ∈ CP : ◇ (decision_p ≠ nil)</mb><tla name="TerminationThm" file="TendermintPartialSyncTermination.tla"/>
+<p>Assume that each correct process is the proposer of an infinite number of rounds. Then in each fair execution, each correct process eventually decides. A decision does not change, so all correct processes have decided from some state on.</p>
+</stmt>
+
+<p class="spec">The property is at <tla name="Termination" file="TendermintPartialSync.tla"/>.</p>
+
+<fig name="termination_timeline">Termination on a timeline. Before GST, messages can wait longer than <m>Δ</m>, and rounds can end without a decision. After GST, messages arrive within <m>Δ</m>, and the timeouts grow with the round. Eventually, a round decides, and each correct process decides. The theorem does not give a time bound.</fig>
+
+<p>The termination document explains the proof.</p>
+
+<h2 id="checked">What the machine checked, and what the proof assumes</h2>
+
+<p>The TLA+ Proof System (TLAPS) checked each step of the two proofs. The agreement proof has 1,127 proof obligations, and TLAPS checks them in about 4 minutes on a laptop. The termination proof has 12,892 proof obligations, and TLAPS checks them in about 6.5 hours. No step of the proofs is omitted, and the TLA+ files contain no axioms.</p>
+
+<p>The proofs use these assumptions of the model:</p>
+<ul>
+<li>There are <m>n = 3f + 1</m> processes, and at most <m>f</m> of them are faulty.</li>
+<li>The proofs use the three facts about sets of processes from <a href="#faults">Processes and faults</a>. The facts follow from the numbers by counting. But the TLA+ files state them as assumptions, and the model checker TLC checked them only for <m>f = 1</m>.</li>
+<li>A faulty process cannot send a message in the name of another process.</li>
+<li>At least one value is valid.</li>
+<li><m>Δ &gt; 0</m>, GST is a natural number, and the four timeout constants are positive.</li>
+<li>Termination also uses the fairness conditions and the premise on proposers.</li>
+</ul>
+
+<p>The repository also has runs of the model checker TLC. These runs explore small models with a bound on the rounds. They found the counterexamples that the termination document shows. They do not prove a claim for all sizes and all rounds.</p>
+
+<p>The model covers one height with a fixed set of processes. It does not cover changes of the process set, accountability, or the execution of the decided values.</p>
+
+<insight>
+<li>The three facts about sets of processes are the only assumptions that are mathematical facts and not choices of the model. A complete check must prove them by counting, or accept them.</li>
+<li>Agreement uses no fairness and no bound on delays. Thus agreement holds also before GST, when messages can wait longer than <m>Δ</m>.</li>
+</insight>
+
+<h2 id="appendix">Appendix: names in the TLA+ files</h2>
+
+<p>This table gives the TLA+ name of each item in this document and a link to its definition. The text refers to the entry tla:N as [tla:N].</p>
+
+<div class="table-wrap">
+<table class="appx">
+<thead><tr><th>Item in this document</th><th>TLA+ name</th><th>Definition</th></tr></thead>
+<tbody>
+<tr><td><m>Π</m>, <m>n</m>, <m>f</m></td><td><code>Validators</code>, <code>f</code>, <code>ValidatorsCardinality</code></td><td><tla name="Validators" file="TendermintPartialSync.tla"/> <tla name="ValidatorsCardinality" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><m>CP</m>, <m>FP</m></td><td><code>Honest</code>, <code>Faulty</code>, <code>FaultyCardinality</code></td><td><tla name="Honest" file="TendermintPartialSync.tla"/> <tla name="FaultyCardinality" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><m>V</m>, <m>valid</m>, <m>nil</m></td><td><code>Values</code>, <code>Valid</code>, <code>nil</code></td><td><tla name="Values" file="TendermintPartialSync.tla"/> <tla name="Valid" file="TendermintPartialSync.tla"/> <tla name="nil" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><m>proposer</m></td><td><code>Proposer</code></td><td><tla name="Proposer" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Messages</td><td><code>Proposal</code>, <code>Prevote</code>, <code>Precommit</code></td><td><tla name="Message" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><m>round_p</m>, <m>step_p</m></td><td><code>round</code>, <code>step</code></td><td><tla name="round" file="TendermintPartialSync.tla"/> <tla name="step" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><m>lockedValue_p</m>, <m>lockedRound_p</m></td><td><code>locked</code></td><td><tla name="locked" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><m>validValue_p</m>, <m>validRound_p</m></td><td><code>valid</code></td><td><tla name="valid" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><m>decision_p</m></td><td><code>decision</code></td><td><tla name="decision" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Received messages</td><td><code>rcvd</code></td><td><tla name="rcvd" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>A send, with the receipt by the sender</td><td><code>Broadcast</code></td><td><tla name="Broadcast" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Available messages</td><td><code>Available</code></td><td><tla name="Available" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Send time</td><td><code>sentTime</code></td><td><tla name="sentTime" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><m>now</m>, GST, <m>Δ</m></td><td><code>now</code>, <code>GST</code>, <code>Delta</code></td><td><tla name="now" file="TendermintPartialSync.tla"/> <tla name="GST" file="TendermintPartialSync.tla"/> <tla name="Delta" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Timeouts</td><td><code>TimeoutPropose</code>, <code>TimeoutPrevote</code>, <code>TimeoutPrecommit</code></td><td><tla name="TimeoutPropose" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Initialization, <pl>lines 2 to 10</pl></td><td><code>Init</code></td><td><tla name="Init" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><m>StartRound</m>, <pl>lines 11 to 13</pl> and 21, and the timers</td><td><code>ResetTimersFor</code>, <code>timer</code></td><td><tla name="ResetTimersFor" file="TendermintPartialSync.tla"/> <tla name="timer" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 14 to 19</pl></td><td><code>Propose</code></td><td><tla name="Propose" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 22 to 27</pl></td><td><code>OnProposalNoPOL</code></td><td><tla name="OnProposalNoPOL" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 28 to 33</pl></td><td><code>OnProposalWithPOL</code></td><td><tla name="OnProposalWithPOL" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 34 to 35</pl></td><td><code>ScheduleTimeoutPrevote</code></td><td><tla name="ScheduleTimeoutPrevote" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 36 to 43</pl></td><td><code>OnPrevoteQuorumValueFirstTime</code></td><td><tla name="OnPrevoteQuorumValueFirstTime" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl n="36b">Line 36</pl>, update of the valid value</td><td><code>OnPrevoteQuorumValueLateUpdate</code></td><td><tla name="OnPrevoteQuorumValueLateUpdate" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 44 to 46</pl></td><td><code>OnPrevoteQuorumNil</code></td><td><tla name="OnPrevoteQuorumNil" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 47 to 48</pl></td><td><code>ScheduleTimeoutPrecommit</code></td><td><tla name="ScheduleTimeoutPrecommit" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 49 to 51</pl></td><td><code>OnPrecommitQuorumValue</code></td><td><tla name="OnPrecommitQuorumValue" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 55 to 56</pl></td><td><code>SkipRound</code></td><td><tla name="SkipRound" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 57 to 60</pl></td><td><code>OnTimeoutPropose</code></td><td><tla name="OnTimeoutPropose" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 61 to 64</pl></td><td><code>OnTimeoutPrevote</code></td><td><tla name="OnTimeoutPrevote" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><pl>Lines 65 to 67</pl></td><td><code>OnTimeoutPrecommit</code></td><td><tla name="OnTimeoutPrecommit" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Step of a faulty process</td><td><code>FaultyStep</code></td><td><tla name="FaultyStep" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Delivery step</td><td><code>Deliver</code></td><td><tla name="Deliver" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Delivery deadline</td><td><code>DeliveryDeadline</code></td><td><tla name="DeliveryDeadline" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Tick step</td><td><code>Tick</code></td><td><tla name="Tick" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Condition 1 of the tick step</td><td><code>TickUseful</code></td><td><tla name="TickUseful" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Maximal progress</td><td><code>CanCompute</code></td><td><tla name="CanCompute" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Fairness</td><td><code>Fairness</code></td><td><tla name="Fairness" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Facts about sets of processes</td><td><code>ByzQuorumIntersection</code>, <code>WeakQuorumHasHonest</code>, <code>QuorumAvailable</code></td><td><tla name="ByzQuorumIntersection" file="TendermintPartialSync.tla"/> <tla name="WeakQuorumHasHonest" file="TendermintPartialSync.tla"/> <tla name="QuorumAvailable" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td><m>Δ &gt; 0</m></td><td><code>DeltaType</code></td><td><tla name="DeltaType" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Agreement</td><td><code>Agreement</code>, <code>AgreementInv</code></td><td><tla name="Agreement" file="TendermintPartialSync.tla"/> <tla name="AgreementInv" file="TendermintPartialSyncRefinement.tla"/></td></tr>
+<tr><td>Premise on proposers</td><td><code>EveryHonestProposesAgain</code></td><td><tla name="EveryHonestProposesAgain" file="TendermintPartialSync.tla"/></td></tr>
+<tr><td>Termination</td><td><code>Termination</code>, <code>TerminationThm</code></td><td><tla name="Termination" file="TendermintPartialSync.tla"/> <tla name="TerminationThm" file="TendermintPartialSyncTermination.tla"/></td></tr>
+</tbody>
+</table>
+</div>
