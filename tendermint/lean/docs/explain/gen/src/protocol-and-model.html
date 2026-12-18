@@ -1,0 +1,358 @@
+<p class="lead">This document describes Tendermint consensus for one height and the models that the machine-checked proofs use. Two more documents explain the proof of agreement and the proof of termination.</p>
+
+<toc/>
+
+<h2 id="what">What the documents prove</h2>
+
+<p>Tendermint is a consensus protocol for a fixed set of processes. Some processes can be faulty, and a faulty process can act arbitrarily. The repository has machine-checked proofs of two properties of Tendermint, in TLA+ and in Lean 4. These documents explain the Lean proofs in math, not in Lean code. The Lean proof checker checked each step of these proofs.</p>
+
+<ul>
+<li><b>Agreement.</b> No two correct processes decide different values. The proof is in the agreement document.</li>
+<li><b>Termination.</b> Assume that each correct process is the proposer of an infinite number of rounds. Then in each fair execution of the model with a clock, each correct process eventually decides. The proof is in the termination document.</li>
+</ul>
+
+<p>The proofs cover one height, that is, one instance of consensus that decides one value. Each process has a voting power, and the faulty processes have less than one third of the total voting power. Before an unknown time GST, a message can wait for an unknown time. A message that is sent after GST arrives within a known bound <m>Δ</m>. A message that is sent before GST arrives at most <m>Δ</m> after GST.</p>
+
+<p>The proofs use two forms of the model. Agreement is proved for a model without a clock, in which a timeout rule needs no expired timer. The model with a clock and timers refines the model without a clock, so agreement is also true in the model with a clock. Termination is proved for the model with a clock. Thus both theorems hold for the model with a clock. <a href="#noclock">The model without a clock</a> gives the differences between the two forms.</p>
+
+<h2 id="notation">Notation</h2>
+
+<ul class="defs colored">
+<li><m>Π</m> is the set of processes. Each process <m>p</m> has a voting power <m>power(p)</m>, which is a natural number <src name="Weighting"/>. The model fixes a finite list of processes with their voting powers. Each process that is not in the list has the voting power 0.</li>
+<li>For a set <m>Q</m> of processes, <m>power(Q)</m> is the sum of the voting powers of its members. <m>n = power(Π)</m> is the total voting power.</li>
+<li><m>CP</m> and <m>FP</m> are the correct and the faulty processes. They divide <m>Π</m>, and <m>3 · power(FP) &lt; n</m> <src name="Weighting.faultBound"/>. Thus the faulty processes have less than one third of the voting power. No process knows which processes are faulty.</li>
+<li>A <dfn>quorum</dfn> is a set <m>Q</m> of processes with <m>3 · power(Q) &gt; 2n</m>, that is, with more than two thirds of the voting power <src name="byzQuorum" file="Async/Model.lean"/>. A <dfn>weak quorum</dfn> is a set <m>Q</m> with <m>3 · power(Q) &gt; n</m>, that is, with more than one third of the voting power <src name="weakQuorum" file="Async/Model.lean"/>.</li>
+<li><m>p</m>, <m>q</m>, <m>c</m>, and <m>d</m> are processes. <m>v</m>, <m>u</m>, and <m>w</m> are values. <m>r</m>, <m>s</m>, and <m>b</m> are rounds, which are natural numbers. <m>t</m> and <m>e</m> are times.</li>
+<li><m>V</m> is the set of non-nil values, so <m>nil ∉ V</m>. <m>valid(v)</m> is the validity predicate of the application. At least one value is valid <src name="Context"/>.</li>
+<li><m>proposer(r)</m> is the proposer of round <m>r</m>. It can be faulty.</li>
+<li><m>⟨PROPOSAL, r, v, vr⟩</m> is a proposal of <m>v</m> in round <m>r</m>, with the valid round <m>vr</m> <src name="Proposal"/>, defined below. If the proposal has no valid round, then <m>vr = −1</m>.</li>
+<li><m>⟨PREVOTE, r, v⟩</m> and <m>⟨PRECOMMIT, r, v⟩</m> are votes in round <m>r</m>, with <m>v ∈ V ∪ {nil}</m> <src name="Vote"/>. Each message also has a sender.</li>
+<li><m>prevoteQuorum(r, v)</m> is true if the senders of <m>⟨PREVOTE, r, v⟩</m> include a quorum <src name="ExistsPrevoteQuorum" file="Byzantine/Model.lean"/>. <m>precommitQuorum(r, v)</m> is the same for <m>⟨PRECOMMIT, r, v⟩</m>. A claim applies these predicates to all the messages that were sent. A rule applies them to the messages that its process received.</li>
+<li><m>round_p</m> and <m>step_p</m> are the round and the step of process <m>p</m>. The steps are <m>propose</m>, <m>prevote</m>, <m>precommit</m>, and <m>decided</m>.</li>
+<li><m>lockedValue_p</m>, <m>lockedRound_p</m>, <m>validValue_p</m>, <m>validRound_p</m>, and <m>decision_p</m> are the variables of <m>p</m>, with the names of the paper <src name="LocalState"/>. At the start, <m>lockedValue_p</m>, <m>validValue_p</m>, and <m>decision_p</m> are <m>nil</m>, and <m>lockedRound_p</m> and <m>validRound_p</m> are <m>−1</m>.</li>
+<li><m>now</m> is the global clock <src name="State.now"/>. GST is the global stabilization time. <m>Δ</m> is the bound on message delays after GST <src name="Timing"/>.</li>
+<li><m>timeoutPropose(r)</m>, <m>timeoutPrevote(r)</m>, and <m>timeoutPrecommit(r)</m> are the timeouts of round <m>r</m> <src name="Timing.propose"/>. They are <m>T_{propose} + r · T_Δ</m>, <m>T_{prevote} + r · T_Δ</m>, and <m>T_{precommit} + r · T_Δ</m>. The four constants are positive.</li>
+</ul>
+
+<p class="spec">The Lean files write <code>none</code> for the round −1 and for nil.</p>
+
+<note>Tendermint documents call a prevote quorum a <i>polka</i>. These documents use the longer name.</note>
+
+<h3 id="executions">Executions and temporal operators</h3>
+
+<p>An <dfn>execution</dfn> is an infinite sequence of states <m>σ_0, σ_1, σ_2, …</m> The first state is an initial state. In the model with a clock, each next state comes from one step: a step of a correct process, a delivery of messages, a step of a faulty process, or a tick of the clock. Two consecutive states can also be equal <src name="Spec"/>. The model without a clock has no tick.</p>
+
+<p>Let <m>φ</m> and <m>ψ</m> be properties of states:</p>
+<ul>
+<li><m>□ φ</m>, read "always <m>φ</m>", is true at a state if <m>φ</m> is true at that state and at each later state.</li>
+<li><m>◇ φ</m>, read "eventually <m>φ</m>", is true at a state if <m>φ</m> is true at that state or at a later state.</li>
+<li><m>φ ↝ ψ</m>, read "<m>φ</m> leads to <m>ψ</m>", means <m>□ (φ ⇒ ◇ ψ)</m> <src name="LeadsTo"/>. If <m>φ</m> is true at a state, then <m>ψ</m> is true at that state or at a later state.</li>
+</ul>
+<p>An execution satisfies a formula if the formula is true at the first state of the execution. Each liveness claim in these documents has a formula with these symbols. Just below the formula, the same claim is in words. A claim with a time bound has explicit times.</p>
+
+<p class="spec">In the Lean files, an execution is a function from the natural numbers to the states. Each temporal operator is a quantifier over the positions of the execution.</p>
+
+<h2 id="protocol">The protocol for one height</h2>
+
+<p>Tendermint decides one value in a sequence of rounds 0, 1, 2, and so on. Each round <m>r</m> has one proposer, <m>proposer(r)</m>, and three steps:</p>
+<ol>
+<li>In the <m>propose</m> step, the proposer sends a proposal for a value.</li>
+<li>In the <m>prevote</m> step, each process sends a prevote for the proposed value or for <m>nil</m>.</li>
+<li>In the <m>precommit</m> step, each process sends a precommit for a value or for <m>nil</m>.</li>
+</ol>
+<p>A process decides a non-nil value <m>v</m> when it has received a proposal of <m>v</m> and precommits for <m>v</m> from a quorum in one round. If a round does not decide, a timeout moves the processes to the next round.</p>
+
+<fig name="good_round">This figure shows one round in the good case, with four processes of voting power 1. A quorum is then a set of three or four processes. The proposer <m>p_1</m> proposes <m>v</m>. Each process receives prevotes for <m>v</m> from a quorum, so it precommits <m>v</m> and records a lock, defined below, on <m>v</m>. Then each process receives precommits for <m>v</m> from a quorum and decides <m>v</m>.</fig>
+
+<h3 id="pseudocode">Pseudo-code</h3>
+
+<p>This pseudo-code gives the <dfn>transition rules</dfn>, or <em>rules</em> for short, of a correct process <m>p</m> in the model with a clock. A transition rule has a condition and an effect, and each step of the process applies one rule. The left column gives the lines of Algorithm 1 in the paper by Buchman, Kwon, and Milosevic, <a href="https://arxiv.org/abs/1807.04938">The latest gossip on BFT consensus</a>. A rule that starts with <b>upon</b> runs when its condition is true.</p>
+
+<p>A condition on messages uses the messages that <m>p</m> received. The pseudo-code writes the sizes of the paper. Thus <m>2f + 1 ⟨PREVOTE, r, v⟩</m> means prevotes for <m>v</m> in round <m>r</m> from a quorum, and <m>f + 1</m> messages means messages from a weak quorum. The pseudo-code keeps the <tip text="With <m>3f + 1</m> processes of voting power 1, a quorum has at least <m>2f + 1</m> processes, and a weak quorum has at least <m>f + 1</m>.">sizes of the paper</tip>.</p>
+
+<pseudo>
+2–9 | Initialization:
+    |   round_p ← 0,  step_p ← propose,  decision_p ← nil
+    |   lockedValue_p ← nil,  lockedRound_p ← −1,  validValue_p ← nil,  validRound_p ← −1
+10 | upon start: StartRound(0)
+    |
+11–13, 21 | function StartRound(r):
+    |   round_p ← r,  step_p ← propose
+    |   schedule OnTimeoutPropose(r) after timeoutPropose(r)
+    |
+14–19 | upon step_p = propose ∧ proposer(round_p) = p, once in each round:
+    |   if validValue_p ≠ nil then v ← validValue_p
+    |   else v ← some value with valid(v)
+    |   broadcast ⟨PROPOSAL, round_p, v, validRound_p⟩
+    |
+22–27 | upon ⟨PROPOSAL, round_p, v, −1⟩ from proposer(round_p) while step_p = propose:
+    |   if valid(v) ∧ (lockedRound_p = −1 ∨ lockedValue_p = v) then
+    |     broadcast ⟨PREVOTE, round_p, v⟩
+    |   else
+    |     broadcast ⟨PREVOTE, round_p, nil⟩
+    |   step_p ← prevote
+    |
+28–33 | upon ⟨PROPOSAL, round_p, v, vr⟩ from proposer(round_p) and 2f + 1 ⟨PREVOTE, vr, v⟩
+    |       while step_p = propose ∧ 0 ≤ vr &lt; round_p:
+    |   if valid(v) ∧ (lockedRound_p ≤ vr ∨ lockedValue_p = v) then
+    |     broadcast ⟨PREVOTE, round_p, v⟩
+    |   else
+    |     broadcast ⟨PREVOTE, round_p, nil⟩
+    |   step_p ← prevote
+    |
+34–35 | upon 2f + 1 ⟨PREVOTE, round_p, ∗⟩ while step_p = prevote, for the first time:
+    |   schedule OnTimeoutPrevote(round_p) after timeoutPrevote(round_p)
+    |
+36–43 | upon ⟨PROPOSAL, round_p, v, ∗⟩ from proposer(round_p) and 2f + 1 ⟨PREVOTE, round_p, v⟩
+    |       while valid(v) ∧ step_p = prevote:
+    |   lockedValue_p ← v,  lockedRound_p ← round_p
+    |   broadcast ⟨PRECOMMIT, round_p, v⟩,  step_p ← precommit
+    |   validValue_p ← v,  validRound_p ← round_p
+    |
+36, 42–43 | upon ⟨PROPOSAL, round_p, v, ∗⟩ from proposer(round_p) and 2f + 1 ⟨PREVOTE, round_p, v⟩
+    |       while valid(v) ∧ step_p ∈ {precommit, decided} ∧ validRound_p &lt; round_p:
+    |   validValue_p ← v,  validRound_p ← round_p
+    |
+44–46 | upon 2f + 1 ⟨PREVOTE, round_p, nil⟩ while step_p = prevote:
+    |   broadcast ⟨PRECOMMIT, round_p, nil⟩,  step_p ← precommit
+    |
+47–48 | upon 2f + 1 ⟨PRECOMMIT, round_p, ∗⟩ while step_p ≠ decided, for the first time:
+    |   schedule OnTimeoutPrecommit(round_p) after timeoutPrecommit(round_p)
+    |
+49–51 | upon ⟨PROPOSAL, r, v, ∗⟩ from proposer(r) and 2f + 1 ⟨PRECOMMIT, r, v⟩
+    |       while decision_p = nil ∧ valid(v):
+    |   decision_p ← v,  step_p ← decided
+    |
+55–56 | upon f + 1 messages of round r from different processes
+    |       while r &gt; round_p ∧ step_p ≠ decided:
+    |   StartRound(r)
+    |
+57–60 | function OnTimeoutPropose(r):
+    |   if r = round_p ∧ step_p = propose then
+    |     broadcast ⟨PREVOTE, round_p, nil⟩,  step_p ← prevote
+61–64 | function OnTimeoutPrevote(r):
+    |   if r = round_p ∧ step_p = prevote then
+    |     broadcast ⟨PRECOMMIT, round_p, nil⟩,  step_p ← precommit
+65–67 | function OnTimeoutPrecommit(r):
+    |   if r = round_p ∧ step_p ≠ decided then StartRound(round_p + 1)
+</pseudo>
+
+<p>A <dfn>round skip</dfn> is a move to a higher round <m>r</m> by the rule at <pl>lines 55 and 56</pl>. The process makes it after it received messages of round <m>r</m> from a weak quorum.</p>
+
+<p>This table gives the Lean definition of each rule, and of the other three kinds of steps.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Lines</th><th>Rule or step</th><th>Lean</th></tr></thead>
+<tbody>
+<tr><td><pl>2 to 10</pl></td><td>the initial state</td><td><src name="Init" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>14 to 19</pl></td><td>the proposal of the proposer</td><td><src name="Action.propose" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>22 to 27</pl></td><td>a prevote on a proposal with the valid round −1</td><td><src name="Action.onProposalNoPOL" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>28 to 33</pl></td><td>a prevote on a proposal with a valid round</td><td><src name="Action.onProposalWithPOL" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>34 and 35</pl></td><td>the start of the prevote timer</td><td><src name="Action.scheduleTimeoutPrevote" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>36 to 43</pl></td><td>a precommit for a value, which sets <m>lockedValue_p</m> and <m>lockedRound_p</m></td><td><src name="Action.onPrevoteQuorumValueFirstTime" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl n="36b">36, 42, and 43</pl></td><td>an update of <m>validValue_p</m> and <m>validRound_p</m></td><td><src name="Action.onPrevoteQuorumValueLateUpdate" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>44 to 46</pl></td><td>a precommit for nil</td><td><src name="Action.onPrevoteQuorumNil" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>47 and 48</pl></td><td>the start of the precommit timer</td><td><src name="Action.scheduleTimeoutPrecommit" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>49 to 51</pl></td><td>a decision</td><td><src name="Action.onPrecommitQuorumValue" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>55 and 56</pl></td><td>a round skip</td><td><src name="Action.skipRound" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>57 to 60</pl></td><td>the expiry of the propose timer</td><td><src name="Action.onTimeoutPropose" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>61 to 64</pl></td><td>the expiry of the prevote timer</td><td><src name="Action.onTimeoutPrevote" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>65 to 67</pl></td><td>the expiry of the precommit timer</td><td><src name="Action.onTimeoutPrecommit" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td></td><td>a step of a faulty process</td><td><src name="Action.faultyStep" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td></td><td>a delivery of messages</td><td><src name="Action.deliver" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td></td><td>a tick of the clock</td><td><src name="Action.tick" file="PartialSync/Spec.lean"/></td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="spec">The conditions of the rules are at <src name="enabled" file="PartialSync/Spec.lean"/>, and their effects are at <src name="effect" file="PartialSync/Spec.lean"/>.</p>
+
+<h3 id="locks">Locks and valid values</h3>
+
+<p>Each process keeps two pairs of a value and a round:</p>
+<ul>
+<li>The <dfn>lock</dfn> <m>(lockedValue_p, lockedRound_p)</m> records the last non-nil value that <m>p</m> precommitted, and the round of that precommit. A process is locked when <m>lockedRound_p ≠ −1</m>.</li>
+<li>The <dfn>valid value</dfn> <m>(validValue_p, validRound_p)</m> records the last non-nil value for which <m>p</m> received a proposal and a prevote quorum in its current round. It also records that round.</li>
+</ul>
+<p>A locked process prevotes a value only if it is its locked value, with one exception. Otherwise it prevotes <m>nil</m>. A proposal can carry a valid round <m>vr</m>. Assume that <m>p</m> received a prevote quorum for the proposed value in round <m>vr</m>, and that <m>lockedRound_p ≤ vr</m>. Then <m>p</m> can prevote for the proposed value, also if it is locked on another value. Lines <pl>23</pl> and <pl>29</pl> of the pseudo-code give the two conditions.</p>
+
+<p>A proposer proposes its valid value, if it has one, together with its valid round. Thus the proposal tells the other processes where to find the evidence that a locked process needs. Figure 2 shows a lock and its release.</p>
+
+<fig name="lock_release">A lock and its release, with four processes of voting power 1 and a faulty process <m>p_4</m>. The rounds occur before GST, so messages can wait for a long time. In round 0, only <m>p_1</m> receives the prevote quorum for <m>v</m> in time, so only <m>p_1</m> locks <m>v</m>. In round 1, <m>p_1</m> prevotes <m>nil</m> because of its lock. The prevote of <m>p_4</m> for <m>w</m> reaches <m>p_1</m> only after the prevote timer of <m>p_1</m> expires in round 1. Otherwise <m>p_1</m> would lock <m>w</m>. In round 2, the proposal carries the valid round 1. Because <m>lockedRound_{p_1} = 0 ≤ 1</m>, <m>p_1</m> prevotes <m>w</m>. This figure is an illustration, not a run that a machine checked.</fig>
+
+<note title="Differences from the paper">
+<ul>
+<li>The model covers one height, so lines 52 to 54 of the paper are absent. After its decision, a process goes to the step <m>decided</m> and sends no more messages.</li>
+<li><m>proposer(r)</m> is a fixed function from rounds to processes. In the paper, the function also has the height as an argument. The termination theorem has a premise on this function, see <a href="#proposers">Proposers</a>.</li>
+<li>The proposer rule (<pl>lines 14 to 19</pl>) is a separate rule. In the paper, it is a part of StartRound. In the model, each process, also the proposer, schedules the propose timeout at the start of a round. In the paper, the proposer does not schedule it (<pl n="21">lines 20 and 21</pl>). By the condition of maximal progress, defined below, a correct proposer prevotes on its own proposal before the clock advances. Thus this difference has no effect.</li>
+<li>A vote carries the value <m>v</m> and not an identifier <m>id(v)</m>.</li>
+<li><pl>Rule 36</pl> of the paper is split into two rules. The first rule locks and precommits in the step <m>prevote</m>. The second rule only updates the valid value later in the round. Together they do the same as the rule of the paper, which runs only "for the first time".</li>
+<li>Each process has one timer for each of the three timeouts. StartRound turns the prevote timer and the precommit timer off, so each timer belongs to the current round. A rule that runs "for the first time" runs when its timer is off.</li>
+<li>The rules at <pl>lines 47 and 48</pl>, <pl>lines 55 and 56</pl>, and <pl>lines 65 to 67</pl> have the condition <m>step_p ≠ decided</m>. A process that decided does nothing more in the round. The proposer takes any valid value, in place of the function getValue of the paper.</li>
+<li>The decision rule (<pl>lines 49 to 51</pl>) has <m>valid(v)</m> in its condition. In the paper, an invalid value gives a step without an effect.</li>
+</ul>
+</note>
+
+<insight>
+<li>A lock protects a value that the processes can decide. If <m>precommitQuorum(r, v)</m> is true, then correct processes with more than one third of the voting power locked <m>v</m> in round <m>r</m>. Because of these locks, no other value gets a prevote quorum in a later round. The agreement document proves this claim.</li>
+<li>The valid value lets a locked process change its vote. A proposer that proposes its valid value also sends its valid round, which is the round of a prevote quorum for that value. A process with an older lock can then prevote for that value.</li>
+<li>A round skip needs messages of a higher round from a weak quorum. The faulty processes have less than one third of the voting power, so one of the senders is correct. Thus faulty processes alone cannot move correct processes to a higher round.</li>
+</insight>
+
+<h2 id="model">The system model</h2>
+
+<h3 id="faults">Processes, voting power, and faults</h3>
+
+<p>The set <m>FP</m> of faulty processes is fixed, but the processes do not know it. A faulty process can send any message with its own name as the sender <src name="Action.faultyStep" file="PartialSync/Spec.lean"/>. Thus it can send two different votes in one round, propose two values, or send nothing. It cannot send a message in the name of another process. No rule and no claim reads the state of a faulty process.</p>
+
+<p>The proofs use three facts about sets of processes:</p>
+<ol>
+<li>Two quorums have a correct process in common <src name="byzQuorumIntersection" file="Async/Model.lean"/>.</li>
+<li>A weak quorum contains a correct process <src name="weakQuorumHasHonest" file="Async/Model.lean"/>.</li>
+<li>The correct processes form a quorum <src name="quorumAvailable" file="Async/Model.lean"/>.</li>
+</ol>
+<p>The three facts follow from <m>3 · power(FP) &lt; n</m> by arithmetic, and the Lean files prove them. For example, two quorums <m>Q_1</m> and <m>Q_2</m> have <m>power(Q_1 ∩ Q_2) ≥ power(Q_1) + power(Q_2) − n</m>. Each quorum has more than two thirds of <m>n</m>, so <m>3 · power(Q_1 ∩ Q_2) &gt; 4n − 3n = n</m>. The faulty processes have less than one third of <m>n</m>, so <m>Q_1 ∩ Q_2</m> contains a correct process.</p>
+
+<p class="spec">The TLA+ proofs of the repository give each process the voting power 1, with <m>n = 3f + 1</m> and <m>power(FP) ≤ f</m>. For this case, the Lean files prove that the quorums are the sets with a voting power of at least <m>2f + 1</m> <src name="byzQuorum_iff_unit"/>. The weak quorums are the sets with a voting power of at least <m>f + 1</m> <src name="weakQuorum_iff_unit"/>.</p>
+
+<h3 id="delivery">Messages and delivery</h3>
+
+<p>Each correct process has a set of received messages, and its rules read only this set. When a correct process sends a message, it receives the message at once, and the message becomes available to all correct processes <src name="available"/>. A delivery step gives a process all the messages that are available to it <src name="Action.deliver" file="PartialSync/Spec.lean"/>.</p>
+
+<p>A message of a faulty process becomes available when a correct process receives it for the first time. From then on, it is available to all correct processes, as the message of a correct process is.</p>
+
+<p>The <dfn>send time</dfn> of a message is the time when it becomes available <src name="State.sentTime"/>. Delivery satisfies this condition <src name="deliveryDeadline"/>:</p>
+
+<p class="rule">A message with the send time <m>t</m> reaches each correct process at or before <m>max(t, GST) + Δ</m>.</p>
+
+<p>Thus a message that was sent before GST can wait until GST, a time that no process knows. After GST, a message arrives within <m>Δ</m>. The paper calls this property Gossip communication.</p>
+
+<fig name="delivery">This figure shows the delivery deadline. The message <m>m_1</m> has a send time <m>t_1</m> before GST, so it reaches each correct process by <m>GST + Δ</m>. The message <m>m_2</m> has a send time <m>t_2</m> after GST, so it reaches each correct process by <m>t_2 + Δ</m>.</fig>
+
+<h3 id="time">The clock, timers, and maximal progress</h3>
+
+<p>The global clock <m>now</m> is a natural number. It starts at 0, and only the tick changes it, by 1. A process uses the clock only through timers. A timer for the timeout <m>T</m> that a process schedules at time <m>t</m> expires at time <m>t + T</m> <src name="State.timer"/>. A timeout rule can run when its timer has expired.</p>
+
+<p>The tick <src name="Action.tick" file="PartialSync/Spec.lean"/> has three conditions:</p>
+<ol>
+<li>An event waits for the clock. A correct process did not receive a sent message, or it has a timer for its current step that has not expired <src name="tickUseful"/>.</li>
+<li>No correct process can apply a rule. The model calls this condition <dfn>maximal progress</dfn> <src name="canComputeTranscribed"/>.</li>
+<li>The clock is before the delivery deadline of each message that a correct process did not receive. Thus the clock can reach a deadline, but it cannot pass it.</li>
+</ol>
+
+<p>Because of maximal progress, a correct process acts on its received messages before the clock moves. For example, a process that has a prevote quorum acts on it before its prevote timer can expire.</p>
+
+<p>The constant <m>Δ</m> must be positive <src name="Timing.deltaPos"/>. Figure 4 shows why.</p>
+
+<fig name="delta_zero">Why <m>Δ</m> must be positive. With <m>Δ = 0</m>, a message with the send time <m>t ≥ GST</m> has its deadline at <m>t</m>. A faulty process sends a new message after each delivery. Each new message stops the tick until all correct processes receive it. Faulty processes have no fairness, and nothing forces the clock to move first. Thus the clock stays at <m>t</m>, and no timer expires. This figure shows an argument, not a run that a machine checked.</fig>
+
+<insight>
+<li>Maximal progress changes a time bound into a property of states. For example, the claim that a process acts on a prevote quorum before its timer expires becomes a claim about each state. Induction over the steps can prove such a claim.</li>
+<li>The model gives no fairness to faulty processes. But with <m>Δ = 0</m>, a faulty process can still stop the clock. The termination proof uses <m>Δ &gt; 0</m> in two lemmas only: one lets the clock advance, and one limits the time in the <m>propose</m> step of a round.</li>
+</insight>
+
+<h3 id="fairness">Fairness</h3>
+
+<p>The termination theorem is about fair executions <src name="Fairness"/>. <dfn>Weak fairness</dfn> for a kind of step means this: if a step of this kind is possible in each state from some state on, then such steps occur an infinite number of times <src name="WeakFair"/>. A <dfn>fair execution</dfn> satisfies weak fairness for each <a class="term" href="#def-transition-rules">rule</a> of each correct process, for the delivery to each correct process, and for the tick. Faulty processes get no fairness.</p>
+
+<p>Thus if a rule of a correct process can run and stays able to run, then it eventually runs. Also, if the tick stays possible, then the clock eventually advances.</p>
+
+<p class="spec">In the Lean files, weak fairness applies to families of steps <src name="Family"/>. A family holds the steps of one rule and one process, and the round skips to one round <m>r</m>. A step of a family is possible only if it changes the state <src name="FamEnabled"/>.</p>
+
+<h3 id="proposers">Proposers</h3>
+
+<p>The function <m>proposer</m> is fixed <src name="Context.proposer"/>. It can choose faulty processes, and a faulty proposer can stay silent. The termination theorem has this premise on <m>proposer</m> <src name="EveryHonestProposesAgain"/>:</p>
+
+<mb>∀ p ∈ CP : ∀ b ∈ ℕ :   ∃ r &gt; b : proposer(r) = p</mb>
+
+<p>In words, each correct process is the proposer of an infinite number of rounds. A round-robin choice of proposers satisfies the premise.</p>
+
+<insight>
+<li>A faulty proposer can stop the progress of its own round. GST is not known, so the rounds after GST are not known. The premise gives a round with a correct proposer after each bound.</li>
+<li>The premise names each correct process, not only some correct process. The termination proof selects one correct process during the execution, and it needs a later round with this process as the proposer.</li>
+</insight>
+
+<h3 id="noclock">The model without a clock</h3>
+
+<p>Agreement is proved for a second form of the model, without the clock and the timers <src name="Action" file="Async/Spec.lean"/>. It has the same processes, messages, and rules, but no rule starts a timer. Thus the rules at <pl>lines 34 and 35</pl> and <pl>lines 47 and 48</pl> are absent. It has four more differences:</p>
+<ol>
+<li>A timeout rule needs no expired timer, so it can run in each state where its other conditions are true. For example, a process in the step <m>propose</m> can prevote <m>nil</m> in each such state <src name="Action.prevoteNil" file="Async/Spec.lean"/>.</li>
+<li>A delivery step gives a process any set of messages that were sent <src name="Action.deliver" file="Async/Spec.lean"/>. Thus a message can wait without a bound, and GST and <m>Δ</m> do not occur.</li>
+<li>A correct process that sends a message does not receive it at once. Only a delivery step puts a message into the received messages of a process <src name="broadcast" file="Async/Spec.lean"/>.</li>
+<li>A message of a faulty process is a sent message as soon as the faulty process sends it. No correct process must receive it first <src name="Action.faultyStep" file="Async/Spec.lean"/>.</li>
+</ol>
+
+<p>The model without a clock has no fairness condition, so the Lean files state no termination claim for it. The model with a clock refines the model without a clock, as claim <a href="agreement-proof.html#r4">R4</a> of the agreement document shows. Thus agreement is also true in the model with a clock, by claim <a href="agreement-proof.html#r5">R5</a>. Each claim of the termination document is about the model with a clock only.</p>
+
+<insight>
+<li>In the model without a clock, each delay and each timeout is arbitrary. Thus a proof in this model uses no timing assumption.</li>
+<li>Agreement does not need GST or the voting power. The Lean theorem holds for each family of quorums and weak quorums with the facts 1 and 2 of <a href="#faults">Processes, voting power, and faults</a>. It also needs at least one correct process.</li>
+</insight>
+
+<h2 id="theorems">The two theorems</h2>
+
+<h3 id="agreement">Agreement</h3>
+
+<stmt label="Theorem">
+<mb>□ (∀ p, q ∈ CP :   decision_p ≠ nil   ∧ decision_q ≠ nil   ⇒   decision_p = decision_q)</mb><src name="async_agreement"/>
+<p>In each execution of the model without a clock, no two correct processes decide different values.</p>
+</stmt>
+
+<p class="spec">The property is at <src name="Agreement" file="Async/Spec.lean"/>. The Lean theorem has the premise that the state is reachable, in place of <m>□</m>. The fault model of the Lean theorem is a parameter <src name="FaultModel"/>. The fault model has a family of quorums and a family of weak quorums. It has the facts 1 and 2, and at least one correct process.</p>
+
+<p>Agreement holds in all executions, also in executions that are not fair. The proof of agreement does not use the clock, the timers, or the premise on proposers. The agreement document also transfers agreement to the model with a clock <src name="partialSync_agreement"/>.</p>
+
+<insight>
+<li>Two precommit quorums of one round are for the same value. They have a correct process in common, by fact 1, and a correct process sends one precommit in each round.</li>
+<li>In two different rounds, the correct processes of the earlier precommit quorum locked its value. The locks keep each prevote quorum for a non-nil value in a later round on that value. Thus a later round has no precommit quorum for another non-nil value.</li>
+</insight>
+
+<h3 id="termination">Termination</h3>
+
+<stmt label="Theorem">
+<mb>(∀ p ∈ CP : ∀ b ∈ ℕ :   ∃ r &gt; b : proposer(r) = p)   ⇒   ∀ p ∈ CP : ◇ (decision_p ≠ nil)</mb><src name="partialSync_termination"/>
+<p>Assume that each correct process is in the finite list of processes with voting powers, and is the proposer of an infinite number of rounds. Then in each fair execution of the model with a clock, each correct process eventually decides.</p>
+</stmt>
+
+<p class="spec">The property is at <src name="Termination" file="Termination/Spec.lean"/>. The Lean theorem has two hypotheses. The execution satisfies the specification, that is, an initial state, steps of the model, and fairness. Each correct process is in the list of processes. The second hypothesis is not in the formula.</p>
+
+<p>A decision never changes <src name="decision_stable_effect"/>. Thus the theorem also gives <m>◇ □ (∀ p ∈ CP : decision_p ≠ nil)</m>: from some state on, all correct processes have decided.</p>
+
+<fig name="termination_timeline">This figure shows termination on a timeline. Before GST, messages can wait without a bound, and rounds can end without a decision. The timeouts grow with the round, so a later round is longer than <m>2Δ</m>. After GST, messages arrive within <m>Δ</m>. Eventually, a round decides, and each correct process decides. The theorem does not give a time bound.</fig>
+
+<insight>
+<li>The list makes the set of correct processes finite. The proof counts correct processes, for example the correct processes that did not receive an old message, and such a count needs a finite set.</li>
+<li>A process in the list can have the voting power 0. It does not count for a quorum, but it must also decide.</li>
+</insight>
+
+<p>The termination document explains the proof.</p>
+
+<h2 id="checked">What the machine checked, and what the proof assumes</h2>
+
+<p>Lean 4, version 4.36.0, checked each step of the proofs. No proof has a step that the checker did not check, that is, the Lean files contain no <code>sorry</code>. The files declare no axioms. The command <code>make check</code> checks the axioms of two theorems: termination, and agreement for the model with a clock. Each uses only the three standard axioms of Lean: propositional extensionality, the axiom of choice, and the soundness of quotients. The proof of agreement for the model with a clock uses the agreement theorem of this document.</p>
+
+<p>The proofs use these assumptions of the model:</p>
+<ul>
+<li>The agreement theorems assume the facts 1 and 2 and at least one correct process, for each family of quorums and weak quorums.</li>
+<li>The termination theorem assumes that the faulty processes have less than one third of the total voting power. The three facts about quorums follow from this assumption, and the Lean files prove them.</li>
+<li>A faulty process cannot send a message in the name of another process.</li>
+<li>At least one value is valid.</li>
+<li><m>Δ &gt; 0</m>, GST is a natural number, and the four timeout constants are positive.</li>
+<li>Termination also uses the fairness conditions, the premise on proposers, and the hypothesis that each correct process is in the list of processes.</li>
+</ul>
+
+<p>The Lean files have finite sequences of steps that use each of the 13 kinds of steps of the model without a clock. Lean checks each sequence. A text check of <code>make check</code> makes sure that each kind of step still occurs in a sequence. A fair execution of the model with a clock satisfies all the premises of the termination theorem <src name="termination_not_vacuous"/>. In this execution, four correct processes decide in round 0 after 24 steps. Thus the premises of the theorem can hold together.</p>
+
+<p>The Lean files have no runs of a model checker. The file <code>docs/tla-correspondence.md</code> in the folder of the Lean files gives the TLA+ counterpart of each Lean name. The counterexamples of the termination document come from runs of the model checker TLC on the TLA+ model.</p>
+
+<p>The model covers one height with a fixed set of processes. It does not cover changes of the set of processes or accountability. It does not cover what an application does with the decided values.</p>
+
+<insight>
+<li>The Lean files prove the three facts about quorums from the voting powers. The termination theorem uses the voting powers, so it does not assume the facts.</li>
+<li>A hypothesis of a theorem is not an axiom, so the check of the axioms does not show it. The statement of each theorem gives its hypotheses.</li>
+</insight>
+
+<h2 id="appendix">Appendix: names in the Lean files</h2>
+
+<appendix/>

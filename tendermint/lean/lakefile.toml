@@ -1,0 +1,14 @@
+name = "tendermint"
+defaultTargets = ["TendermintLean"]
+
+# The modules are in one directory for each part of the chain, at the root of
+# the package. `X.+` is each module under `X/`. `TendermintLean.lean` is the
+# root module.
+[[lean_lib]]
+name = "TendermintLean"
+globs = ["TendermintLean", "Prelude.+", "Core.+", "Voting.+", "Operational.+",
+  "Byzantine.+", "Async.+", "PartialSync.+", "Refinement.+", "Termination.+"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false

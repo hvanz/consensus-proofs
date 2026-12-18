@@ -1,0 +1,1157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agreement proof (Tendermint proofs in Lean)</title>
+<style>
+/* Light theme first. On screens, the dark theme follows the setting of the
+   system. Print always uses the light theme.
+   Give each token of project.py (each kind, and each figure token) a color in
+   both themes. build.py makes its classes: k-<token> for text, and s-, f-,
+   t-, tint-, and qfill-<token> for the figures. build.py --check tests the
+   contrast and the distance of the colors, and build.py --palette helps to
+   choose a new color. */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --fg: #1d2127;
+  --muted: #5b6470;
+  --rule: #dfe2e6;
+  --rule-strong: #9aa3ad;
+  --link: #0b5fb5;
+  --card: #f3f4f6;
+  --code-bg: #eef0f3;
+  --insight: #8a5a00;
+  --insight-bg: #fcf5e3;
+  --reminder: #0f6b7a;
+  --reminder-bg: #e9f3f4;
+  --band: #eef1f4;
+  --band-strong: #e2e7ec;
+  --repair: #a3323f;
+  --repair-bg: #fbeff0;
+  --paper: #6b5e4a;
+  --paper-bg: #f5f2ec;
+  --src-ref: #6b4f8a;
+  --goal: #1b7f3a;
+  --time: #6b7480;
+  --math-word: #556b2f;
+  /* The kinds of project.py */
+  --prop: #a21caf;
+  --pv: #be185d;
+  --pc: #831843;
+  --state: #556b2f;
+  --lock: #7c2d12;
+  --valid: #a16207;
+  --model: #7b5034;
+  --correct: #334155;
+  --faulty: #b91c1c;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418;
+    --fg: #e3e7ec;
+    --muted: #9aa4b1;
+    --rule: #2a3139;
+    --rule-strong: #5b6673;
+    --link: #6cb2ff;
+    --card: #171c22;
+    --code-bg: #1d232b;
+    --insight: #e3b341;
+    --insight-bg: #262014;
+    --reminder: #9fb3c8;
+    --reminder-bg: #1a2027;
+    --band: #182029;
+    --band-strong: #212b36;
+    --repair: #ff8f96;
+    --repair-bg: #2c1a1c;
+    --paper: #c9b99a;
+    --paper-bg: #221f19;
+    --src-ref: #c9b3e8;
+    --goal: #56d364;
+    --time: #8b949e;
+    --math-word: #a3b86c;
+    --prop: #e879f9;
+    --pv: #f9a8d4;
+    --pc: #ec4899;
+    --state: #a3b86c;
+    --lock: #fdba74;
+    --valid: #facc15;
+    --model: #bc8f6f;
+    --correct: #cbd5e1;
+    --faulty: #f87171;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 0 16px 4rem;
+}
+
+a { color: var(--link); }
+
+h1, h2, h3 {
+  font-family: var(--sans);
+  line-height: 1.25;
+  font-weight: 650;
+}
+h1 { font-size: 2rem; margin: 2rem 0 0.5rem; }
+h2 {
+  font-size: 1.45rem;
+  margin: 3rem 0 0.8rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--rule);
+}
+h3 { font-size: 1.15rem; margin: 2rem 0 0.6rem; }
+
+p.lead { font-size: 1.1rem; color: var(--muted); }
+
+dfn { font-style: italic; font-weight: 600; }
+
+/* A word with a note: a dashed underline. The word is a label with a hidden
+   check box, so a click on the word opens or closes the note. CSS only.
+   On a narrow screen, the note opens above the word on hover, on keyboard
+   focus, or after a click. On a wide screen, an icon in the right margin, at
+   the line of the word, marks the note. A click on the word or on the icon
+   shows the note next to the icon. In print, each note shows in the margin. */
+.tip {
+  position: relative;
+  text-decoration: underline dashed var(--reminder);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.tip-box {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.tip:has(> .tip-box:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+.tip-icon { display: none; }
+.tip-text {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(100% + 0.5rem);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 0.55rem 0.75rem;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font: normal 0.85rem/1.45 var(--sans);
+  text-align: left;
+  text-indent: 0;
+  white-space: normal;
+}
+.tip:hover, .tip:has(> .tip-box:checked) { color: var(--reminder); }
+.tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text, .tip-box:checked ~ .tip-text { display: block; color: var(--fg); }
+
+/* Margin notes. The main column gets a second column at its right. Each note
+   and each icon is placed against the right edge of the main column. Its top
+   is its static position, that is, the line of the word, because it is an
+   inline box with no top. */
+@media print, screen and (min-width: 1200px) {
+  main, footer { max-width: calc(47rem + 17rem); padding-right: calc(16px + 17rem); }
+  main { position: relative; }
+  .tip { position: static; }
+  .tip-text {
+    left: auto;
+    right: 16px;
+    bottom: auto;
+    transform: none;
+    width: 15rem;
+    max-width: none;
+    padding: 0.1rem 0 0.1rem 0.7rem;
+    background: none;
+    border: 0;
+    border-left: 2px solid var(--reminder);
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+  .tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text { display: none; }
+  .tip-box:checked ~ .tip-text { display: inline; color: var(--muted); }
+  .tip:hover .tip-box:checked ~ .tip-text { color: var(--fg); }
+}
+@media screen and (min-width: 1200px) {
+  .tip-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: calc(16px + 15rem + 0.4rem);
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+    box-sizing: border-box;
+    border: 1.5px solid var(--reminder);
+    border-radius: 50%;
+    color: var(--reminder);
+    font: italic 700 0.7rem/1 var(--serif);
+  }
+  .tip-icon::before { content: "i"; }
+  .tip:hover .tip-icon, .tip-box:checked ~ .tip-icon { background: var(--reminder); color: var(--bg); }
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  background: var(--code-bg);
+  padding: 0.05em 0.3em;
+  border-radius: 3px;
+}
+
+/* Top bar */
+header.top {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.6rem 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  align-items: baseline;
+}
+header.top .site { font-weight: 650; }
+header.top nav { color: var(--muted); }
+header.top .here { font-weight: 600; color: var(--fg); }
+header.top .todo { color: var(--muted); opacity: 0.7; }
+
+/* Table of contents */
+nav.toc {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  background: var(--card);
+  border-radius: 6px;
+  padding: 0.6rem 1.2rem 0.8rem;
+  margin: 1.5rem 0 2rem;
+}
+nav.toc h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 0;
+  margin: 0.3rem 0 0.4rem;
+  padding: 0;
+}
+nav.toc ul { margin: 0; padding-left: 1.1rem; }
+nav.toc li { margin: 0.15rem 0; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+/* Math */
+.m, .mb { font-family: var(--serif); }
+.m { white-space: nowrap; }
+.mb .mpart { display: inline-block; white-space: nowrap; margin: 0 0.12em; }
+var { font-style: italic; }
+.msg { font-size: 0.82em; letter-spacing: 0.04em; }
+/* A math word of project.py, for example a step name */
+.math-word { font-style: italic; color: var(--math-word); }
+/* One font for the temporal operators, so that their sizes agree. */
+.op {
+  font-family: "STIX Two Math", "Cambria Math", "Noto Sans Math", "Apple Symbols", "DejaVu Sans", serif;
+  font-style: normal;
+  padding: 0 0.08em;
+}
+.mb {
+  margin: 0.8rem 0;
+  padding: 0.5rem 0.8rem;
+  text-align: center;
+  overflow-x: auto;
+  font-size: 1.05rem;
+}
+sub { font-size: 0.72em; line-height: 0; }
+.mb-label {
+  float: left;
+  color: var(--muted);
+  font-size: 0.95rem;
+  padding-right: 0.6rem;
+}
+
+/* References to the formal source: [label:N] goes to row N of the appendix, and the row links to the file */
+.src-ref {
+  font-family: var(--mono);
+  font-size: 0.72em;
+  color: var(--src-ref);
+  white-space: nowrap;
+}
+a.src-row { color: inherit; text-decoration: none; }
+a.src-row:hover { text-decoration: underline; }
+.src-n { font-family: var(--mono); font-size: 0.85em; color: var(--src-ref); white-space: nowrap; }
+table.appx tr:target { background: var(--band); }
+a.src { color: inherit; text-decoration-style: dotted; }
+a.src::after { content: " ↗"; }
+a.src:hover { color: var(--link); }
+
+/* Lists of definitions */
+ul.defs { padding-left: 1.2rem; }
+ul.defs li { margin: 0.35rem 0; }
+
+p.rule {
+  margin: 1rem 0;
+  padding: 0.6rem 1rem;
+  border-left: 3px solid var(--goal);
+  background: var(--card);
+}
+
+/* Insight, Reminder, and Repair blocks */
+aside.blk {
+  margin: 1.6rem 0;
+  padding: 0.1rem 1rem 0.2rem;
+  border-radius: 6px;
+}
+aside.blk ul { margin: 0.5rem 0 0.4rem; padding-left: 1.2rem; }
+aside.blk li { margin: 0.35rem 0; }
+.blk-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.blk-head::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid currentColor;
+  opacity: 0.55;
+}
+.blk-end { border-top: 1px solid currentColor; opacity: 0.55; margin: 0.3rem 0 0.5rem; }
+aside.insight { background: var(--insight-bg); }
+aside.insight .blk-head, aside.insight .blk-end { color: var(--insight); }
+aside.reminder { background: var(--reminder-bg); }
+aside.reminder .blk-head, aside.reminder .blk-end { color: var(--reminder); }
+aside.repair { background: var(--repair-bg); padding-bottom: 0.4rem; }
+aside.repair .blk-head, aside.repair .blk-end { color: var(--repair); }
+aside.repair figure { margin: 1.2rem 0; }
+a.back { text-decoration: none; font-family: var(--sans); }
+
+/* A paragraph that talks only about the formal files */
+p.spec {
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  border-left: 2px solid var(--rule);
+  padding-left: 0.8rem;
+}
+
+/* A comparison of the proof with the paper */
+div.paper {
+  margin: 1.2rem 0;
+  padding: 0.05rem 1rem;
+  background: var(--paper-bg);
+  border-left: 3px solid var(--paper);
+  border-radius: 0 6px 6px 0;
+}
+div.paper ul { padding-left: 1.2rem; }
+
+/* Notes */
+div.note {
+  margin: 1.4rem 0;
+  padding: 0.5rem 1rem;
+  background: var(--card);
+  border-left: 3px solid var(--rule-strong);
+  border-radius: 0 6px 6px 0;
+}
+div.note p.note-title {
+  font-family: var(--sans);
+  font-weight: 650;
+  font-size: 0.9rem;
+  margin: 0.4rem 0;
+}
+div.note ul { padding-left: 1.2rem; }
+
+/* Statements in two forms */
+div.stmt {
+  margin: 0.9rem 0;
+  padding: 0.4rem 1rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+div.stmt-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.stmt-part { text-transform: none; }
+span.stmt-name, span.stmt-lead {
+  margin-left: 0.6em;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+span.stmt-lead { margin-left: 0.4em; font-weight: 400; }
+div.stmt .mb {
+  position: relative;
+  text-align: left;
+  margin: 0.55rem 0 0;
+  padding: 0.15rem 0 0.1rem 2.4rem;
+}
+div.stmt .mb .mb-label { position: absolute; left: 0; top: 0.4rem; float: none; padding: 0; }
+/* The references of a formula stay on its right, also when the formula wraps. */
+div.stmt .mb:has(> .mb-ref) { display: flex; align-items: flex-start; gap: 0.6rem; }
+.mb-ref { flex: none; white-space: nowrap; }
+.mb-ref .src-ref + .src-ref { margin-left: 0.3em; }
+/* With several formulas, the reference is on the line of the label (a), at the right edge of the box. */
+div.stmt .mb > .mb-ref { margin-left: auto; padding-top: 0.3rem; }
+/* With one formula, the reference is on the label line of the box, at the right. */
+div.stmt-label .mb-ref {
+  float: right;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+div.stmt p { margin: 0.35rem 0; }
+/* In a statement, the formula is on a shaded panel, and its words are below
+   it in a different font, so that the reader sees which line is which. */
+div.stmt .mb .mbody {
+  display: inline-block;
+  background: var(--band);
+  border-radius: 4px;
+  padding: 0.2rem 0.6rem;
+}
+/* In a claim with parts, a line with "and" separates the parts. */
+div.stmt-and {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: -0.3rem 0 0;
+  padding-left: 2.4rem;
+}
+div.stmt .mb + p {
+  font-family: var(--sans);
+  font-size: calc(0.9rem + 1pt);
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0.3rem 0 0.8rem;
+  padding-left: 2.4rem;
+}
+
+/* Proofs */
+div.proof {
+  margin: 1rem 0 1.4rem;
+  padding: 0.1rem 0 0.1rem 1rem;
+  border-left: 2px solid var(--rule-strong);
+}
+div.proof-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-top: 0.3rem;
+}
+div.proof ol, div.proof ul { padding-left: 1.3rem; }
+div.proof li { margin: 0.3rem 0; }
+div.qed { text-align: right; color: var(--muted); line-height: 1; margin: -0.6rem 0 0.2rem; }
+
+/* Structured proofs: numbered steps, and a <details> element for each lower level */
+p.sketch { margin: 0.4rem 0 0.6rem; }
+.sketch-label, .pf-label, .kw { font-variant: small-caps; letter-spacing: 0.04em; }
+.sketch-label, .pf-label { color: var(--muted); }
+.step { margin: 0.45rem 0; }
+div.step, details.step > summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.55rem;
+}
+.step-num { font-weight: 600; font-variant-numeric: tabular-nums; }
+details.step > summary { list-style: none; cursor: pointer; position: relative; }
+details.step > summary::-webkit-details-marker { display: none; }
+details.step > summary::before {
+  content: "▾";
+  position: absolute;
+  left: -0.85rem;
+  top: 0.1rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+details.step:not([open]) > summary::before { content: "▸"; }
+details.step > .step-sub {
+  margin: 0.2rem 0 0.4rem 0.35rem;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--rule);
+}
+div.pf { margin-top: 0.15rem; }
+.hyp { display: block; margin: 0.15rem 0 0.15rem 1rem; }
+.hyp-name { font-weight: 600; }
+a.sr { text-decoration: none; font-variant-numeric: tabular-nums; }
+a.sr:hover { text-decoration: underline; }
+/* The first use of a defined term in a section: a link to its definition */
+a.term { text-decoration: none; }
+a.term:hover { text-decoration: underline; }
+
+/* Lists of rules */
+ul.rules { padding-left: 1.2rem; }
+ul.rules li { margin: 0.5rem 0; }
+ul.rules .mb { margin: 0.3rem 0; }
+
+/* Pseudo-code */
+.pseudo-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table.pseudo {
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  min-width: 34rem;
+  width: 100%;
+}
+table.pseudo th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.2rem 0.5rem;
+}
+table.pseudo th var { text-transform: none; }
+table.pseudo td { padding: 0.05rem 0.5rem; vertical-align: top; }
+table.pseudo td.pl {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-align: right;
+  padding-top: 0.2rem;
+  border-right: 1px solid var(--rule);
+}
+table.pseudo tr.gap td { height: 0.5rem; }
+table.pseudo .anchor { scroll-margin-top: 1.5rem; }
+table.pseudo tbody:has(.anchor:target) td { background: var(--band-strong); }
+table.pseudo td.d1 { padding-left: 2rem; }
+table.pseudo td.d2 { padding-left: 3.5rem; }
+table.pseudo td.d3 { padding-left: 5rem; }
+
+/* The legend of the pseudo-code: one item for each kind of project.py */
+p.pseudo-legend {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  margin: 1.2rem 0 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.1rem;
+}
+p.pseudo-legend span::before { content: "■"; margin-right: 0.35em; }
+p.pseudo-legend + .pseudo-wrap { margin-top: 0; }
+
+/* Figures */
+figure { margin: 1.8rem 0; }
+.fig-scroll { overflow-x: auto; }
+figure svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+figcaption {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 0.6rem;
+}
+
+/* SVG diagrams. build.py adds the classes of each color token. */
+svg.dg { font-family: var(--sans); font-size: 13px; }
+svg.dg text { fill: var(--fg); }
+svg.dg .small { font-size: 11px; }
+svg.dg .bold { font-weight: 650; }
+svg.dg .muted, svg.dg tspan.muted { fill: var(--muted); }
+svg.dg .band { fill: var(--band); }
+svg.dg .band2 { fill: var(--band-strong); }
+svg.dg .grid { stroke: var(--rule); stroke-width: 1; }
+svg.dg .lane { stroke: var(--rule-strong); stroke-width: 1.5; }
+svg.dg .msgline { fill: none; stroke-width: 1.4; }
+svg.dg .dash { stroke-dasharray: 6 4; }
+svg.dg .late { stroke-dasharray: 5 4; }
+svg.dg .lane.faulty { stroke: var(--faulty); stroke-dasharray: 5 4; }
+svg.dg text.t-math-word, svg.dg tspan.t-math-word { fill: var(--math-word); font-style: italic; }
+svg.dg .f-none { fill: none; }
+svg.dg .badge { fill: var(--bg); font-size: 10.5px; font-weight: 700; }
+svg.dg .box { fill: var(--bg); stroke-width: 1.5; }
+svg.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Appendix tables, and the table of the differences from the paper */
+.table-wrap { overflow-x: auto; }
+table.appx {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+  margin: 1rem 0;
+}
+table.appx th, table.appx td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+table.appx th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+table.appx .src-ref { font-size: 0.75em; }
+table.appx td.grp { font-family: var(--sans); font-size: 0.85rem; }
+table.diff td:first-child { font-family: var(--sans); font-size: 0.85rem; }
+table.diff { table-layout: fixed; }
+table.diff th:nth-child(1) { width: 17%; }
+table.diff th:nth-child(2) { width: 29%; }
+table.diff th:nth-child(3) { width: 36%; }
+table.diff .m { white-space: normal; }
+
+footer {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 1.5rem 16px 3rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  body { font-size: 17px; }
+  /* A long file name can be wider than a list item on a phone. */
+  .src-ref { white-space: normal; overflow-wrap: anywhere; }
+  h1 { font-size: 1.6rem; }
+}
+
+@media print {
+  header.top, nav.toc { display: none; }
+  a.src::after { content: ""; }
+  aside.blk, div.stmt, figure, div.step { break-inside: avoid; }
+  details.step > summary::before { content: ""; }
+  aside.repair { break-inside: auto; }
+  h2, h3 { break-after: avoid; }
+  main, footer { max-width: none; padding-right: 12rem; }
+  .tip-text, .tip-box:checked ~ .tip-text { display: inline; right: 0; width: 10.5rem; font-size: 7.5pt; color: #333; }
+}
+.k-fg { color: var(--fg); }
+svg.dg .s-fg { stroke: var(--fg); }
+svg.dg .f-fg, svg.dg text.t-fg, svg.dg tspan.t-fg { fill: var(--fg); }
+svg.dg .tint-fg { fill: var(--fg); fill-opacity: 0.10; }
+svg.dg .qfill-fg { fill: var(--fg); fill-opacity: 0.08; stroke: var(--fg); stroke-width: 1.4; }
+.k-time { color: var(--time); }
+svg.dg .s-time { stroke: var(--time); }
+svg.dg .f-time, svg.dg text.t-time, svg.dg tspan.t-time { fill: var(--time); }
+svg.dg .tint-time { fill: var(--time); fill-opacity: 0.10; }
+svg.dg .qfill-time { fill: var(--time); fill-opacity: 0.08; stroke: var(--time); stroke-width: 1.4; }
+.k-goal { color: var(--goal); }
+svg.dg .s-goal { stroke: var(--goal); }
+svg.dg .f-goal, svg.dg text.t-goal, svg.dg tspan.t-goal { fill: var(--goal); }
+svg.dg .tint-goal { fill: var(--goal); fill-opacity: 0.10; }
+svg.dg .qfill-goal { fill: var(--goal); fill-opacity: 0.08; stroke: var(--goal); stroke-width: 1.4; }
+.k-prop { color: var(--prop); }
+svg.dg .s-prop { stroke: var(--prop); }
+svg.dg .f-prop, svg.dg text.t-prop, svg.dg tspan.t-prop { fill: var(--prop); }
+svg.dg .tint-prop { fill: var(--prop); fill-opacity: 0.10; }
+svg.dg .qfill-prop { fill: var(--prop); fill-opacity: 0.08; stroke: var(--prop); stroke-width: 1.4; }
+.k-pv { color: var(--pv); }
+svg.dg .s-pv { stroke: var(--pv); }
+svg.dg .f-pv, svg.dg text.t-pv, svg.dg tspan.t-pv { fill: var(--pv); }
+svg.dg .tint-pv { fill: var(--pv); fill-opacity: 0.10; }
+svg.dg .qfill-pv { fill: var(--pv); fill-opacity: 0.08; stroke: var(--pv); stroke-width: 1.4; }
+.k-pc { color: var(--pc); }
+svg.dg .s-pc { stroke: var(--pc); }
+svg.dg .f-pc, svg.dg text.t-pc, svg.dg tspan.t-pc { fill: var(--pc); }
+svg.dg .tint-pc { fill: var(--pc); fill-opacity: 0.10; }
+svg.dg .qfill-pc { fill: var(--pc); fill-opacity: 0.08; stroke: var(--pc); stroke-width: 1.4; }
+.k-state { color: var(--state); }
+svg.dg .s-state { stroke: var(--state); }
+svg.dg .f-state, svg.dg text.t-state, svg.dg tspan.t-state { fill: var(--state); }
+svg.dg .tint-state { fill: var(--state); fill-opacity: 0.10; }
+svg.dg .qfill-state { fill: var(--state); fill-opacity: 0.08; stroke: var(--state); stroke-width: 1.4; }
+.k-lock { color: var(--lock); }
+svg.dg .s-lock { stroke: var(--lock); }
+svg.dg .f-lock, svg.dg text.t-lock, svg.dg tspan.t-lock { fill: var(--lock); }
+svg.dg .tint-lock { fill: var(--lock); fill-opacity: 0.10; }
+svg.dg .qfill-lock { fill: var(--lock); fill-opacity: 0.08; stroke: var(--lock); stroke-width: 1.4; }
+.k-valid { color: var(--valid); }
+svg.dg .s-valid { stroke: var(--valid); }
+svg.dg .f-valid, svg.dg text.t-valid, svg.dg tspan.t-valid { fill: var(--valid); }
+svg.dg .tint-valid { fill: var(--valid); fill-opacity: 0.10; }
+svg.dg .qfill-valid { fill: var(--valid); fill-opacity: 0.08; stroke: var(--valid); stroke-width: 1.4; }
+.k-model { color: var(--model); }
+svg.dg .s-model { stroke: var(--model); }
+svg.dg .f-model, svg.dg text.t-model, svg.dg tspan.t-model { fill: var(--model); }
+svg.dg .tint-model { fill: var(--model); fill-opacity: 0.10; }
+svg.dg .qfill-model { fill: var(--model); fill-opacity: 0.08; stroke: var(--model); stroke-width: 1.4; }
+.k-correct { color: var(--correct); }
+svg.dg .s-correct { stroke: var(--correct); }
+svg.dg .f-correct, svg.dg text.t-correct, svg.dg tspan.t-correct { fill: var(--correct); }
+svg.dg .tint-correct { fill: var(--correct); fill-opacity: 0.10; }
+svg.dg .qfill-correct { fill: var(--correct); fill-opacity: 0.08; stroke: var(--correct); stroke-width: 1.4; }
+.k-faulty { color: var(--faulty); }
+svg.dg .s-faulty { stroke: var(--faulty); }
+svg.dg .f-faulty, svg.dg text.t-faulty, svg.dg tspan.t-faulty { fill: var(--faulty); }
+svg.dg .tint-faulty { fill: var(--faulty); fill-opacity: 0.10; }
+svg.dg .qfill-faulty { fill: var(--faulty); fill-opacity: 0.08; stroke: var(--faulty); stroke-width: 1.4; }
+</style>
+</head>
+<body>
+<svg class="dg defs" aria-hidden="true" focusable="false"><defs><marker id="ah-fg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fg"/></marker><marker id="ah-time" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-time"/></marker><marker id="ah-goal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-goal"/></marker><marker id="ah-prop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-prop"/></marker><marker id="ah-pv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-pv"/></marker><marker id="ah-pc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-pc"/></marker><marker id="ah-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-state"/></marker><marker id="ah-lock" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-lock"/></marker><marker id="ah-valid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-valid"/></marker><marker id="ah-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-model"/></marker><marker id="ah-correct" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-correct"/></marker><marker id="ah-faulty" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-faulty"/></marker></defs></svg>
+<header class="top"><span class="site">Tendermint proofs in Lean</span><nav aria-label="Documents"><a href="protocol-and-model.html">Protocol and model</a> · <span class="here">Agreement proof</span> · <a href="termination-proof.html">Termination proof</a></nav></header>
+<main>
+<h1>Agreement proof</h1>
+<p class="lead">This document explains the machine-checked proof of agreement: no two correct processes decide different values. It uses the notation and the models of <a class="sr" href="protocol-and-model.html">the model document</a>.</p>
+
+<nav class="toc" aria-label="Contents"><h2>Contents</h2><ul><li><a href="#plan">The theorem and the plan of the proof</a><ul><li><a href="#terms">Invariants and refinement</a></li></ul></li><li><a href="#core">The voting model</a><ul><li><a href="#rules">The six transition rules</a></li></ul></li><li><a href="#claims">Agreement in the voting model</a><ul><li><a href="#a1">A1. Evidence for precommits and locks</a></li><li><a href="#a2">A2. One vote in each round</a></li><li><a href="#a3">A3. Prevotes after a lock</a></li><li><a href="#a4">A4. Decisions and precommit quorums</a></li><li><a href="#a5">A5. Prevote quorums after a precommit quorum</a></li><li><a href="#a6">A6. Two precommit quorums agree, so decisions agree</a></li></ul></li><li><a href="#transfer">Transfer to the other models</a><ul><li><a href="#r1">R1. Rounds and steps</a></li><li><a href="#r2">R2. Faulty processes</a></li><li><a href="#r3">R3. Received messages</a></li><li><a href="#r4">R4. The clock and the timers</a></li><li><a href="#r5">R5. The maps keep the decisions</a></li></ul></li><li><a href="#appendix">Appendix: names in the Lean files</a></li></ul></nav>
+
+<h2 id="plan">The theorem and the plan of the proof</h2>
+
+<div class="stmt"><div class="stmt-label">Theorem<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-1" title="async_agreement, Refinement/AsyncAgreement.lean:34">lean:1</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var>, <var>q</var> ∈ CP :</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ≠ nil</span> <span class="mpart">∧ <span class="k-state"><var>decision</var><sub><var>q</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = <span class="k-state"><var>decision</var><sub><var>q</var></sub></span>)</span></span></div>
+<p>In each <a class="term" href="protocol-and-model.html#def-execution">execution</a> of the model without a clock, no two correct processes decide different values.</p></div></div>
+
+<p class="spec">The Lean theorem has the premise that the state is reachable, in place of <span class="m"><span class="op">□</span></span>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>A faulty process can send any message with its own name as the sender. Two <a class="term" href="protocol-and-model.html#def-quorum">quorums</a> have a correct process in common, and a <a class="term" href="protocol-and-model.html#def-weak-quorum">weak quorum</a> contains a correct process. <a class="back" href="protocol-and-model.html#faults" aria-label="Go to the definition">↩</a></li><li><span class="m">prevoteQuorum(<var>r</var>, <var>v</var>)</span> is true if the senders of <span class="m">⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>r</var>, <var>v</var>⟩</span> include a quorum. <span class="m">precommitQuorum(<var>r</var>, <var>v</var>)</span> is the same for precommits. <a class="back" href="protocol-and-model.html#notation" aria-label="Go to the definition">↩</a></li><li>In the model without a clock, a timeout rule needs no expired timer, and a message can wait without a bound. <a class="back" href="protocol-and-model.html#noclock" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<p>The proof does not reason about the model without a clock directly. It proves agreement for the voting model, and refinements transfer it down a chain of five models. Each model after the voting model adds details to the model before it:</p>
+
+<ol>
+<li>The <dfn id="def-voting-model">voting model</dfn> keeps only the sent messages, the <a class="term" href="protocol-and-model.html#def-lock">locks</a>, and the decisions <span class="src-ref">[<a class="src-row" href="#src-2" title="State, Voting/Spec.lean:26">lean:2</a>]</span>. All its processes are correct.</li>
+<li>The <dfn id="def-operational-model">operational model</dfn> adds the round, the step, and the <a class="term" href="protocol-and-model.html#def-valid-value">valid value</a> of each process <span class="src-ref">[<a class="src-row" href="#src-3" title="State, Operational/Spec.lean:28">lean:3</a>]</span>. All its processes are correct, and it has no timers.</li>
+<li>The <dfn id="def-byzantine-model">Byzantine model</dfn> adds faulty processes and the proposer of each round <span class="src-ref">[<a class="src-row" href="#src-4" title="State, Byzantine/Spec.lean:49">lean:4</a>]</span>. Each correct process reads all the messages that were sent.</li>
+<li>The model without a clock adds a set of received messages for each process, and the delivery of messages <span class="src-ref">[<a class="src-row" href="#src-5" title="State, Async/Spec.lean:44">lean:5</a>]</span>. <a class="sr" href="protocol-and-model.html">The model document</a> describes it.</li>
+<li>The model with a clock adds the clock, the timers, and the <a class="term" href="protocol-and-model.html#def-send-time">send times</a> <span class="src-ref">[<a class="src-row" href="#src-6" title="State, PartialSync/Spec.lean:31">lean:6</a>]</span>. <a class="sr" href="protocol-and-model.html">The model document</a> describes it, and the termination proof uses it.</li>
+</ol>
+
+<p>The proof has two parts. The first part proves agreement for the voting model, with the claims <a class="sr" href="#a1">A1</a>, <a class="sr" href="#a2">A2</a>, <a class="sr" href="#a3">A3</a>, <a class="sr" href="#a4">A4</a>, <a class="sr" href="#a5">A5</a>, and <a class="sr" href="#a6">A6</a>. The second part has five claims. The claims <a class="sr" href="#r1">R1</a>, <a class="sr" href="#r2">R2</a>, <a class="sr" href="#r3">R3</a>, and <a class="sr" href="#r4">R4</a> show that each model refines the model that it adds details to. Each refinement keeps the decisions. Thus claim <a class="sr" href="#r5">R5</a> gives agreement in each model, also in the model with a clock.</p>
+
+<figure id="fig-model_chain"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 572" width="720" height="572" role="img" aria-label="The five models of the agreement proof. The voting model is at the top, and the model with a clock is at the bottom. Each model refines the model above it."><rect x="40" y="20" width="430" height="66" class="box s-fg" rx="6"/><text x="54" y="42" class="bold">Voting model</text><text x="54" y="61" class="small">sent messages, locks, and decisions</text><text x="54" y="77" class="small">all processes are correct; two voting quorums intersect</text><rect x="40" y="132" width="430" height="66" class="box s-fg" rx="6"/><text x="54" y="154" class="bold">Operational model</text><text x="54" y="173" class="small">adds the round, the step, and the valid value</text><text x="54" y="189" class="small">all processes are correct; no timers</text><rect x="40" y="244" width="430" height="66" class="box s-fg" rx="6"/><text x="54" y="266" class="bold">Byzantine model</text><text x="54" y="285" class="small">adds faulty processes and the proposer of each round</text><text x="54" y="301" class="small">two quorums share a correct process</text><rect x="40" y="356" width="430" height="66" class="box s-fg" rx="6"/><text x="54" y="378" class="bold">Model without a clock (model document)</text><text x="54" y="397" class="small">adds the received messages of each process</text><text x="54" y="413" class="small">and the delivery of messages</text><rect x="40" y="468" width="430" height="66" class="box s-fg" rx="6"/><text x="54" y="490" class="bold">Model with a clock (model document)</text><text x="54" y="509" class="small">adds the clock, the timers, and the send times</text><text x="54" y="525" class="small">the termination proof uses it</text><line x1="100" y1="131" x2="100" y2="89" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="114" y="113" class="small"><tspan class="bold">R1</tspan><tspan>   the map drops rounds, steps, and valid values</tspan></text><line x1="100" y1="243" x2="100" y2="201" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="114" y="225" class="small"><tspan class="bold">R2</tspan><tspan>   the map drops faulty processes and their votes</tspan></text><line x1="100" y1="355" x2="100" y2="313" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="114" y="337" class="small"><tspan class="bold">R3</tspan><tspan>   the map drops the received messages</tspan></text><line x1="100" y1="467" x2="100" y2="425" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="114" y="449" class="small"><tspan class="bold">R4</tspan><tspan>   the map drops the clock, the timers, and the send times</tspan></text><line x1="470" y1="53" x2="512" y2="53" class="msgline s-state"/><line x1="470" y1="501" x2="512" y2="501" class="msgline s-state"/><line x1="512" y1="53" x2="512" y2="499" class="msgline s-state" marker-end="url(#ah-state)"/><text x="528" y="49" class="small bold t-state">A1, A2, A3, A4, A5, A6:</text><text x="528" y="65" class="small">agreement in the voting model</text><text x="528" y="280" class="small">each map keeps</text><text x="528" y="296" class="small">the decisions</text><text x="528" y="497" class="small bold t-state">agreement in the model</text><text x="528" y="513" class="small bold t-state">with a clock</text><line x1="20" y1="558" x2="42" y2="558" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="48" y="562" class="small">the lower model refines the upper model</text><line x1="301" y1="558" x2="323" y2="558" class="msgline s-state" marker-end="url(#ah-state)"/><text x="329" y="562" class="small">agreement holds in each model</text></svg></div><figcaption><b>Figure 1.</b> This figure shows the five models of the proof. Each arrow from a lower model to an upper model means that the lower model refines the upper model. Its label tells what the map of the refinement drops. Claims <a class="sr" href="#a1">A1</a>, <a class="sr" href="#a2">A2</a>, <a class="sr" href="#a3">A3</a>, <a class="sr" href="#a4">A4</a>, <a class="sr" href="#a5">A5</a>, and <a class="sr" href="#a6">A6</a> prove agreement in the voting model. Each map keeps the decisions, so agreement is also true in the lower models, as <a class="sr" href="#r5">R5</a> shows.</figcaption></figure>
+
+<h3 id="terms">Invariants and refinement</h3>
+
+<p>A state is <dfn id="def-reachable">reachable</dfn> if some <a class="term" href="protocol-and-model.html#def-execution">execution</a> contains it. An <dfn id="def-invariant">invariant</dfn> is a property of states that is true in each reachable state. An <dfn id="def-inductive-invariant">inductive invariant</dfn> is a property with two conditions. It is true in each initial state, and each step keeps it: if it is true before a step, then it is true after the step. By induction on the number of steps, an inductive invariant is an invariant.</p>
+
+<p>Some invariants are <label class="tip"><input type="checkbox" class="tip-box">not inductive alone<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">For example, the proof of <a class="sr" href="#a3">A3</a> uses <a class="sr" href="#a1c">A1 (c)</a> in the state before the step.</span></label>. A step can keep such a property only because other properties are also true before the step. Thus the proof of a claim below can use the earlier claims, in the state before the step.</p>
+
+<p>A model <span class="m"><var>L</var></span> <dfn id="def-refines">refines</dfn> a model <span class="m"><var>U</var></span> if a map <span class="m"><var>φ</var></span> from the states of <span class="m"><var>L</var></span> to the states of <span class="m"><var>U</var></span> has two properties:</p>
+<ul>
+<li>For each initial state <span class="m"><var>σ</var></span> of <span class="m"><var>L</var></span>, <span class="m"><var>φ</var>(<var>σ</var>)</span> is an initial state of <span class="m"><var>U</var></span>.</li>
+<li>For each step of <span class="m"><var>L</var></span> from a reachable state <span class="m"><var>σ</var></span> to <span class="m"><var>σ</var>′</span>, the step from <span class="m"><var>φ</var>(<var>σ</var>)</span> to <span class="m"><var>φ</var>(<var>σ</var>′)</span> is a step of <span class="m"><var>U</var></span>, or <span class="m"><var>φ</var>(<var>σ</var>′) = <var>φ</var>(<var>σ</var>)</span>.</li>
+</ul>
+<p>In a variant of the second property, a step of <span class="m"><var>L</var></span> maps to a finite sequence of steps of <span class="m"><var>U</var></span>. An empty sequence is no change. In both forms, <span class="m"><var>φ</var></span> maps each reachable state of <span class="m"><var>L</var></span> to a reachable state of <span class="m"><var>U</var></span>. Thus if <span class="m"><var>P</var></span> is an invariant of <span class="m"><var>U</var></span>, then "<span class="m"><var>P</var></span> is true at <span class="m"><var>φ</var>(<var>σ</var>)</span>" is an invariant of <span class="m"><var>L</var></span>. A map usually drops variables. A step of <span class="m"><var>L</var></span> that changes only dropped variables gives <span class="m"><var>φ</var>(<var>σ</var>′) = <var>φ</var>(<var>σ</var>)</span>.</p>
+
+<p class="spec">Each Lean refinement proof states the result for reachable states: the map takes each reachable state of <span class="m"><var>L</var></span> to a reachable state of <span class="m"><var>U</var></span>. Lean defines a reachable state by induction on the steps. The refinement proofs do not state the refinement of executions.</p>
+
+<figure id="fig-refinement_map"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 232" width="720" height="232" role="img" aria-label="One execution of a model L, below, and its image under the map φ, above. Each step of L gives a step of U. The step from state 2 to state 3 changes only dropped variables, so its image is no change."><text x="16" y="62" class="small bold">execution of U</text><text x="16" y="172" class="small bold">execution of L</text><line x1="170" y1="159" x2="170" y2="68" class="msgline s-fg dash" marker-end="url(#ah-fg)"/><text x="176" y="117.0" class="small muted">φ</text><circle cx="170" cy="58" r="6" class="f-fg"/><circle cx="170" cy="168" r="6" class="f-fg"/><text x="170" y="44" text-anchor="middle" class="small">φ(σ₀)</text><text x="170" y="192" text-anchor="middle" class="small">σ₀</text><line x1="290" y1="159" x2="290" y2="68" class="msgline s-fg dash" marker-end="url(#ah-fg)"/><text x="296" y="117.0" class="small muted">φ</text><circle cx="290" cy="58" r="6" class="f-fg"/><circle cx="290" cy="168" r="6" class="f-fg"/><text x="290" y="44" text-anchor="middle" class="small">φ(σ₁)</text><text x="290" y="192" text-anchor="middle" class="small">σ₁</text><line x1="410" y1="159" x2="410" y2="68" class="msgline s-fg dash" marker-end="url(#ah-fg)"/><text x="416" y="117.0" class="small muted">φ</text><circle cx="410" cy="58" r="6" class="f-fg"/><circle cx="410" cy="168" r="6" class="f-fg"/><text x="410" y="44" text-anchor="middle" class="small">φ(σ₂)</text><text x="410" y="192" text-anchor="middle" class="small">σ₂</text><line x1="530" y1="159" x2="530" y2="68" class="msgline s-fg dash" marker-end="url(#ah-fg)"/><text x="536" y="117.0" class="small muted">φ</text><circle cx="530" cy="58" r="6" class="f-fg"/><circle cx="530" cy="168" r="6" class="f-fg"/><text x="530" y="44" text-anchor="middle" class="small">φ(σ₃)</text><text x="530" y="192" text-anchor="middle" class="small">σ₃</text><line x1="650" y1="159" x2="650" y2="68" class="msgline s-fg dash" marker-end="url(#ah-fg)"/><text x="656" y="117.0" class="small muted">φ</text><circle cx="650" cy="58" r="6" class="f-fg"/><circle cx="650" cy="168" r="6" class="f-fg"/><text x="650" y="44" text-anchor="middle" class="small">φ(σ₄)</text><text x="650" y="192" text-anchor="middle" class="small">σ₄</text><line x1="178" y1="168" x2="281" y2="168" class="msgline s-fg" marker-end="url(#ah-fg)"/><line x1="178" y1="58" x2="281" y2="58" class="msgline s-fg" marker-end="url(#ah-fg)"/><line x1="298" y1="168" x2="401" y2="168" class="msgline s-fg" marker-end="url(#ah-fg)"/><line x1="298" y1="58" x2="401" y2="58" class="msgline s-fg" marker-end="url(#ah-fg)"/><line x1="418" y1="168" x2="521" y2="168" class="msgline s-fg" marker-end="url(#ah-fg)"/><line x1="418" y1="56" x2="522" y2="56" class="msgline s-fg"/><line x1="418" y1="60" x2="522" y2="60" class="msgline s-fg"/><text x="469.5" y="76" text-anchor="middle" class="small muted">no change</text><line x1="538" y1="168" x2="641" y2="168" class="msgline s-fg" marker-end="url(#ah-fg)"/><line x1="538" y1="58" x2="641" y2="58" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="170" y="210" text-anchor="middle" class="small muted">initial</text><text x="170" y="28" text-anchor="middle" class="small muted">initial</text><line x1="20" y1="222" x2="42" y2="222" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="48" y="226" class="small">a step</text><line x1="97" y1="222" x2="119" y2="222" class="msgline s-fg dash"/><text x="125" y="226" class="small">the map φ</text></svg></div><figcaption><b>Figure 2.</b> An execution of <span class="m"><var>L</var></span> and its image under the map <span class="m"><var>φ</var></span>. The image of the initial state is an initial state of <span class="m"><var>U</var></span>. The step from <span class="m"><var>σ</var><sub>2</sub></span> to <span class="m"><var>σ</var><sub>3</sub></span> changes only variables that <span class="m"><var>φ</var></span> drops, so its image is no change.</figcaption></figure>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The main argument, about <a class="term" href="protocol-and-model.html#def-lock">locks</a> and <a class="term" href="protocol-and-model.html#def-quorum">quorums</a>, is in the <a class="term" href="#def-voting-model">voting model</a>. That model has three variables and six rules, so the proof of each claim there is short.</li><li>Agreement needs no clock, no timers, and no fairness. Thus the main proof is in models without them, and it covers executions in which a message can wait without a bound. <a class="sr" href="#r4">R4</a> and <a class="sr" href="#r5">R5</a> then transfer agreement to the model with a clock.</li><li>Under the maps, an upper model can have reachable states that are not images of reachable states of the model below it. Thus a proof for an upper model covers each reachable state of the lower model, and it can also cover states that Tendermint never reaches.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="core">The voting model</h2>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>The <a class="term" href="protocol-and-model.html#def-lock">lock</a> <span class="m">(<span class="k-lock"><var>lockedValue</var><sub><var>p</var></sub></span>, <span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span>)</span> records the last non-nil value that <span class="m"><var>p</var></span> precommitted, and the round of that precommit. <a class="back" href="protocol-and-model.html#locks" aria-label="Go to the definition">↩</a></li><li><a class="pl" href="protocol-and-model.html#L22">Lines 22 to 33</a> of the pseudo-code prevote for the proposed value if the process is not locked, or is locked on that value. A locked process can also prevote another value, with a prevote <a class="term" href="protocol-and-model.html#def-quorum">quorum</a> for it in a valid round <span class="m"><var>vr</var> ≥ <span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span></span>. <a class="back" href="protocol-and-model.html#L22" aria-label="Go to the definition">↩</a></li><li><a class="pl" href="protocol-and-model.html#L36">Line 36</a> locks a value and precommits it when the process has a prevote quorum for the value in its round. <a class="back" href="protocol-and-model.html#L36" aria-label="Go to the definition">↩</a></li><li><a class="pl" href="protocol-and-model.html#L49">Line 49</a> decides a value when the process has a precommit quorum for it. <a class="back" href="protocol-and-model.html#L49" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<p>The <a class="term" href="#def-voting-model">voting model</a> has three variables. Its initial state is at <span class="src-ref">[<a class="src-row" href="#src-7" title="Init, Voting/Spec.lean:37">lean:7</a>]</span>.</p>
+<ul class="defs">
+<li><span class="m"><span class="k-model"><var>sent</var></span></span> is the set of all messages that were sent. For a process <span class="m"><var>p</var></span>, <span class="m"><span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> is the set of votes that <span class="m"><var>p</var></span> sent. At the start, <span class="m"><span class="k-model"><var>sent</var></span></span> is empty, and no step removes a message from it.</li>
+<li><span class="m">(<span class="k-lock"><var>lockedValue</var><sub><var>p</var></sub></span>, <span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span>)</span> is the lock of process <span class="m"><var>p</var></span>. At the start, it is <span class="m">(nil, −1)</span>.</li>
+<li><span class="m"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span></span> is the decision of <span class="m"><var>p</var></span>. At the start, it is <span class="m">nil</span>.</li>
+</ul>
+<p>The voting model has no <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>, no <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span></span>, no <a class="term" href="protocol-and-model.html#def-valid-value">valid value</a>, no proposer, and no clock. A proposal has no sender.</p>
+
+<p>The voting model also does not use voting power. Instead, it has a set <span class="m">𝒬</span> of <dfn id="def-voting-quorums">voting quorums</dfn> <span class="src-ref">[<a class="src-row" href="#src-8" title="Model, Voting/Model.lean:34">lean:8</a>]</span>. Each voting quorum is a set of processes that is large enough to decide. Apart from this, the proofs use only one fact about voting quorums <span class="src-ref">[<a class="src-row" href="#src-9" title="Model.quorumIntersection, Voting/Model.lean:49">lean:9</a>]</span>:</p>
+
+<div class="mb"><span class="mbody"><span class="mpart">∀ <var>Q</var><sub>1</sub>, <var>Q</var><sub>2</sub> ∈ 𝒬 : <var>Q</var><sub>1</sub> ∩ <var>Q</var><sub>2</sub> ≠ ∅</span></span></div>
+
+<p>Two voting quorums always have a common member. In the voting model, <span class="m">prevoteQuorum(<var>r</var>, <var>v</var>)</span> means that each member of some voting quorum <span class="m"><var>Q</var> ∈ 𝒬</span> sent <span class="m">⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>r</var>, <var>v</var>⟩</span> <span class="src-ref">[<a class="src-row" href="#src-10" title="ExistsPrevoteQuorum, Voting/Model.lean:122">lean:10</a>]</span>. <span class="m">precommitQuorum(<var>r</var>, <var>v</var>)</span> is the same for precommits. Claim <a class="sr" href="#r2">R2</a> shows how the quorums of the <a class="term" href="#def-byzantine-model">Byzantine model</a> give voting quorums with this fact.</p>
+
+<h3 id="rules">The six transition rules</h3>
+
+<p>Each step of the <a class="term" href="#def-voting-model">voting model</a> applies one of six <a class="term" href="protocol-and-model.html#def-transition-rules">transition rules</a> <span class="src-ref">[<a class="src-row" href="#src-11" title="Action, Voting/Spec.lean:69">lean:11</a>]</span>. A step can occur only when the condition of its rule is true <span class="src-ref">[<a class="src-row" href="#src-12" title="enabled, Voting/Spec.lean:104">lean:12</a>]</span>. No rule says when a step must occur.</p>
+
+<ul class="rules">
+<li><b>Propose.</b> A step can send <span class="m">⟨<span class="k-prop"><span class="msg">PROPOSAL</span></span>, <var>r</var>, <var>v</var>, <var>vr</var>⟩</span> for each round <span class="m"><var>r</var></span>, each non-nil value <span class="m"><var>v</var> ∈ <var>V</var></span>, and <label class="tip"><input type="checkbox" class="tip-box">each <span class="m"><var>vr</var></span> that is a round or −1<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">No rule of the voting model reads <span class="m"><var>vr</var></span>. The proposals keep it, because the map of <a class="sr" href="#r1">R1</a> keeps the sent messages.</span></label>. There is no condition.</li>
+<li><b>PrevoteNil.</b> Process <span class="m"><var>p</var></span> can send <span class="m">⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>r</var>, nil⟩</span> if <span class="m"><var>p</var></span> sent no prevote and no precommit in a round <span class="m"><var>r</var>′ ≥ <var>r</var></span>.</li>
+<li><b>PrevoteValue.</b> Process <span class="m"><var>p</var></span> can send <span class="m">⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>r</var>, <var>v</var>⟩</span> for a non-nil value <span class="m"><var>v</var> ∈ <var>V</var></span> under the condition of the previous rule, with three more conditions: <span class="m">valid(<var>v</var>)</span> is true, a proposal of <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span> was sent, and the <a class="term" href="protocol-and-model.html#def-lock">lock</a> of <span class="m"><var>p</var></span> allows the prevote:
+<div class="mb"><span class="mbody"><span class="mpart"><span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span> = −1</span> <span class="mpart">∨ <span class="k-lock"><var>lockedValue</var><sub><var>p</var></sub></span> = <var>v</var></span> <span class="mpart">∨ ∃ <var>vr</var> &lt; <var>r</var> :</span> <span class="mpart">prevoteQuorum(<var>vr</var>, <var>v</var>)</span> <span class="mpart">∧ <span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span> ≤ <var>vr</var></span></span></div></li>
+<li><b>PrecommitNil.</b> Process <span class="m"><var>p</var></span> can send <span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, nil⟩</span> if <span class="m"><var>p</var></span> sent no precommit in a round <span class="m"><var>r</var>′ ≥ <var>r</var></span> and no prevote in a round <span class="m"><var>r</var>′ &gt; <var>r</var></span>.</li>
+<li><b>PrecommitValue.</b> Process <span class="m"><var>p</var></span> can send <span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩</span> for a non-nil value <span class="m"><var>v</var> ∈ <var>V</var></span> under the condition of the previous rule if <span class="m">valid(<var>v</var>)</span> and <span class="m">prevoteQuorum(<var>r</var>, <var>v</var>)</span> are true. In the same step, the lock of <span class="m"><var>p</var></span> becomes <span class="m">(<var>v</var>, <var>r</var>)</span>.</li>
+<li><b>Decide.</b> If <span class="m"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = nil</span>, and a non-nil value <span class="m"><var>v</var> ∈ <var>V</var></span> has <span class="m">valid(<var>v</var>)</span> and <span class="m">precommitQuorum(<var>r</var>, <var>v</var>)</span> for some round <span class="m"><var>r</var></span>, then <span class="m"><var>p</var></span> can set <span class="m"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span></span> to <span class="m"><var>v</var></span>.</li>
+</ul>
+
+<p>The conditions on rounds replace the round and the step of a process. Together, they put the votes of each process in order. A process never votes in a round below the round of an earlier vote, and in one round its prevote comes before its precommit.</p>
+
+<p>The third condition of the rule PrevoteValue is the exception of <a class="pl" href="protocol-and-model.html#L29">line 29</a> for a locked process, in a <label class="tip"><input type="checkbox" class="tip-box">simpler form<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">In the pseudo-code, <span class="m"><var>vr</var></span> is the valid round that the proposal carries. Here <span class="m"><var>vr</var></span> can be any round with these properties, so the rule allows each prevote of line 29, and more.</span></label>. It needs a prevote <a class="term" href="protocol-and-model.html#def-quorum">quorum</a> for <span class="m"><var>v</var></span> in some round <span class="m"><var>vr</var></span> from <span class="m"><span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span></span> to <span class="m"><var>r</var> − 1</span>. The proposal does not need to carry this round.</p>
+
+<p>A proposal has no sender and can be for any value in any round, so the voting model allows more <a class="term" href="protocol-and-model.html#def-execution">executions</a> than Tendermint. The rules for votes only need that some proposal of the value exists. Thus agreement in the voting model does not depend on the proposer.</p>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The conditions on rounds use only messages. They say with messages what <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> and <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span></span> say in the other models.</li><li>The rules let a process skip rounds and precommit in a round without a prevote. Such executions do not occur in Tendermint, but agreement holds for them too.</li><li>The proofs use only two facts about <a class="term" href="#def-voting-quorums">voting quorums</a>: each voting quorum is a set of processes, and two voting quorums intersect. Thus the claims below hold for each set of voting quorums with these facts.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="claims">Agreement in the voting model</h2>
+
+<p>Claims <a class="sr" href="#a1">A1</a>, <a class="sr" href="#a2">A2</a>, <a class="sr" href="#a3">A3</a>, <a class="sr" href="#a4">A4</a>, <a class="sr" href="#a5">A5</a>, and <a class="sr" href="#a6">A6</a> are <a class="term" href="#def-invariant">invariants</a> of the <a class="term" href="#def-voting-model">voting model</a>. A formula in a claim is true for all values of the variables that no <span class="m">∀</span> or <span class="m">∃</span> binds. Claims <a class="sr" href="#a3">A3</a>, <a class="sr" href="#a4">A4</a>, <a class="sr" href="#a5">A5</a>, and <a class="sr" href="#a6">A6</a> use earlier claims, as the figure shows.</p>
+
+<p class="spec">The Lean files prove <a class="sr" href="#a1">A1</a>, <a class="sr" href="#a2a">A2 (a)</a>, <a class="sr" href="#a3">A3</a>, and <a class="sr" href="#a4a">A4 (a)</a> together, as the seven fields of one invariant, by one induction on the steps <span class="src-ref">[<a class="src-row" href="#src-13" title="Inv, Voting/Invariants.lean:86">lean:13</a>]</span> <span class="src-ref">[<a class="src-row" href="#src-14" title="reachable_inv, Voting/Invariants.lean:432">lean:14</a>]</span>. Each proof below is one part of this induction.</p>
+
+<figure id="fig-agreement_claims"><div class="fig-scroll"><svg class="dg" viewBox="0 0 842 228" width="842" height="228" role="img" aria-label="The claims of the agreement proof. A3 uses A1 and A2. A4 uses A1. A5 uses A2, A3, and A4. A6 uses A4 and A5, and it gives agreement."><rect x="16.0" y="24.0" width="150" height="62" class="box s-fg" rx="6"/><text x="26.0" y="43.0" class="bold">A1</text><text x="26.0" y="61.0" class="small">evidence for</text><text x="26.0" y="77.0" class="small">precommits and locks</text><rect x="16.0" y="112.0" width="150" height="62" class="box s-fg" rx="6"/><text x="26.0" y="131.0" class="bold">A2</text><text x="26.0" y="149.0" class="small">one vote in</text><text x="26.0" y="165.0" class="small">each round</text><rect x="236.0" y="112.0" width="150" height="62" class="box s-fg" rx="6"/><text x="246.0" y="131.0" class="bold">A3</text><text x="246.0" y="149.0" class="small">prevotes after</text><text x="246.0" y="165.0" class="small">a lock</text><rect x="236.0" y="24.0" width="150" height="62" class="box s-fg" rx="6"/><text x="246.0" y="43.0" class="bold">A4</text><text x="246.0" y="61.0" class="small">decisions and</text><text x="246.0" y="77.0" class="small">precommit quorums</text><rect x="456.0" y="68.0" width="150" height="62" class="box s-fg" rx="6"/><text x="466.0" y="87.0" class="bold">A5</text><text x="466.0" y="105.0" class="small">prevote quorums after</text><text x="466.0" y="121.0" class="small">a precommit quorum</text><rect x="676.0" y="68.0" width="150" height="62" class="box s-goal" rx="6"/><text x="686.0" y="87.0" class="bold t-goal">A6</text><text x="686.0" y="105.0" class="small">two precommit</text><text x="686.0" y="121.0" class="small">quorums agree</text><path d="M167.0,49.0 H189.0 V55.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,61.0 H197.0 V137.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,137.0 H205.0 V149.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,61.0 H409.0 V87.0 H454.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,143.0 H417.0 V99.0 H454.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,149.0 H213.0 V184 H425.0 V111.0 H454.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,49.0 H433.0 V10 H637.0 V93.0 H674.0" class="msgline s-goal" marker-end="url(#ah-goal)"/><path d="M607.0,99.0 H645.0 V105.0 H674.0" class="msgline s-goal" marker-end="url(#ah-goal)"/><line x1="20" y1="214" x2="42" y2="214" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="48" y="218" class="small">the claim at the head of the arrow uses the other claim</text></svg></div><figcaption><b>Figure 3.</b> This figure shows the claims of this section. <a class="sr" href="#a6">A6</a> gives agreement. The proofs of <a class="sr" href="#a1">A1</a>, <a class="sr" href="#a2">A2</a>, <a class="sr" href="#a3">A3</a>, <a class="sr" href="#a4">A4</a>, and <a class="sr" href="#a6">A6</a> also use the rules of the voting model. The proofs of <a class="sr" href="#a2">A2</a>, <a class="sr" href="#a4">A4</a>, and <a class="sr" href="#a5">A5</a> also use the fact that two <a class="term" href="#def-voting-quorums">voting quorums</a> intersect.</figcaption></figure>
+
+<h3 id="a1">A1. Evidence for precommits and locks</h3>
+
+<div class="stmt" id="a1a"><div class="stmt-label">Claim <span class="stmt-part">(a)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-15" title="Inv.precommitHasPolka, Voting/Invariants.lean:91">lean:15</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> <span class="mpart">∧ <var>v</var> ∈ <var>V</var></span> <span class="mpart">⇒</span> <span class="mpart">prevoteQuorum(<var>r</var>, <var>v</var>)</span></span></div>
+<p>If <span class="m"><var>p</var></span> precommitted a non-nil value <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>, then a prevote <a class="term" href="protocol-and-model.html#def-quorum">quorum</a> for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span> exists.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>The rule PrecommitValue needs <span class="m">prevoteQuorum(<var>r</var>, <var>v</var>)</span>, and in the same step it sets the <a class="term" href="protocol-and-model.html#def-lock">lock</a> of <span class="m"><var>p</var></span> to <span class="m">(<var>v</var>, <var>r</var>)</span>. <a class="back" href="#rules" aria-label="Go to the definition">↩</a></li><li>No step removes a sent message. Thus a prevote quorum stays a prevote quorum. <a class="back" href="#core" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="a1a-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">Claim (a) is true in each initial state.</div><div class="pf"><span class="pf-label">Proof:</span> At the start, no message was sent.</div>
+</div></div>
+<div class="step" id="a1a-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">If claim (a) is true before a step, then it is true after the step.</div><div class="pf"><span class="pf-label">Proof:</span> Only the rule PrecommitValue adds a precommit for a non-nil value, because <span class="m">nil ∉ <var>V</var></span>. Its condition gives <span class="m">prevoteQuorum(<var>r</var>, <var>v</var>)</span>. No step removes a sent message, so the prevote quorums of the earlier precommits stay.</div>
+</div></div>
+<div class="step" id="a1a-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a1a-1">1</a> and <a class="sr" href="#a1a-2">2</a>, claim (a) is an <a class="term" href="#def-inductive-invariant">inductive invariant</a>, and thus an <a class="term" href="#def-invariant">invariant</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<div class="stmt" id="a1b"><div class="stmt-label">Claim <span class="stmt-part">(b)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-16" title="Inv.lockedHasPolka, Voting/Invariants.lean:94">lean:16</a>]</span><span class="src-ref">[<a class="src-row" href="#src-17" title="Inv.lockedHasWitness, Voting/Invariants.lean:105">lean:17</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span> = <var>ℓ</var> ≥ 0</span> <span class="mpart">∧ <span class="k-lock"><var>lockedValue</var><sub><var>p</var></sub></span> = <var>w</var></span> <span class="mpart">⇒</span> <span class="mpart"><var>w</var> ∈ <var>V</var></span> <span class="mpart">∧ prevoteQuorum(<var>ℓ</var>, <var>w</var>)</span> <span class="mpart">∧ ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>ℓ</var>, <var>w</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span></span></div>
+<p>If <span class="m"><var>p</var></span> is locked on <span class="m"><var>w</var></span> in round <span class="m"><var>ℓ</var></span>, then <span class="m"><var>w</var></span> is a non-nil value with a prevote quorum in round <span class="m"><var>ℓ</var></span>. Also, <span class="m"><var>p</var></span> precommitted <span class="m"><var>w</var></span> in that round.</p></div></div>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="a1b-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">Claim (b) is true in each initial state.</div><div class="pf"><span class="pf-label">Proof:</span> At the start, no process is locked.</div>
+</div></div>
+<div class="step" id="a1b-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">If claim (b) is true before a step, then it is true after the step.</div><div class="pf"><span class="pf-label">Proof:</span> Only the rule PrecommitValue changes a lock. It sets the lock of <span class="m"><var>p</var></span> to <span class="m">(<var>v</var>, <var>r</var>)</span> with <span class="m"><var>v</var> ∈ <var>V</var></span>, its condition gives <span class="m">prevoteQuorum(<var>r</var>, <var>v</var>)</span>, and the same step sends <span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩</span>. No step removes a sent message, so the evidence of each other lock stays.</div>
+</div></div>
+<div class="step" id="a1b-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a1b-1">1</a> and <a class="sr" href="#a1b-2">2</a>, claim (b) is an inductive invariant, and thus an invariant.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<div class="stmt" id="a1c"><div class="stmt-label">Claim <span class="stmt-part">(c)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-18" title="Inv.precommitBelowLock, Voting/Invariants.lean:102">lean:18</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> <span class="mpart">∧ <var>v</var> ∈ <var>V</var></span> <span class="mpart">⇒</span> <span class="mpart"><var>r</var> ≤ <span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span></span></span></div>
+<p>If <span class="m"><var>p</var></span> precommitted a non-nil value in round <span class="m"><var>r</var></span>, then the lock round of <span class="m"><var>p</var></span> is at or above <span class="m"><var>r</var></span>.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>The rule PrecommitValue for round <span class="m"><var>r</var></span> needs that <span class="m"><var>p</var></span> sent no precommit in a round <span class="m"><var>r</var>′ ≥ <var>r</var></span>. <a class="back" href="#rules" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="a1c-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">Claim (c) is true in each initial state.</div><div class="pf"><span class="pf-label">Proof:</span> At the start, no message was sent.</div>
+</div></div>
+<details class="step" id="a1c-2" open><summary><span class="step-num">2.</span><span class="step-claim"><span class="kw">Assume</span> that claim (c) is true before a step. Prove that it is true after the step.</span></summary><div class="step-sub"><div class="step" id="a1c-2-1"><span class="step-num">2.1.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: the step does not apply the rule PrecommitValue.</div><div class="pf"><span class="pf-label">Proof:</span> Only this rule adds a precommit for a non-nil value or changes a lock, because <span class="m">nil ∉ <var>V</var></span>.</div>
+</div></div>
+<div class="step" id="a1c-2-2"><span class="step-num">2.2.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: process <span class="m"><var>p</var></span> sends <span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩</span> with the rule PrecommitValue.</div><div class="pf"><span class="pf-label">Proof:</span> The rule needs that <span class="m"><var>p</var></span> sent no precommit in a round <span class="m"><var>r</var>′ ≥ <var>r</var></span>. Thus each earlier precommit of <span class="m"><var>p</var></span> has a round below <span class="m"><var>r</var></span>. The new lock round <span class="m"><var>r</var></span> is then at or above the round of each precommit of <span class="m"><var>p</var></span>. The locks and the precommits of the other processes do not change.</div>
+</div></div>
+<div class="step" id="a1c-2-3"><span class="step-num">2.3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> The cases <a class="sr" href="#a1c-2-1">2.1</a> and <a class="sr" href="#a1c-2-2">2.2</a> cover each step.</div>
+</div></div>
+</div></details>
+<div class="step" id="a1c-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a1c-1">1</a> and <a class="sr" href="#a1c-2">2</a>, claim (c) is an inductive invariant, and thus an invariant.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A lock always comes with evidence in the sent messages: a prevote quorum and a precommit of the locked process. The later claims use a lock only through this evidence.</li><li>The rule PrecommitValue puts the new lock round above the round of each earlier precommit of <span class="m"><var>p</var></span>. Thus <span class="m"><span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span></span> only grows, and the lock of <span class="m"><var>p</var></span> records its precommit for a non-nil value with the highest round.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="a2">A2. One vote in each round</h3>
+
+<div class="stmt" id="a2a"><div class="stmt-label">Claim <span class="stmt-part">(a)</span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>r</var>, <var>v</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> <span class="mpart">∧ ⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>r</var>, <var>u</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> <span class="mpart">⇒</span> <span class="mpart"><var>v</var> = <var>u</var></span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-19" title="Inv.voteUniqueness, Voting/Invariants.lean:97">lean:19</a>]</span></span></div>
+<div class="mb"><span class="mbody"><span class="mpart">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> <span class="mpart">∧ ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>u</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> <span class="mpart">⇒</span> <span class="mpart"><var>v</var> = <var>u</var></span></span></div>
+<p>Each process sends at most one prevote and at most one precommit in each round.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>A vote of <span class="m"><var>p</var></span> in round <span class="m"><var>r</var></span> needs that <span class="m"><var>p</var></span> sent no vote of the same kind in a round <span class="m"><var>r</var>′ ≥ <var>r</var></span>. <a class="back" href="#rules" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div>For a prevote in round <span class="m"><var>r</var></span>, the rules PrevoteNil and PrevoteValue need that <span class="m"><var>p</var></span> sent no prevote in a round <span class="m"><var>r</var>′ ≥ <var>r</var></span>. No step removes a sent message, so <span class="m"><var>p</var></span> cannot send a second prevote in round <span class="m"><var>r</var></span>. The rules PrecommitNil and PrecommitValue have the same condition on the precommits of <span class="m"><var>p</var></span>.<div class="qed" aria-hidden="true">∎</div></div>
+
+<div class="stmt" id="a2b"><div class="stmt-label">Claim <span class="stmt-part">(b)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-20" title="sameRoundPolkaAgreement, Voting/Agreement.lean:42">lean:20</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>v</var>, <var>u</var> ∈ <var>V</var></span> <span class="mpart">∧ prevoteQuorum(<var>r</var>, <var>v</var>)</span> <span class="mpart">∧ prevoteQuorum(<var>r</var>, <var>u</var>)</span> <span class="mpart">⇒</span> <span class="mpart"><var>v</var> = <var>u</var></span></span></div>
+<p>Two prevote <a class="term" href="protocol-and-model.html#def-quorum">quorums</a> for non-nil values in the same round are for the same value.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>Two <a class="term" href="#def-voting-quorums">voting quorums</a> intersect. <a class="back" href="#core" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div>By the fact about voting quorums, the two voting quorums have a common member <span class="m"><var>c</var></span>. By the definition of <span class="m">prevoteQuorum</span>, <span class="m"><var>c</var></span> sent <span class="m">⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>r</var>, <var>v</var>⟩</span> and <span class="m">⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>r</var>, <var>u</var>⟩</span>. Then <a href="#a2a">A2 (a)</a> gives <span class="m"><var>v</var> = <var>u</var></span>.<div class="qed" aria-hidden="true">∎</div></div>
+
+<figure id="fig-quorum_overlap"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 268" width="720" height="268" role="img" aria-label="Two prevote quorums in one round, with four processes and voting quorums of three. The processes p2 and p3 are in both quorums."><ellipse cx="292" cy="126" rx="172" ry="84" class="qfill-pv"/><ellipse cx="428" cy="126" rx="172" ry="84" class="qfill-pv dash"/><text x="196" y="28" text-anchor="middle" class="small bold t-pv">prevotes for v in round r</text><text x="524" y="28" text-anchor="middle" class="small bold t-pv">prevotes for u in round r</text><circle cx="190" cy="126" r="7" class="f-correct"/><text x="190" y="113" text-anchor="middle" class="small bold t-correct">p₁</text><circle cx="360" cy="94" r="7" class="f-correct"/><text x="360" y="81" text-anchor="middle" class="small bold t-correct">p₂</text><circle cx="360" cy="146" r="7" class="f-correct"/><text x="360" y="133" text-anchor="middle" class="small bold t-correct">p₃</text><circle cx="530" cy="126" r="7" class="f-correct"/><text x="530" y="113" text-anchor="middle" class="small bold t-correct">p₄</text><text x="360" y="178" text-anchor="middle" class="small muted">in both quorums</text><text x="360" y="236" text-anchor="middle" class="small">p₂ and p₃ each send at most one prevote in round r. Thus v = u.</text><circle cx="31" cy="258" r="5" class="f-correct"/><text x="48" y="262" class="small">process</text><line x1="103" y1="258" x2="125" y2="258" class="msgline s-pv dash"/><text x="131" y="262" class="small">set of processes that sent the same prevote</text></svg></div><figcaption><b>Figure 4.</b> Two prevote quorums in one round, with four processes and voting quorums of three processes. The processes <span class="m"><var>p</var><sub>2</sub></span> and <span class="m"><var>p</var><sub>3</sub></span> are in both quorums. Each of them sends at most one prevote in round <span class="m"><var>r</var></span>, so the two quorums are for the same value.</figcaption></figure>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The proof compares two quorums of the same round only through claim (b). For quorums of different rounds, the proof needs the <a class="term" href="protocol-and-model.html#def-lock">locks</a>, see <a class="sr" href="#a3">A3</a> and <a class="sr" href="#a5">A5</a>.</li><li>In the <a class="term" href="#def-byzantine-model">Byzantine model</a>, a faulty process can send two prevotes in one round. Claim (b) is still true there for two reasons. Two quorums share a correct process, and a correct process sends one prevote in each round. Claim <a class="sr" href="#r2">R2</a> gives the details.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="a3">A3. Prevotes after a lock</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-22" title="Inv.prevoteJustified, Voting/Invariants.lean:110">lean:22</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> <span class="mpart">∧ ⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>s</var>, <var>u</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> <span class="mpart">∧ <var>v</var>, <var>u</var> ∈ <var>V</var></span> <span class="mpart">∧ <var>r</var> &lt; <var>s</var></span> <span class="mpart">⇒</span> <span class="mpart"><var>u</var> = <var>v</var></span> <span class="mpart">∨ ∃ <var>vr</var> : <var>r</var> ≤ <var>vr</var> &lt; <var>s</var></span> <span class="mpart">∧ prevoteQuorum(<var>vr</var>, <var>u</var>)</span></span></div>
+<p>Assume that <span class="m"><var>p</var></span> precommitted a non-nil value <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span> and prevoted a non-nil value <span class="m"><var>u</var></span> in a round <span class="m"><var>s</var> &gt; <var>r</var></span>. Then <span class="m"><var>u</var> = <var>v</var></span>, or a prevote <a class="term" href="protocol-and-model.html#def-quorum">quorum</a> for <span class="m"><var>u</var></span> exists in a round <span class="m"><var>vr</var></span> with <span class="m"><var>r</var> ≤ <var>vr</var> &lt; <var>s</var></span>.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a1b">A1 (b)</a>: if <span class="m"><var>p</var></span> is locked on <span class="m"><var>w</var></span> in round <span class="m"><var>ℓ</var></span>, then <span class="m"><var>w</var></span> is a non-nil value with a prevote quorum in round <span class="m"><var>ℓ</var></span>. Also, <span class="m"><var>p</var></span> precommitted <span class="m"><var>w</var></span> in that round. <a class="back" href="#a1b" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#a1c">A1 (c)</a>: if <span class="m"><var>p</var></span> precommitted a non-nil value in round <span class="m"><var>r</var></span>, then the <a class="term" href="protocol-and-model.html#def-lock">lock</a> round of <span class="m"><var>p</var></span> is at or above <span class="m"><var>r</var></span>. <a class="back" href="#a1c" aria-label="Go to the definition">↩</a></li><li>The rule PrevoteValue has three conditions on the lock. <a class="back" href="#rules" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof is by cases on the lock of <span class="m"><var>p</var></span>, in the step in which <span class="m"><var>p</var></span> prevotes <span class="m"><var>u</var></span> in round <span class="m"><var>s</var></span>. Before this step, <span class="m"><var>p</var></span> already precommitted <span class="m"><var>v</var></span>, so its lock round is at least <span class="m"><var>r</var></span>. The rule PrevoteValue allows the prevote in three cases, and each case gives the claim.</p>
+<div class="step" id="a3-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to assume
+<span class="hyp" id="a3-H1"><span class="hyp-name">H1:</span> <span class="m"><var>p</var></span> sends <span class="m">⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>s</var>, <var>u</var>⟩</span> with the rule PrevoteValue, in a step from a state <span class="m"><var>σ</var></span>,</span>
+<span class="hyp" id="a3-H2"><span class="hyp-name">H2:</span> <span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> in <span class="m"><var>σ</var></span>, with <span class="m"><var>v</var> ∈ <var>V</var></span> and <span class="m"><var>r</var> &lt; <var>s</var></span>,</span>
+and prove that <span class="m"><var>u</var> = <var>v</var></span>, or <span class="m">prevoteQuorum(<var>vr</var>, <var>u</var>)</span> in <span class="m"><var>σ</var></span> for a round <span class="m"><var>vr</var></span> with <span class="m"><var>r</var> ≤ <var>vr</var> &lt; <var>s</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The premise of the claim becomes true only in a step that sends the prevote or the precommit. A precommit of <span class="m"><var>p</var></span> in round <span class="m"><var>r</var></span> needs that <span class="m"><var>p</var></span> sent no prevote in a round above <span class="m"><var>r</var></span>, and <span class="m"><var>r</var> &lt; <var>s</var></span>. Thus the premise becomes true in the step that sends the prevote. Because <span class="m"><var>u</var> ∈ <var>V</var></span>, this step applies the rule PrevoteValue. Later steps only add messages, and a prevote quorum stays a prevote quorum.</div>
+</div></div>
+<div class="step" id="a3-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">Let</span> <span class="m"><var>ℓ</var></span> be the value of <span class="m"><span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span></span> in <span class="m"><var>σ</var></span>.</div></div></div>
+<div class="step" id="a3-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="m"><var>ℓ</var> ≥ <var>r</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a3-H2">H2</a> and <a class="sr" href="#a1c">A1 (c)</a>.</div>
+</div></div>
+<div class="step" id="a3-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><var>ℓ</var> = −1</span>.</div><div class="pf"><span class="pf-label">Proof:</span> This case is not possible. By <a class="sr" href="#a3-3">3</a>, <span class="m"><var>ℓ</var> ≥ <var>r</var></span>, and <span class="m"><var>r</var> ≥ 0</span> because a round is a natural number.</div>
+</div></div>
+<details class="step" id="a3-5" open><summary><span class="step-num">5.</span><span class="step-claim"><span class="kw">Case</span>: <span class="m"><span class="k-lock"><var>lockedValue</var><sub><var>p</var></sub></span> = <var>u</var></span>.</span></summary><div class="step-sub"><div class="step" id="a3-5-1"><span class="step-num">5.1.</span><div class="step-body"><div class="step-claim"><span class="m">prevoteQuorum(<var>ℓ</var>, <var>u</var>)</span> is true in <span class="m"><var>σ</var></span>, and <span class="m"><var>p</var></span> sent <span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>ℓ</var>, <var>u</var>⟩</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By the case and <a class="sr" href="#a1b">A1 (b)</a>, because <span class="m"><var>ℓ</var> ≥ 0</span> by <a class="sr" href="#a3-3">3</a>.</div>
+</div></div>
+<div class="step" id="a3-5-2"><span class="step-num">5.2.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><var>ℓ</var> = <var>r</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a3-5-1">5.1</a> and <a class="sr" href="#a3-H2">H2</a>, <span class="m"><var>p</var></span> sent two precommits in round <span class="m"><var>r</var></span>, for <span class="m"><var>u</var></span> and for <span class="m"><var>v</var></span>. Then <a class="sr" href="#a2a">A2 (a)</a> gives <span class="m"><var>u</var> = <var>v</var></span>.</div>
+</div></div>
+<div class="step" id="a3-5-3"><span class="step-num">5.3.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><var>ℓ</var> &gt; <var>r</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a3-H1">H1</a>, the rule PrevoteValue needs that <span class="m"><var>p</var></span> sent no precommit in a round at or above <span class="m"><var>s</var></span>. By <a class="sr" href="#a3-5-1">5.1</a>, <span class="m"><var>p</var></span> sent a precommit in round <span class="m"><var>ℓ</var></span>, so <span class="m"><var>ℓ</var> &lt; <var>s</var></span>. Thus <span class="m"><var>vr</var> = <var>ℓ</var></span> satisfies the goal, by <a class="sr" href="#a3-5-1">5.1</a>.</div>
+</div></div>
+<div class="step" id="a3-5-4"><span class="step-num">5.4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a3-5-2">5.2</a> and <a class="sr" href="#a3-5-3">5.3</a>, because <span class="m"><var>ℓ</var> ≥ <var>r</var></span> by <a class="sr" href="#a3-3">3</a>.</div>
+</div></div>
+</div></details>
+<div class="step" id="a3-6"><span class="step-num">6.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: some <span class="m"><var>vr</var> &lt; <var>s</var></span> has <span class="m">prevoteQuorum(<var>vr</var>, <var>u</var>)</span> and <span class="m"><var>ℓ</var> ≤ <var>vr</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a3-3">3</a>, <span class="m"><var>r</var> ≤ <var>ℓ</var> ≤ <var>vr</var> &lt; <var>s</var></span>.</div>
+</div></div>
+<div class="step" id="a3-7"><span class="step-num">7.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a3-H1">H1</a>, the lock of <span class="m"><var>p</var></span> allowed the prevote in <span class="m"><var>σ</var></span>. Thus one of the three lock conditions of the rule PrevoteValue is true. The cases <a class="sr" href="#a3-4">4</a>, <a class="sr" href="#a3-5">5</a>, and <a class="sr" href="#a3-6">6</a> are these three conditions.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<figure id="fig-lock_rule"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 344" width="720" height="344" role="img" aria-label="Prevotes after a lock. A process p precommits v in round r and prevotes u in a later round s. A prevote quorum for u exists in a round from r to s minus 1."><rect x="162" y="30" width="434" height="240" class="tint-pv"/><text x="168" y="46" class="small t-pv">rounds r to s − 1: a prevote quorum for u is in this range</text><line x1="110" y1="84" x2="700" y2="84" class="lane"/><text x="100" y="88" text-anchor="end" class="small bold t-correct">p</text><line x1="110" y1="164" x2="700" y2="164" class="lane"/><text x="100" y="168" text-anchor="end" class="small bold muted">case 5.3</text><line x1="110" y1="244" x2="700" y2="244" class="lane"/><text x="100" y="248" text-anchor="end" class="small bold muted">case 6</text><circle cx="170" cy="84" r="5.5" class="f-pc"/><rect x="181" y="79" width="10" height="10" class="f-lock"/><text x="168" y="70" class="small t-pc">precommit v, lock (v, r)</text><circle cx="610" cy="84" r="5.5" class="f-pv"/><text x="610" y="70" text-anchor="middle" class="small t-pv">prevote u</text><rect x="324.5" y="158.5" width="11.0" height="11.0" class="f-lock"/><text x="330" y="150" text-anchor="middle" class="small t-lock">lock (u, ℓ), with r &lt; ℓ &lt; s</text><text x="330" y="186" text-anchor="middle" class="small t-pv">A1: prevote quorum for u in round ℓ</text><circle cx="610" cy="244" r="5" class="f-prop"/><line x1="602" y1="244" x2="459" y2="244" class="msgline s-prop" marker-end="url(#ah-prop)"/><text x="530" y="236" text-anchor="middle" class="small t-prop">the rule uses a round vr</text><circle cx="450" cy="244" r="5" class="f-pv"/><text x="450" y="264" text-anchor="middle" class="small t-pv"><tspan>prevote quorum for u in round vr ≥ </tspan><tspan class="t-lock">lockedRound<tspan baseline-shift="sub" font-size="8">p</tspan></tspan></text><line x1="110" y1="300" x2="700" y2="300" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="170" y1="295" x2="170" y2="305" class="s-time msgline"/><text x="170" y="319" text-anchor="middle" class="small t-time">r</text><line x1="330" y1="295" x2="330" y2="305" class="s-time msgline"/><text x="330" y="319" text-anchor="middle" class="small t-time">ℓ</text><line x1="450" y1="295" x2="450" y2="305" class="s-time msgline"/><text x="450" y="319" text-anchor="middle" class="small t-time">vr</text><line x1="610" y1="295" x2="610" y2="305" class="s-time msgline"/><text x="610" y="319" text-anchor="middle" class="small t-time">s</text><text x="700" y="291" text-anchor="end" class="small muted">round</text><circle cx="31" cy="334" r="5" class="f-pc"/><text x="48" y="338" class="small">precommit</text><circle cx="126" cy="334" r="5" class="f-pv"/><text x="143" y="338" class="small">prevote or prevote quorum</text><rect x="316" y="329" width="10" height="10" class="f-lock"/><text x="338" y="338" class="small">lock</text></svg></div><figcaption><b>Figure 5.</b> Prevotes after a lock, for one process <span class="m"><var>p</var></span>, with the cases <a class="sr" href="#a3-5-3">5.3</a> and <a class="sr" href="#a3-6">6</a> of the proof. The process precommits and locks <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>, and it prevotes <span class="m"><var>u</var> ≠ <var>v</var></span> in round <span class="m"><var>s</var></span>. In case <a class="sr" href="#a3-5-3">5.3</a>, <span class="m"><var>p</var></span> locked <span class="m"><var>u</var></span> in a round <span class="m"><var>ℓ</var></span> between <span class="m"><var>r</var></span> and <span class="m"><var>s</var></span>, and <a class="sr" href="#a1">A1</a> gives a prevote quorum for <span class="m"><var>u</var></span> in round <span class="m"><var>ℓ</var></span>. In case <a class="sr" href="#a3-6">6</a>, the rule used a prevote quorum for <span class="m"><var>u</var></span> in a round <span class="m"><var>vr</var> ≥ <span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span> ≥ <var>r</var></span>. In both cases, the prevote quorum for <span class="m"><var>u</var></span> is in a round from <span class="m"><var>r</var></span> to <span class="m"><var>s</var> − 1</span>.</figcaption></figure>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A3 says with messages what the lock of a process does. A process that precommitted <span class="m"><var>v</var></span> can prevote another value only with evidence: a prevote quorum for that value in a round at or after its precommit.</li><li>The evidence is in a round below <span class="m"><var>s</var></span>, for two reasons. A process cannot prevote in round <span class="m"><var>s</var></span> after a precommit in round <span class="m"><var>s</var></span> or later, and the rule PrevoteValue needs <span class="m"><var>vr</var> &lt; <var>s</var></span>. If <span class="m"><var>p</var></span> could lock <span class="m"><var>u</var></span> in round <span class="m"><var>s</var></span> before its prevote in round <span class="m"><var>s</var></span>, then the evidence could be in round <span class="m"><var>s</var></span>. Then the induction in <a class="sr" href="#a5">A5</a> would not reach a smaller round.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="a4">A4. Decisions and precommit quorums</h3>
+
+<div class="stmt" id="a4a"><div class="stmt-label">Claim <span class="stmt-part">(a)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-23" title="Inv.decisionHasCommit, Voting/Invariants.lean:88">lean:23</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart">∃ <var>r</var> : precommitQuorum(<var>r</var>, <span class="k-state"><var>decision</var><sub><var>p</var></sub></span>)</span></span></div>
+<p>If <span class="m"><var>p</var></span> decided, then a precommit <a class="term" href="protocol-and-model.html#def-quorum">quorum</a> for its decision exists in some round.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>The rule Decide needs <span class="m">precommitQuorum(<var>r</var>, <var>v</var>)</span> for some round <span class="m"><var>r</var></span>. <a class="back" href="#rules" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div>At the start, no process has decided. Only the rule Decide changes <span class="m"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span></span>, and its condition gives the precommit quorum. No step removes a message, so the precommit quorum stays.<div class="qed" aria-hidden="true">∎</div></div>
+
+<div class="stmt" id="a4b"><div class="stmt-label">Claim <span class="stmt-part">(b)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-24" title="commitImpliesPolka, Voting/Agreement.lean:33">lean:24</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>v</var> ∈ <var>V</var></span> <span class="mpart">∧ precommitQuorum(<var>r</var>, <var>v</var>)</span> <span class="mpart">⇒</span> <span class="mpart">prevoteQuorum(<var>r</var>, <var>v</var>)</span></span></div>
+<p>A precommit quorum for a non-nil value in round <span class="m"><var>r</var></span> has a prevote quorum for the same value in round <span class="m"><var>r</var></span>.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a1a">A1 (a)</a>: if <span class="m"><var>p</var></span> precommitted a non-nil value <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>, then a prevote quorum for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span> exists. <a class="back" href="#a1a" aria-label="Go to the definition">↩</a></li><li>Two <a class="term" href="#def-voting-quorums">voting quorums</a> intersect. <a class="back" href="#core" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="a4b-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">Pick</span> a voting quorum <span class="m"><var>Q</var> ∈ 𝒬</span> such that each member of <span class="m"><var>Q</var></span> sent <span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩</span>, and pick a member <span class="m"><var>c</var></span> of <span class="m"><var>Q</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The definition of <span class="m">precommitQuorum</span> gives <span class="m"><var>Q</var></span>. The fact about voting quorums, applied to <span class="m"><var>Q</var></span> and <span class="m"><var>Q</var></span>, gives <span class="m"><var>Q</var> ∩ <var>Q</var> ≠ ∅</span>, so <span class="m"><var>c</var></span> exists.</div>
+</div></div>
+<div class="step" id="a4b-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a4b-1">1</a>, <span class="m"><var>c</var></span> sent <span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩</span>, and <span class="m"><var>v</var> ∈ <var>V</var></span> by the premise of the claim. Then <a class="sr" href="#a1a">A1 (a)</a> gives <span class="m">prevoteQuorum(<var>r</var>, <var>v</var>)</span>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>Claim (b) applies the fact about voting quorums to one voting quorum two times. The <a class="term" href="#def-voting-model">voting model</a> has no sizes, so this is how the proof knows that a voting quorum is not empty.</li><li>Claim (b) goes from a precommit quorum back to a prevote quorum in the same round. With it, <a class="sr" href="#a5">A5</a> can start from a precommit quorum and use the evidence of <a class="sr" href="#a3">A3</a>.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="a5">A5. Prevote quorums after a precommit quorum</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-25" title="polkaDescent, Voting/Agreement.lean:61">lean:25</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>v</var>, <var>u</var> ∈ <var>V</var></span> <span class="mpart">∧ <var>r</var> ≤ <var>s</var></span> <span class="mpart">∧ precommitQuorum(<var>r</var>, <var>v</var>)</span> <span class="mpart">∧ prevoteQuorum(<var>s</var>, <var>u</var>)</span> <span class="mpart">⇒</span> <span class="mpart"><var>u</var> = <var>v</var></span></span></div>
+<p>Assume a precommit <a class="term" href="protocol-and-model.html#def-quorum">quorum</a> for a non-nil value <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>. Then each prevote quorum for a non-nil value in a round <span class="m"><var>s</var> ≥ <var>r</var></span> is for <span class="m"><var>v</var></span>.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a2b">A2 (b)</a>: two prevote quorums for non-nil values in the same round are for the same value. <a class="back" href="#a2b" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#a3">A3</a>: assume that <span class="m"><var>p</var></span> precommitted a non-nil value <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span> and prevoted a non-nil value <span class="m"><var>u</var></span> in a round <span class="m"><var>s</var> &gt; <var>r</var></span>. Then <span class="m"><var>u</var> = <var>v</var></span>, or a prevote quorum for <span class="m"><var>u</var></span> exists in a round from <span class="m"><var>r</var></span> to <span class="m"><var>s</var> − 1</span>. <a class="back" href="#a3" aria-label="Go to the definition">↩</a></li><li>Two <a class="term" href="#def-voting-quorums">voting quorums</a> intersect. <a class="back" href="#core" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof is by strong induction on the round <span class="m"><var>s</var></span>, in each state. In strong induction, the proof of the claim for <span class="m"><var>s</var></span> can use the claim for each round below <span class="m"><var>s</var></span>. The claim needs no new induction on steps, because it follows from <a class="sr" href="#a2">A2</a>, <a class="sr" href="#a3">A3</a>, and <a class="sr" href="#a4">A4</a> in each state.</p>
+<div class="step" id="a5-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to assume
+<span class="hyp" id="a5-H1"><span class="hyp-name">H1:</span> <span class="m"><var>v</var>, <var>u</var> ∈ <var>V</var></span>, <span class="m"><var>r</var> ≤ <var>s</var></span>, <span class="m">precommitQuorum(<var>r</var>, <var>v</var>)</span>, and <span class="m">prevoteQuorum(<var>s</var>, <var>u</var>)</span>,</span>
+<span class="hyp" id="a5-H2"><span class="hyp-name">H2:</span> the claim is true for the same <span class="m"><var>r</var></span> and <span class="m"><var>v</var></span>, for each round <span class="m"><var>s</var>′</span> with <span class="m"><var>r</var> ≤ <var>s</var>′ &lt; <var>s</var></span>, and for each non-nil value in <span class="m"><var>V</var></span>,</span>
+and prove <span class="m"><var>u</var> = <var>v</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> This is strong induction on <span class="m"><var>s</var></span>, with <span class="m"><var>r</var></span> and <span class="m"><var>v</var></span> fixed.</div>
+</div></div>
+<div class="step" id="a5-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><var>s</var> = <var>r</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a5-H1">H1</a> and <a class="sr" href="#a4b">A4 (b)</a>, <span class="m">prevoteQuorum(<var>r</var>, <var>v</var>)</span> is true. By <a class="sr" href="#a2b">A2 (b)</a>, the two prevote quorums of round <span class="m"><var>r</var></span> are for the same value, so <span class="m"><var>u</var> = <var>v</var></span>.</div>
+</div></div>
+<details class="step" id="a5-3" open><summary><span class="step-num">3.</span><span class="step-claim"><span class="kw">Case</span>: <span class="m"><var>s</var> &gt; <var>r</var></span>.</span></summary><div class="step-sub"><div class="step" id="a5-3-1"><span class="step-num">3.1.</span><div class="step-body"><div class="step-claim"><span class="kw">Pick</span> a process <span class="m"><var>c</var></span> that sent <span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩</span> and <span class="m">⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>s</var>, <var>u</var>⟩</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a5-H1">H1</a> and the fact about voting quorums, the two voting quorums have a common member.</div>
+</div></div>
+<div class="step" id="a5-3-2"><span class="step-num">3.2.</span><div class="step-body"><div class="step-claim"><span class="m"><var>u</var> = <var>v</var></span>, or <span class="m">prevoteQuorum(<var>vr</var>, <var>u</var>)</span> for a round <span class="m"><var>vr</var></span> with <span class="m"><var>r</var> ≤ <var>vr</var> &lt; <var>s</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a5-3-1">3.1</a>, <a class="sr" href="#a5-H1">H1</a>, and <a class="sr" href="#a3">A3</a>, because <span class="m"><var>r</var> &lt; <var>s</var></span>.</div>
+</div></div>
+<div class="step" id="a5-3-3"><span class="step-num">3.3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> In the first case of <a class="sr" href="#a5-3-2">3.2</a>, the goal is true. In the second case, <a class="sr" href="#a5-H2">H2</a> for the round <span class="m"><var>vr</var></span> gives <span class="m"><var>u</var> = <var>v</var></span>, because <span class="m"><var>r</var> ≤ <var>vr</var> &lt; <var>s</var></span>.</div>
+</div></div>
+</div></details>
+<div class="step" id="a5-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a5-2">2</a> and <a class="sr" href="#a5-3">3</a>, because <span class="m"><var>r</var> ≤ <var>s</var></span> by <a class="sr" href="#a5-H1">H1</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<figure id="fig-descent_step"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 322" width="720" height="322" role="img" aria-label="The step of the induction in A5. A precommit quorum for v in round r and a prevote quorum for u in round s share a process c."><rect x="76" y="50" width="128" height="150" class="qfill-pc" rx="12"/><text x="140" y="38" text-anchor="middle" class="small bold t-pc">precommit quorum for v</text><rect x="546" y="50" width="128" height="150" class="qfill-pv" rx="12"/><text x="610" y="38" text-anchor="middle" class="small bold t-pv">prevote quorum for u</text><circle cx="140" cy="80" r="6.5" class="f-correct"/><circle cx="610" cy="80" r="6.5" class="f-correct"/><circle cx="140" cy="120" r="6.5" class="f-correct"/><circle cx="610" cy="120" r="6.5" class="f-correct"/><circle cx="140" cy="168" r="7.5" class="f-correct"/><text x="154" y="173" class="bold t-correct">c</text><circle cx="610" cy="168" r="7.5" class="f-correct"/><text x="596" y="173" text-anchor="end" class="bold t-correct">c</text><line x1="174" y1="168" x2="576" y2="168" class="msgline s-correct dash"/><text x="375" y="188" text-anchor="middle" class="small t-correct">the same process c: precommit v in r, prevote u in s</text><rect x="310" y="62" width="140" height="62" class="qfill-pv dash" rx="12"/><text x="380" y="88" text-anchor="middle" class="small t-pv">prevote quorum for u</text><text x="380" y="106" text-anchor="middle" class="small t-pv">in round vr</text><line x1="544" y1="93" x2="454" y2="93" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="501" y="84" text-anchor="middle" class="small bold">A3</text><text x="380" y="144" text-anchor="middle" class="small bold t-state">the claim for vr gives u = v</text><line x1="40" y1="262" x2="700" y2="262" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="140" y1="257" x2="140" y2="267" class="s-time msgline"/><text x="140" y="281" text-anchor="middle" class="small t-time">r</text><line x1="380" y1="257" x2="380" y2="267" class="s-time msgline"/><text x="380" y="281" text-anchor="middle" class="small t-time">vr, with r ≤ vr &lt; s</text><line x1="610" y1="257" x2="610" y2="267" class="s-time msgline"/><text x="610" y="281" text-anchor="middle" class="small t-time">s</text><text x="700" y="253" text-anchor="end" class="small muted">round</text><rect x="26" y="305" width="10" height="10" class="f-pc"/><text x="48" y="314" class="small">precommit quorum</text><rect x="165" y="305" width="10" height="10" class="f-pv"/><text x="187" y="314" class="small">prevote quorum</text><circle cx="296" cy="310" r="5" class="f-correct"/><text x="313" y="314" class="small">process</text></svg></div><figcaption><b>Figure 6.</b> This figure shows case <a class="sr" href="#a5-3">3</a> of the proof of A5. The precommit quorum for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span> and the prevote quorum for <span class="m"><var>u</var></span> in round <span class="m"><var>s</var></span> share a process <span class="m"><var>c</var></span>. <a class="sr" href="#a3">A3</a> gives a prevote quorum for <span class="m"><var>u</var></span> in a round <span class="m"><var>vr</var></span> with <span class="m"><var>r</var> ≤ <var>vr</var> &lt; <var>s</var></span>. The claim for the smaller round <span class="m"><var>vr</var></span> then gives <span class="m"><var>u</var> = <var>v</var></span>.</figcaption></figure>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>This claim is the center of the agreement proof. After a precommit quorum for <span class="m"><var>v</var></span>, no other value gets a prevote quorum, so no other value gets a precommit quorum.</li><li>Each use of <a class="sr" href="#a3">A3</a> goes to a smaller round that is still at least <span class="m"><var>r</var></span>. Thus the argument ends after at most <span class="m"><var>s</var> − <var>r</var></span> uses of <a class="sr" href="#a3">A3</a>.</li><li><a class="sr" href="protocol-and-model.html">The model document</a> explains this claim with <label class="tip"><input type="checkbox" class="tip-box">the correct processes that locked <span class="m"><var>v</var></span><span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">A precommit quorum has more than two thirds of the voting power, and the faulty processes have less than one third. Each correct sender locked <span class="m"><var>v</var></span> when it precommitted.</span></label>. The <a class="term" href="#def-voting-model">voting model</a> does not use voting power. Instead, A5 follows the evidence of <a class="sr" href="#a3">A3</a> back to round <span class="m"><var>r</var></span>.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="a6">A6. Two precommit quorums agree, so decisions agree</h3>
+
+<div class="stmt" id="a6a"><div class="stmt-label">Claim <span class="stmt-part">(a)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-26" title="precommitQuorumAgreement, Voting/Agreement.lean:87">lean:26</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>v</var>, <var>w</var> ∈ <var>V</var></span> <span class="mpart">∧ precommitQuorum(<var>r</var>, <var>v</var>)</span> <span class="mpart">∧ precommitQuorum(<var>r</var>′, <var>w</var>)</span> <span class="mpart">⇒</span> <span class="mpart"><var>v</var> = <var>w</var></span></span></div>
+<p>Two precommit <a class="term" href="protocol-and-model.html#def-quorum">quorums</a> for non-nil values are for the same value, in the same round or in different rounds.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a4b">A4 (b)</a>: a precommit quorum for a non-nil value in round <span class="m"><var>r</var></span> has a prevote quorum for the same value in round <span class="m"><var>r</var></span>. <a class="back" href="#a4b" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="a6a-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to assume <span class="hyp" id="a6a-H1"><span class="hyp-name">H1:</span> <span class="m"><var>r</var> ≤ <var>r</var>′</span>.</span></div><div class="pf"><span class="pf-label">Proof:</span> The claim is symmetric in the two quorums. Thus the case <span class="m"><var>r</var>′ ≤ <var>r</var></span> follows by an exchange of <span class="m">(<var>r</var>, <var>v</var>)</span> and <span class="m">(<var>r</var>′, <var>w</var>)</span>.</div>
+</div></div>
+<div class="step" id="a6a-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="m">prevoteQuorum(<var>r</var>′, <var>w</var>)</span> is true.</div><div class="pf"><span class="pf-label">Proof:</span> By the premise of the claim and <a class="sr" href="#a4b">A4 (b)</a>.</div>
+</div></div>
+<div class="step" id="a6a-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> <a class="sr" href="#a5">A5</a> with <span class="m"><var>s</var> = <var>r</var>′</span> and <span class="m"><var>u</var> = <var>w</var></span> gives <span class="m"><var>w</var> = <var>v</var></span>. Its premises hold by the premise of the claim, <a class="sr" href="#a6a-H1">H1</a>, and <a class="sr" href="#a6a-2">2</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<div class="stmt" id="a6b"><div class="stmt-label">Claim <span class="stmt-part">(b)</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-27" title="agreement, Voting/Agreement.lean:95">lean:27</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ≠ nil</span> <span class="mpart">∧ <span class="k-state"><var>decision</var><sub><var>q</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = <span class="k-state"><var>decision</var><sub><var>q</var></sub></span></span></span></div>
+<p>If two processes decided, then they decided the same value.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a4a">A4 (a)</a>: if <span class="m"><var>p</var></span> decided, then a precommit quorum for its decision exists in some round. <a class="back" href="#a4a" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><a class="sr" href="#a4a">A4 (a)</a> gives a precommit quorum for <span class="m"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span></span> and a precommit quorum for <span class="m"><span class="k-state"><var>decision</var><sub><var>q</var></sub></span></span>. A decision is a value in <span class="m"><var>V</var></span>, because only the rule Decide sets it, and this rule sets a non-nil value. Then <a href="#a6a">A6 (a)</a> gives <span class="m"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = <span class="k-state"><var>decision</var><sub><var>q</var></sub></span></span>.<div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>Agreement is a statement about decisions, but its proof is about messages. <a class="sr" href="#a4a">A4 (a)</a> is the only claim that connects the two.</li><li>In the <a class="term" href="#def-voting-model">voting model</a>, a proposal has no sender, and one round can have many proposals. Thus a proposer that sends two different proposals in one round cannot cause two different decisions. Agreement does not need the sender. A correct process acts only on the proposal of the proposer of the round, and the termination proof uses this fact.</li></ul><div class="blk-end"></div></aside>
+
+<div class="note"><p class="note-title">Validity</p>The rule Decide needs <span class="m">valid(<var>v</var>)</span>. The Lean files state that each decided value is valid for the models without a clock, but they do not prove it there. They prove it for the model with a clock, in the termination proof <span class="src-ref">[<a class="src-row" href="#src-29" title="validity_of_reachable, Termination/Base.lean:356">lean:29</a>]</span>.</div>
+
+<h2 id="transfer">Transfer to the other models</h2>
+
+<p>Claims <a class="sr" href="#a1">A1</a>, <a class="sr" href="#a2">A2</a>, <a class="sr" href="#a3">A3</a>, <a class="sr" href="#a4">A4</a>, <a class="sr" href="#a5">A5</a>, and <a class="sr" href="#a6">A6</a> are about the <a class="term" href="#def-voting-model">voting model</a>. Claims <a class="sr" href="#r1">R1</a>, <a class="sr" href="#r2">R2</a>, <a class="sr" href="#r3">R3</a>, and <a class="sr" href="#r4">R4</a> show that each lower model refines the model above it. Each map takes a <a class="term" href="#def-reachable">reachable</a> state to a reachable state. Thus the maps together take each reachable state of each lower model to a reachable state of the voting model. Each claim gives one <a href="#def-refines">refinement</a> between two models, and the map of that refinement: the variables that the map keeps and the variables that it drops. Claim <a class="sr" href="#r5">R5</a> then transfers agreement from the voting model to each lower model.</p>
+
+<h3 id="r1">R1. Rounds and steps</h3>
+
+<div class="stmt"><div class="stmt-label">Claim</div><div class="stmt-body">The <a class="term" href="#def-operational-model">operational model</a> refines the <a class="term" href="#def-voting-model">voting model</a>. The map keeps the sent messages, the <a class="term" href="protocol-and-model.html#def-lock">locks</a>, and the decisions. It drops the round, the step, and the <a class="term" href="protocol-and-model.html#def-valid-value">valid value</a> of each process.<span class="src-ref">[<a class="src-row" href="#src-30" title="reachable_proj, Refinement/OperationalToVoting.lean:163">lean:30</a>]</span></div></div>
+
+<p>The operational model has the rules of the <a href="protocol-and-model.html#pseudocode">pseudo-code</a> for correct processes <span class="src-ref">[<a class="src-row" href="#src-31" title="Action, Operational/Spec.lean:97">lean:31</a>]</span>. It has no timers. Instead, each timeout rule can run at any time: prevote <span class="m">nil</span> while <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span> = <span class="math-word">propose</span></span>, precommit <span class="m">nil</span> while <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span> = <span class="math-word">prevote</span></span>, and the start of the next round while <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span> ≠ <span class="math-word">decided</span></span>. As in the voting model, a proposal has no sender, and it can be for any non-nil value. The <a class="term" href="protocol-and-model.html#def-round-skip">round skip</a> needs <label class="tip"><input type="checkbox" class="tip-box">only one message of a higher round<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">In the pseudo-code, messages from a <a class="term" href="protocol-and-model.html#def-weak-quorum">weak quorum</a> make sure that at least one sender is correct. The operational model has only correct processes, so one message is enough.</span></label>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><span class="m"><var>L</var></span> refines <span class="m"><var>U</var></span> if a map takes the initial states of <span class="m"><var>L</var></span> to initial states of <span class="m"><var>U</var></span>. Also, the map takes each step of <span class="m"><var>L</var></span> from a <a class="term" href="#def-reachable">reachable</a> state to a step of <span class="m"><var>U</var></span> or to no change. <a class="back" href="#def-refines" aria-label="Go to the definition">↩</a></li><li>The rules for votes in the voting model have conditions on the rounds of earlier votes. <a class="back" href="#rules" aria-label="Go to the definition">↩</a></li><li>In the pseudo-code, a timeout makes a process prevote <span class="m">nil</span>, precommit <span class="m">nil</span>, or start the next round (<a class="pl" href="protocol-and-model.html#L57">lines 57 to 67</a>). <a class="back" href="protocol-and-model.html#L57" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof checks the two conditions of a refinement. The initial states agree, and each step of the operational model maps to a step of the voting model or to no change. The conditions on rounds of the voting model need one more <a class="term" href="#def-invariant">invariant</a> of the operational model.</p>
+<div class="step" id="r1-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">The map takes each initial state of the operational model to an initial state of the voting model.</div><div class="pf"><span class="pf-label">Proof:</span> The map keeps the sent messages, the locks, and the decisions, and these start with the same values in the two models.</div>
+</div></div>
+<div class="step" id="r1-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">The start of the next round, the round skip, and <label class="tip"><input type="checkbox" class="tip-box">the late update of the valid value<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">Line 36 can also run when <span class="m"><var>p</var></span> is past the <span class="m"><span class="math-word">prevote</span></span> step of its round. Then it only updates the valid value. It sends no vote, and its lock does not change.</span></label> map to no change.</div><div class="pf"><span class="pf-label">Proof:</span> These steps change only dropped variables.</div>
+</div></div>
+<div class="step" id="r1-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">A proposal maps to the rule Propose of the voting model.</div><div class="pf"><span class="pf-label">Proof:</span> The rule Propose has no condition, and the map keeps the proposal.</div>
+</div></div>
+<div class="step" id="r1-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim">The operational model has this invariant <span class="src-ref">[<a class="src-row" href="#src-32" title="VoteStepProgress, Operational/Invariants.lean:37">lean:32</a>]</span>:
+<div class="mb"><span class="mbody"><span class="mpart">⟨<span class="k-pv"><span class="msg">PREVOTE</span></span>, <var>r</var>, <var>v</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> <span class="mpart">⇒</span> <span class="mpart"><var>r</var> &lt; <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> <span class="mpart">∨ (<var>r</var> = <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> <span class="mpart">∧ <span class="k-state"><var>step</var><sub><var>p</var></sub></span> ∈ {<span class="math-word">prevote</span>, <span class="math-word">precommit</span>, <span class="math-word">decided</span>})</span></span></div>
+<div class="mb"><span class="mbody"><span class="mpart">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩ ∈ <span class="k-model"><var>sent</var><sub><var>p</var></sub></span></span> <span class="mpart">⇒</span> <span class="mpart"><var>r</var> &lt; <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> <span class="mpart">∨ (<var>r</var> = <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> <span class="mpart">∧ <span class="k-state"><var>step</var><sub><var>p</var></sub></span> ∈ {<span class="math-word">precommit</span>, <span class="math-word">decided</span>})</span></span></div>
+No vote of <span class="m"><var>p</var></span> is in a round above <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>. If <span class="m"><var>p</var></span> sent a prevote in round <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>, then <span class="m"><var>p</var></span> has left the <span class="m"><span class="math-word">propose</span></span> step. If <span class="m"><var>p</var></span> sent a precommit in round <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>, then <span class="m"><var>p</var></span> is in the <span class="m"><span class="math-word">precommit</span></span> step or the <span class="m"><span class="math-word">decided</span></span> step.</div><div class="pf"><span class="pf-label">Proof:</span> The invariant is inductive. A process votes only in <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>, and each vote moves <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span></span> forward. The start of the next round and the round skip set <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span></span> to <span class="m"><span class="math-word">propose</span></span>, but they make <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> larger. Thus each earlier vote is then in a round below <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>.</div>
+</div></div>
+<details class="step" id="r1-5" open><summary><span class="step-num">5.</span><span class="step-claim">A vote maps to the rule of the voting model with the same message, and a decision maps to the rule Decide.</span></summary><div class="step-sub"><div class="step" id="r1-5-1"><span class="step-num">5.1.</span><div class="step-body"><div class="step-claim">The conditions of the pseudo-code on values, locks, and <a class="term" href="protocol-and-model.html#def-quorum">quorums</a> give the conditions of that rule on values, locks, and quorums.</div><div class="pf"><span class="pf-label">Proof:</span> The conditions are in the rules for prevotes (<a class="pl" href="protocol-and-model.html#L22">lines 22 to 33</a>), for precommits (<a class="pl" href="protocol-and-model.html#L36">line 36</a>), and for the decision (<a class="pl" href="protocol-and-model.html#L49">line 49</a>). For example, lines <a class="pl" href="protocol-and-model.html#L23">23</a> and <a class="pl" href="protocol-and-model.html#L29">29</a> give <label class="tip"><input type="checkbox" class="tip-box">the three lock conditions<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">Line 23 allows the prevote if <span class="m"><var>p</var></span> has no lock or is locked on <span class="m"><var>v</var></span>. Line 29 allows it with a prevote quorum for <span class="m"><var>v</var></span> in the valid round <span class="m"><var>vr</var> &lt; <var>r</var></span> of the proposal, if <span class="m"><span class="k-lock"><var>lockedRound</var><sub><var>p</var></sub></span> ≤ <var>vr</var></span>.</span></label> of the rule PrevoteValue.</div>
+</div></div>
+<div class="step" id="r1-5-2"><span class="step-num">5.2.</span><div class="step-body"><div class="step-claim">The conditions on rounds of that rule are true.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r1-4">4</a>, a process in the step <span class="m"><span class="math-word">propose</span></span> has no vote in a round <span class="m"><var>r</var>′ ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>. A process in the step <span class="m"><span class="math-word">prevote</span></span> has no precommit in a round <span class="m"><var>r</var>′ ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> and no prevote in a round <span class="m"><var>r</var>′ &gt; <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>. A process votes only in <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>, so these are the conditions on rounds of the voting model.</div>
+</div></div>
+<div class="step" id="r1-5-3"><span class="step-num">5.3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r1-5-1">5.1</a> and <a class="sr" href="#r1-5-2">5.2</a>.</div>
+</div></div>
+</div></details>
+<div class="step" id="r1-6"><span class="step-num">6.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r1-1">1</a>, the initial states agree. By <a class="sr" href="#r1-2">2</a>, <a class="sr" href="#r1-3">3</a>, and <a class="sr" href="#r1-5">5</a>, each step of the operational model maps to a step of the voting model or to no change. These three kinds cover all its rules.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The voting model has no round and no step, but its conditions on rounds give the same order of votes. The invariant above connects the two forms.</li><li>A timeout rule without a timer can run in more states than a timeout rule with a timer. Thus a proof without timers also covers the timeouts of the model with a clock, as <a class="sr" href="#r4">R4</a> shows.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="r2">R2. Faulty processes</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-35" title="reachable_proj, Refinement/ByzantineToOperational.lean:489">lean:35</a>]</span></span></div><div class="stmt-body"><p>The <a class="term" href="#def-byzantine-model">Byzantine model</a> <a class="term" href="#def-refines">refines</a> the <a class="term" href="#def-operational-model">operational model</a>. The map keeps only the correct processes. It keeps all proposals without their senders and the votes of correct processes, and it drops the votes of faulty processes.</p>
+<div class="mb"><span class="mbody"><span class="mpart">𝒬 = { <var>Q</var> ∩ CP : <var>Q</var> is <var>a</var> quorum }</span></span></div>
+<p>Each voting <a class="term" href="protocol-and-model.html#def-quorum">quorum</a> of the image is the set of correct processes in a quorum.</p></div></div>
+
+<p class="spec">The <a class="term" href="#def-voting-quorums">voting quorums</a> of the image are at <span class="src-ref">[<a class="src-row" href="#src-36" title="honestModel, Refinement/ByzantineToOperational.lean:99">lean:36</a>]</span>, and the map is at <span class="src-ref">[<a class="src-row" href="#src-37" title="proj, Refinement/ByzantineToOperational.lean:54">lean:37</a>]</span>.</p>
+
+<p>In the Byzantine model, correct processes run the rules of the operational model, but they accept only the proposal of <span class="m">proposer(<var>r</var>)</span>. A <a class="term" href="protocol-and-model.html#def-round-skip">round skip</a> needs messages from a <a class="term" href="protocol-and-model.html#def-weak-quorum">weak quorum</a>. The Byzantine model does not use voting power. Its quorums and weak quorums are parameters with two facts: two quorums share a correct process, and each weak quorum contains a correct process <span class="src-ref">[<a class="src-row" href="#src-38" title="FaultModel, Byzantine/Model.lean:43">lean:38</a>]</span>. The quorums of the voting power have these facts, see <a class="sr" href="protocol-and-model.html">the model document</a>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>A faulty process can send any message with its own name as the sender, for example two different votes in one round. <a class="back" href="protocol-and-model.html#faults" aria-label="Go to the definition">↩</a></li><li>Two quorums have a correct process in common, and a weak quorum contains a correct process. <a class="back" href="protocol-and-model.html#faults" aria-label="Go to the definition">↩</a></li><li>In the <a class="term" href="#def-voting-model">voting model</a> and in the operational model, two voting quorums intersect. <a class="back" href="#core" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> Each step of the Byzantine model maps to a step of the operational model, or to no change. The correct processes in a quorum form a voting quorum of the image, and two such voting quorums intersect.</p>
+<div class="step" id="r2-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">The map takes each initial state of the Byzantine model to an initial state of the operational model.</div><div class="pf"><span class="pf-label">Proof:</span> At the start, no message was sent, and each correct process has the same round, step, <a class="term" href="protocol-and-model.html#def-lock">lock</a>, <a class="term" href="protocol-and-model.html#def-valid-value">valid value</a>, and decision in the two models.</div>
+</div></div>
+<div class="step" id="r2-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">A proposal of a correct or a faulty process maps to the rule Propose of the operational model.</div><div class="pf"><span class="pf-label">Proof:</span> The operational model allows any proposal, and the map keeps each proposal without its sender.</div>
+</div></div>
+<div class="step" id="r2-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">A vote of a faulty process maps to no change.</div><div class="pf"><span class="pf-label">Proof:</span> The map drops it.</div>
+</div></div>
+<div class="step" id="r2-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim">A rule of a correct process can need prevotes for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span> from a quorum. Then the image has a prevote quorum for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>. The same is true for precommits.</div><div class="pf"><span class="pf-label">Proof:</span> Let <span class="m"><var>Q</var></span> be the quorum of senders. The set <span class="m"><var>Q</var> ∩ CP</span> of the correct processes in <span class="m"><var>Q</var></span> is a voting quorum of the image, and the map keeps their votes.</div>
+</div></div>
+<div class="step" id="r2-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim">If the round skip needs messages of a higher round <span class="m"><var>r</var></span> from a weak quorum, then the image has a message of round <span class="m"><var>r</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> A weak quorum contains a correct process, and the map keeps its message. This is the condition of the round skip in the operational model.</div>
+</div></div>
+<div class="step" id="r2-6"><span class="step-num">6.</span><div class="step-body"><div class="step-claim">Each step of a correct process maps to the same rule of the operational model.</div><div class="pf"><span class="pf-label">Proof:</span> A correct process acts only on the proposal of <span class="m">proposer(<var>r</var>)</span>, and the map keeps this proposal without its sender. By <a class="sr" href="#r2-4">4</a> and <a class="sr" href="#r2-5">5</a>, the image also has the quorums and the messages that the rule needs.</div>
+</div></div>
+<div class="step" id="r2-7"><span class="step-num">7.</span><div class="step-body"><div class="step-claim">Two voting quorums of the image intersect.</div><div class="pf"><span class="pf-label">Proof:</span> By the fact that two quorums share a correct process:
+<div class="mb"><span class="mbody"><span class="mpart">(<var>Q</var><sub>1</sub> ∩ CP) ∩ (<var>Q</var><sub>2</sub> ∩ CP)</span> <span class="mpart">= <var>Q</var><sub>1</sub> ∩ <var>Q</var><sub>2</sub> ∩ CP</span> <span class="mpart">≠ ∅</span></span></div></div>
+</div></div>
+<div class="step" id="r2-8"><span class="step-num">8.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r2-1">1</a>, the initial states agree. By <a class="sr" href="#r2-2">2</a>, <a class="sr" href="#r2-3">3</a>, and <a class="sr" href="#r2-6">6</a>, each step of the Byzantine model maps to a step of the operational model or to no change. These kinds cover all its rules. By <a class="sr" href="#r2-7">7</a>, the image satisfies the fact about voting quorums of the operational model.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<figure id="fig-byz_map"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 384" width="720" height="384" role="img" aria-label="The map of R2 for one round. The map drops the two prevotes of the faulty process p4 and keeps its two proposals without the sender."><text x="24" y="28" class="bold">Byzantine model: messages of round r</text><text x="404" y="28" class="bold">image in the operational model</text><text x="24" y="66" class="bold t-faulty">p₄</text><text x="58" y="66"><tspan>⟨</tspan><tspan class="t-prop">PROPOSAL</tspan><tspan>, r, v, −1⟩</tspan></text><line x1="318" y1="62" x2="392" y2="62" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="404" y="66"><tspan>⟨</tspan><tspan class="t-prop">PROPOSAL</tspan><tspan>, r, v, −1⟩</tspan><tspan class="muted">, no sender</tspan></text><text x="24" y="98" class="bold t-faulty">p₄</text><text x="58" y="98"><tspan>⟨</tspan><tspan class="t-prop">PROPOSAL</tspan><tspan>, r, u, −1⟩</tspan></text><line x1="318" y1="94" x2="392" y2="94" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="404" y="98"><tspan>⟨</tspan><tspan class="t-prop">PROPOSAL</tspan><tspan>, r, u, −1⟩</tspan><tspan class="muted">, no sender</tspan></text><text x="24" y="130" class="bold t-correct">p₁</text><text x="58" y="130"><tspan>⟨</tspan><tspan class="t-pv">PREVOTE</tspan><tspan>, r, v⟩</tspan></text><line x1="318" y1="126" x2="392" y2="126" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="404" y="130" class="bold t-correct">p₁</text><text x="438" y="130"><tspan>⟨</tspan><tspan class="t-pv">PREVOTE</tspan><tspan>, r, v⟩</tspan></text><text x="24" y="162" class="bold t-correct">p₂</text><text x="58" y="162"><tspan>⟨</tspan><tspan class="t-pv">PREVOTE</tspan><tspan>, r, v⟩</tspan></text><line x1="318" y1="158" x2="392" y2="158" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="404" y="162" class="bold t-correct">p₂</text><text x="438" y="162"><tspan>⟨</tspan><tspan class="t-pv">PREVOTE</tspan><tspan>, r, v⟩</tspan></text><text x="24" y="194" class="bold t-correct">p₃</text><text x="58" y="194"><tspan>⟨</tspan><tspan class="t-pv">PREVOTE</tspan><tspan>, r, u⟩</tspan></text><line x1="318" y1="190" x2="392" y2="190" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="404" y="194" class="bold t-correct">p₃</text><text x="438" y="194"><tspan>⟨</tspan><tspan class="t-pv">PREVOTE</tspan><tspan>, r, u⟩</tspan></text><text x="24" y="226" class="bold t-faulty">p₄</text><text x="58" y="226"><tspan>⟨</tspan><tspan class="t-pv">PREVOTE</tspan><tspan>, r, v⟩</tspan><tspan class="muted"> and </tspan><tspan>⟨</tspan><tspan class="t-pv">PREVOTE</tspan><tspan>, r, u⟩</tspan></text><line x1="318" y1="222" x2="392" y2="222" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="404" y="226"><tspan class="muted">dropped</tspan></text><line x1="24" y1="254" x2="700" y2="254" class="grid"/><text x="24" y="282"><tspan class="bold">{p₁, p₂, p₄}</tspan><tspan class="t-pv">: a quorum, 3 prevotes for v</tspan></text><text x="404" y="282"><tspan class="bold">{p₁, p₂}</tspan><tspan class="t-pv">: a quorum of the image</tspan></text><line x1="318" y1="278" x2="392" y2="278" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="24" y="312"><tspan class="bold">{p₃, p₄}</tspan><tspan class="muted">: 2 prevotes for u, no quorum</tspan></text><text x="404" y="312"><tspan class="bold">{p₃}</tspan><tspan class="muted">: no quorum</tspan></text><line x1="318" y1="308" x2="392" y2="308" class="msgline s-fg" marker-end="url(#ah-fg)"/><circle cx="31" cy="364" r="5" class="f-correct"/><text x="48" y="368" class="small">correct process</text><circle cx="164" cy="364" r="5" class="f-faulty"/><text x="181" y="368" class="small">faulty process</text></svg></div><figcaption><b>Figure 7.</b> The map of R2 for one round, with four processes of voting power 1. The faulty process <span class="m"><var>p</var><sub>4</sub></span> is the proposer of round <span class="m"><var>r</var></span>. The process <span class="m"><var>p</var><sub>4</sub></span> sends two different proposals and two different prevotes in round <span class="m"><var>r</var></span>. The map keeps both proposals without their sender, and it drops both prevotes. The quorum <span class="m">{<var>p</var><sub>1</sub>, <var>p</var><sub>2</sub>, <var>p</var><sub>4</sub>}</span> sent prevotes for <span class="m"><var>v</var></span>, and its correct processes <span class="m">{<var>p</var><sub>1</sub>, <var>p</var><sub>2</sub>}</span> form a voting quorum of the image.</figcaption></figure>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The image has no faulty processes, so the upper models can assume that all processes follow the rules. A voting quorum of the image holds only the correct processes of a quorum, but two such voting quorums still intersect.</li><li>The map drops all votes of faulty processes, so <a class="sr" href="#a2">A2</a> holds in the image. In the Byzantine model, <a class="sr" href="#a2">A2</a> is true for the correct processes.</li><li>A faulty proposer can send two proposals in one round. The map keeps both, and the upper models allow them, because their proposals have no sender.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="r3">R3. Received messages</h3>
+
+<div class="stmt"><div class="stmt-label">Claim</div><div class="stmt-body">The model without a clock <a class="term" href="#def-refines">refines</a> the <a class="term" href="#def-byzantine-model">Byzantine model</a>. The map keeps the round, the step, the <a class="term" href="protocol-and-model.html#def-lock">lock</a>, the <a class="term" href="protocol-and-model.html#def-valid-value">valid value</a>, and the decision of each process, and the set of sent messages. It drops the received messages.<span class="src-ref">[<a class="src-row" href="#src-39" title="reachable_proj, Refinement/AsyncToByzantine.lean:174">lean:39</a>]</span></div></div>
+
+<p>Let <span class="m"><span class="k-model"><var>rcvd</var><sub><var>p</var></sub></span></span> be the set of messages that <span class="m"><var>p</var></span> received in the model without a clock. The rules of a correct process read <span class="m"><span class="k-model"><var>rcvd</var><sub><var>p</var></sub></span></span>, and the rules of the Byzantine model read the sent messages. There is one exception: the condition "once in each round" of the proposer rule reads the sent messages in both models.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>In the model without a clock, a delivery step gives a process any set of messages that were sent. <a class="back" href="protocol-and-model.html#noclock" aria-label="Go to the definition">↩</a></li><li>A message of a faulty process is a sent message as soon as the faulty process sends it. <a class="back" href="protocol-and-model.html#noclock" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> Each step of the model without a clock maps to a step of the Byzantine model, or to no change. The main fact is an <a class="term" href="#def-invariant">invariant</a>: each process received only messages that were sent.</p>
+<div class="step" id="r3-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">The map takes each initial state of the model without a clock to an initial state of the Byzantine model.</div><div class="pf"><span class="pf-label">Proof:</span> The kept variables start with the same values in the two models, and no message was sent.</div>
+</div></div>
+<div class="step" id="r3-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">A delivery maps to no change.</div><div class="pf"><span class="pf-label">Proof:</span> It changes only <span class="m"><span class="k-model"><var>rcvd</var><sub><var>p</var></sub></span></span>, and the map drops it. This is true for each set of delivered messages <span class="src-ref">[<a class="src-row" href="#src-40" title="deliver_stutters, Refinement/AsyncToByzantine.lean:129">lean:40</a>]</span>.</div>
+</div></div>
+<div class="step" id="r3-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">A step of a faulty process maps to a step of a faulty process in the Byzantine model.</div><div class="pf"><span class="pf-label">Proof:</span> In both models, a faulty process can send any message with its own name as the sender.</div>
+</div></div>
+<div class="step" id="r3-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim">Each process received only messages that were sent <span class="src-ref">[<a class="src-row" href="#src-41" title="RcvdSubsetSent, Async/Invariants.lean:172">lean:41</a>]</span>:
+<div class="mb"><span class="mbody"><span class="mpart">∀ <var>p</var> ∈ Π : <span class="k-model"><var>rcvd</var><sub><var>p</var></sub></span> ⊆ <span class="k-model"><var>sent</var></span></span></span></div></div><div class="pf"><span class="pf-label">Proof:</span> The invariant is inductive. A step adds a message to <span class="m"><span class="k-model"><var>rcvd</var><sub><var>p</var></sub></span></span> only if the message was sent, and no step removes a sent message.</div>
+</div></div>
+<div class="step" id="r3-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim">Each rule of a correct process maps to the same rule of the Byzantine model.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r3-4">4</a>, a <a class="term" href="protocol-and-model.html#def-quorum">quorum</a> of senders in <span class="m"><span class="k-model"><var>rcvd</var><sub><var>p</var></sub></span></span> is also a quorum of senders in the sent messages. The same is true for a proposal and for a <a class="term" href="protocol-and-model.html#def-weak-quorum">weak quorum</a>. Thus each condition of a rule on <span class="m"><span class="k-model"><var>rcvd</var><sub><var>p</var></sub></span></span> gives the condition of the same rule on the sent messages <span class="src-ref">[<a class="src-row" href="#src-43" title="guard_transfer, Refinement/AsyncToByzantine.lean:91">lean:43</a>]</span>. The timeout rules have the same conditions in the two models, because neither model has timers.</div>
+</div></div>
+<div class="step" id="r3-6"><span class="step-num">6.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r3-1">1</a>, the initial states agree. By <a class="sr" href="#r3-2">2</a>, <a class="sr" href="#r3-3">3</a>, and <a class="sr" href="#r3-5">5</a>, each step of the model without a clock maps to a step of the Byzantine model or to no change. These kinds cover all its rules.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The invariant <span class="m"><span class="k-model"><var>rcvd</var><sub><var>p</var></sub></span> ⊆ <span class="k-model"><var>sent</var></span></span> is the only fact about the network that agreement needs. A quorum in the received messages of a process is also a quorum in the sent messages.</li><li>Each condition on <span class="m"><span class="k-model"><var>rcvd</var><sub><var>p</var></sub></span></span> asks for some messages, and more messages keep it true. A condition that asks for the absence of a message would not transfer in this way. Thus the proposer rule reads the sent messages for its condition "once in each round".</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="r4">R4. The clock and the timers</h3>
+
+<div class="stmt"><div class="stmt-label">Claim</div><div class="stmt-body">The model with a clock refines the model without a clock. The map keeps the round, the step, the <a class="term" href="protocol-and-model.html#def-lock">lock</a>, the <a class="term" href="protocol-and-model.html#def-valid-value">valid value</a>, and the decision of each process, and the received messages of each process. The sent messages of the image are the messages that have a <a class="term" href="protocol-and-model.html#def-send-time">send time</a>. The map drops the send times, the clock, and the timers. Each step of the model with a clock maps to a sequence of zero, one, or two steps of the model without a clock.<span class="src-ref">[<a class="src-row" href="#src-44" title="reachable_proj, Refinement/PartialSyncToAsync.lean:188">lean:44</a>]</span></div></div>
+
+<p class="spec">The map is at <span class="src-ref">[<a class="src-row" href="#src-45" title="proj, Refinement/PartialSyncToAsync.lean:41">lean:45</a>]</span>. The Lean theorem states that the map takes each <a class="term" href="#def-reachable">reachable</a> state to a reachable state. The proof of <span class="src-ref">[<a class="src-row" href="#src-46" title="reachable_step, Refinement/PartialSyncToAsync.lean:104">lean:46</a>]</span> gives the sequence of zero, one, or two steps for each step. It also drops two history variables of the Lean files. They record the time when a process enters each round, and the round of the proposal of each decision. No rule reads them <span class="src-ref">[<a class="src-row" href="#src-47" title="enabled_history_independent, PartialSync/Spec.lean:455">lean:47</a>]</span>.</p>
+
+<p>In the model with a clock, a step that sends a message also puts the message into the received messages of one process. In the model without a clock, only a delivery step puts a message into the received messages of a process.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><span class="m"><var>L</var></span> refines <span class="m"><var>U</var></span> if a map takes the initial states of <span class="m"><var>L</var></span> to initial states of <span class="m"><var>U</var></span>. Also, the map takes each step of <span class="m"><var>L</var></span> from a reachable state to a finite sequence of steps of <span class="m"><var>U</var></span>. An empty sequence is no change. <a class="back" href="#def-refines" aria-label="Go to the definition">↩</a></li><li>When a correct process sends a message, it receives the message at once. A message of a faulty process becomes available when a correct process receives it for the first time. <a class="back" href="protocol-and-model.html#delivery" aria-label="Go to the definition">↩</a></li><li>The clock starts at 0, and only a step of the clock changes it. A timeout rule can run when its timer has expired. <a class="back" href="protocol-and-model.html#time" aria-label="Go to the definition">↩</a></li><li>In the model without a clock, a timeout rule needs no expired timer. A delivery step gives a process any set of messages that were sent. <a class="back" href="protocol-and-model.html#noclock" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof checks the two conditions of a refinement. Each step of the model with a clock maps to zero, one, or two steps of the model without a clock. The rules of the two models read the same received messages, so the proof needs no <a class="term" href="#def-invariant">invariant</a>.</p>
+<div class="step" id="r4-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">The map takes each initial state of the model with a clock to an initial state of the model without a clock.</div><div class="pf"><span class="pf-label">Proof:</span> At the start, no message has a send time, and no process received a message. Each process has the same round, step, lock, valid value, and decision in the two models .</div>
+</div></div>
+<div class="step" id="r4-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">A step of the clock, and a step of the rules at <a class="pl" href="protocol-and-model.html#L34">lines 34 and 35</a> and <a class="pl" href="protocol-and-model.html#L47">lines 47 and 48</a>, map to no change.</div><div class="pf"><span class="pf-label">Proof:</span> These steps change only the clock and the timers, and the map drops them.</div>
+</div></div>
+<div class="step" id="r4-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">A delivery to a process <span class="m"><var>p</var></span> maps to a delivery of the same messages to <span class="m"><var>p</var></span> in the model without a clock.</div><div class="pf"><span class="pf-label">Proof:</span> In the model with a clock, the delivery gives <span class="m"><var>p</var></span> the messages that are available to <span class="m"><var>p</var></span> <span class="src-ref">[<a class="src-row" href="#src-49" title="available, PartialSync/Spec.lean:52">lean:49</a>]</span>. These are sent messages that <span class="m"><var>p</var></span> did not receive, with a send time that is not after the current time. In the model without a clock, a delivery can give <span class="m"><var>p</var></span> any set of sent messages.</div>
+</div></div>
+<div class="step" id="r4-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim">The condition of each rule of a correct process gives the condition of the same rule in the model without a clock.</div><div class="pf"><span class="pf-label">Proof:</span> The three timeout rules need a condition on the step of the process and an expired timer. In the model without a clock, they need only the condition on the step. Each other rule has the same condition on the same variables and the same received messages. The proposer rule also reads the sent messages, and the map keeps them.</div>
+</div></div>
+<div class="step" id="r4-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim">A step that sends a message <span class="m"><var>m</var></span> maps to two steps: a step that sends <span class="m"><var>m</var></span>, and then a delivery of <span class="m"><var>m</var></span> to one process.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r4-4">4</a> for a correct process. In both models, a faulty process can send any message with its own name as the sender. In the model with a clock, the step also puts <span class="m"><var>m</var></span> into the received messages of one process. The process is the sender, or it is the first correct receiver when the sender is faulty. The model without a clock sends <span class="m"><var>m</var></span> in one step, and it delivers <span class="m"><var>m</var></span> to that process in a second step. The second step is possible, because <span class="m"><var>m</var></span> was sent in the first step .</div>
+</div></div>
+<div class="step" id="r4-6"><span class="step-num">6.</span><div class="step-body"><div class="step-claim">Each other step of a correct process maps to the same rule of the model without a clock.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r4-4">4</a>, the rule can run in the model without a clock. The step has the same effect on the variables that the map keeps. It can also change variables that the map drops, for example the timers.</div>
+</div></div>
+<div class="step" id="r4-7"><span class="step-num">7.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r4-1">1</a>, the initial states agree. By <a class="sr" href="#r4-2">2</a>, <a class="sr" href="#r4-3">3</a>, <a class="sr" href="#r4-5">5</a>, and <a class="sr" href="#r4-6">6</a>, each step maps to zero, one, or two steps of the model without a clock. These kinds cover all its steps .</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The timers only limit when a timeout rule can run. In the model without a clock, a timeout rule needs no expired timer, so that model covers each timeout of the model with a clock.</li><li>The two models read the same received messages, so the conditions of the rules transfer without an invariant. <a class="sr" href="#r3">R3</a> needs the invariant <span class="m"><span class="k-model"><var>rcvd</var><sub><var>p</var></sub></span> ⊆ <span class="k-model"><var>sent</var></span></span>, because it moves from the received messages to the sent messages.</li><li>A map that keeps the variables of the processes cannot make the model without a clock refine the model with a clock. For example, in the model without a clock, a correct process can prevote <span class="m">nil</span> in round 0 before a correct proposer of round 0 proposes. In the model with a clock, <a class="term" href="protocol-and-model.html#def-maximal-progress">maximal progress</a> stops the clock while this proposer can still propose. The propose timer of round 0 can expire only after the clock advances, because the timeouts are positive.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="r5">R5. The maps keep the decisions</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-51" title="agreement, Refinement/OperationalToVoting.lean:183">lean:51</a>]</span><span class="src-ref">[<a class="src-row" href="#src-52" title="byzantine_agreement, Refinement/ByzantineAgreement.lean:32">lean:52</a>]</span><span class="src-ref">[<a class="src-row" href="#src-1" title="async_agreement, Refinement/AsyncAgreement.lean:34">lean:1</a>]</span><span class="src-ref">[<a class="src-row" href="#src-53" title="partialSync_agreement, Refinement/PartialSyncAgreement.lean:32">lean:53</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var>, <var>q</var> ∈ CP :</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ≠ nil</span> <span class="mpart">∧ <span class="k-state"><var>decision</var><sub><var>q</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = <span class="k-state"><var>decision</var><sub><var>q</var></sub></span>)</span></span></div>
+<p>In each of the five models, no two correct processes decide different values. In the <a class="term" href="#def-voting-model">voting model</a> and in the <a class="term" href="#def-operational-model">operational model</a>, each process is correct.</p></div></div>
+
+<p class="spec">The four references are the Lean theorems for four models. In order, these are the operational model, the <a class="term" href="#def-byzantine-model">Byzantine model</a>, the model without a clock, and the model with a clock. Each Lean theorem has the premise that the state is <a class="term" href="#def-reachable">reachable</a>, in place of <span class="m"><span class="op">□</span></span>. The Lean theorem for the voting model is the reference of <a class="sr" href="#a6b">A6 (b)</a>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a6b">A6 (b)</a>: in the voting model, if two processes decided, then they decided the same value. <a class="back" href="#a6b" aria-label="Go to the definition">↩</a></li><li>If <span class="m"><var>L</var></span> <a class="term" href="#def-refines">refines</a> <span class="m"><var>U</var></span> with a map <span class="m"><var>φ</var></span>, then each <a class="term" href="#def-invariant">invariant</a> of <span class="m"><var>U</var></span>, applied to the mapped states, is an invariant of <span class="m"><var>L</var></span>. <a class="back" href="#terms" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof moves agreement down the chain of models, one refinement at a time. Each map keeps the decision of each correct process. Thus agreement in the upper model, applied to the mapped states, is agreement in the lower model.</p>
+<div class="step" id="r5-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">Agreement is an invariant of the voting model.</div><div class="pf"><span class="pf-label">Proof:</span> By <a href="#a6b">A6 (b)</a>.</div>
+</div></div>
+<div class="step" id="r5-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">Agreement is an invariant of the operational model.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r5-1">1</a>, <a class="sr" href="#r1">R1</a>, and <a href="#terms">the fact about invariants and refinement</a>, because the map of <a class="sr" href="#r1">R1</a> keeps the decisions <span class="src-ref">[<a class="src-row" href="#src-51" title="agreement, Refinement/OperationalToVoting.lean:183">lean:51</a>]</span>.</div>
+</div></div>
+<div class="step" id="r5-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">Agreement is an invariant of the Byzantine model, for the correct processes.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r5-2">2</a>, <a class="sr" href="#r2">R2</a>, and <a href="#terms">the fact about invariants and refinement</a>. The map of <a class="sr" href="#r2">R2</a> keeps the decision of each correct process, and the processes of the image are the correct processes <span class="src-ref">[<a class="src-row" href="#src-52" title="byzantine_agreement, Refinement/ByzantineAgreement.lean:32">lean:52</a>]</span>.</div>
+</div></div>
+<div class="step" id="r5-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim">Agreement is an invariant of the model without a clock, for the correct processes.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r5-3">3</a>, <a class="sr" href="#r3">R3</a>, and <a href="#terms">the fact about invariants and refinement</a>, because the map of <a class="sr" href="#r3">R3</a> keeps the decision of each process . This is the theorem of <a href="#plan">the plan</a>.</div>
+</div></div>
+<div class="step" id="r5-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim">Agreement is an invariant of the model with a clock, for the correct processes.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r5-4">4</a>, <a class="sr" href="#r4">R4</a>, and <a href="#terms">the fact about invariants and refinement</a>, because the map of <a class="sr" href="#r4">R4</a> keeps the decision of each process <span class="src-ref">[<a class="src-row" href="#src-53" title="partialSync_agreement, Refinement/PartialSyncAgreement.lean:32">lean:53</a>]</span>.</div>
+</div></div>
+<div class="step" id="r5-6"><span class="step-num">6.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#r5-1">1</a>, <a class="sr" href="#r5-2">2</a>, <a class="sr" href="#r5-3">3</a>, <a class="sr" href="#r5-4">4</a>, and <a class="sr" href="#r5-5">5</a>, agreement is true in each model of this document.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>Each refinement adds one kind of detail, so each refinement proof checks only that detail. <a class="sr" href="#r1">R1</a> checks rounds and steps, <a class="sr" href="#r2">R2</a> checks faulty processes, <a class="sr" href="#r3">R3</a> checks the received messages, and <a class="sr" href="#r4">R4</a> checks the clock and the timers.</li><li>Agreement needs the fact that a faulty process cannot send a message in the name of another process. Without this fact, a faulty process could send a vote in the name of a correct process. The map of <a class="sr" href="#r2">R2</a> would then keep that vote as a vote of a correct process.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="appendix">Appendix: names in the Lean files</h2>
+
+<div class="table-wrap"><table class="appx"><thead><tr><th>Reference</th><th>Part of this document</th><th>Lean name</th><th>Definition</th></tr></thead><tbody><tr id="src-1"><td class="src-n">lean:1</td><td class="grp" rowspan="6"><a href="#plan">The theorem and the plan of the proof</a></td><td><code>async_agreement</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/AsyncAgreement.lean#L34">Refinement/AsyncAgreement.lean:34</a>]</span></td></tr><tr id="src-2"><td class="src-n">lean:2</td><td><code>State</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Spec.lean#L26">Voting/Spec.lean:26</a>]</span></td></tr><tr id="src-3"><td class="src-n">lean:3</td><td><code>State</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Operational/Spec.lean#L28">Operational/Spec.lean:28</a>]</span></td></tr><tr id="src-4"><td class="src-n">lean:4</td><td><code>State</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Byzantine/Spec.lean#L49">Byzantine/Spec.lean:49</a>]</span></td></tr><tr id="src-5"><td class="src-n">lean:5</td><td><code>State</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Async/Spec.lean#L44">Async/Spec.lean:44</a>]</span></td></tr><tr id="src-6"><td class="src-n">lean:6</td><td><code>State</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/PartialSync/Spec.lean#L31">PartialSync/Spec.lean:31</a>]</span></td></tr><tr id="src-7"><td class="src-n">lean:7</td><td class="grp" rowspan="4"><a href="#core">The voting model</a></td><td><code>Init</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Spec.lean#L37">Voting/Spec.lean:37</a>]</span></td></tr><tr id="src-8"><td class="src-n">lean:8</td><td><code>Model</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Model.lean#L34">Voting/Model.lean:34</a>]</span></td></tr><tr id="src-9"><td class="src-n">lean:9</td><td><code>Model.quorumIntersection</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Model.lean#L49">Voting/Model.lean:49</a>]</span></td></tr><tr id="src-10"><td class="src-n">lean:10</td><td><code>ExistsPrevoteQuorum</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Model.lean#L122">Voting/Model.lean:122</a>]</span></td></tr><tr id="src-11"><td class="src-n">lean:11</td><td class="grp" rowspan="2"><a href="#rules">The six transition rules</a></td><td><code>Action</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Spec.lean#L69">Voting/Spec.lean:69</a>]</span></td></tr><tr id="src-12"><td class="src-n">lean:12</td><td><code>enabled</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Spec.lean#L104">Voting/Spec.lean:104</a>]</span></td></tr><tr id="src-13"><td class="src-n">lean:13</td><td class="grp" rowspan="2"><a href="#claims">Agreement in the voting model</a></td><td><code>Inv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Invariants.lean#L86">Voting/Invariants.lean:86</a>]</span></td></tr><tr id="src-14"><td class="src-n">lean:14</td><td><code>reachable_inv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Invariants.lean#L432">Voting/Invariants.lean:432</a>]</span></td></tr><tr id="src-15"><td class="src-n">lean:15</td><td class="grp" rowspan="4"><a href="#a1">A1. Evidence for precommits and locks</a></td><td><code>Inv.precommitHasPolka</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Invariants.lean#L91">Voting/Invariants.lean:91</a>]</span></td></tr><tr id="src-16"><td class="src-n">lean:16</td><td><code>Inv.lockedHasPolka</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Invariants.lean#L94">Voting/Invariants.lean:94</a>]</span></td></tr><tr id="src-17"><td class="src-n">lean:17</td><td><code>Inv.lockedHasWitness</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Invariants.lean#L105">Voting/Invariants.lean:105</a>]</span></td></tr><tr id="src-18"><td class="src-n">lean:18</td><td><code>Inv.precommitBelowLock</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Invariants.lean#L102">Voting/Invariants.lean:102</a>]</span></td></tr><tr id="src-19"><td class="src-n">lean:19</td><td class="grp" rowspan="3"><a href="#a2">A2. One vote in each round</a></td><td><code>Inv.voteUniqueness</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Invariants.lean#L97">Voting/Invariants.lean:97</a>]</span></td></tr><tr id="src-20"><td class="src-n">lean:20</td><td><code>sameRoundPolkaAgreement</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Agreement.lean#L42">Voting/Agreement.lean:42</a>]</span></td></tr><tr id="src-21"><td class="src-n">lean:21</td><td><code>quorumsShareSender</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Agreement.lean#L21">Voting/Agreement.lean:21</a>]</span></td></tr><tr id="src-22"><td class="src-n">lean:22</td><td class="grp" rowspan="1"><a href="#a3">A3. Prevotes after a lock</a></td><td><code>Inv.prevoteJustified</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Invariants.lean#L110">Voting/Invariants.lean:110</a>]</span></td></tr><tr id="src-23"><td class="src-n">lean:23</td><td class="grp" rowspan="2"><a href="#a4">A4. Decisions and precommit quorums</a></td><td><code>Inv.decisionHasCommit</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Invariants.lean#L88">Voting/Invariants.lean:88</a>]</span></td></tr><tr id="src-24"><td class="src-n">lean:24</td><td><code>commitImpliesPolka</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Agreement.lean#L33">Voting/Agreement.lean:33</a>]</span></td></tr><tr id="src-25"><td class="src-n">lean:25</td><td class="grp" rowspan="1"><a href="#a5">A5. Prevote quorums after a precommit quorum</a></td><td><code>polkaDescent</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Agreement.lean#L61">Voting/Agreement.lean:61</a>]</span></td></tr><tr id="src-26"><td class="src-n">lean:26</td><td class="grp" rowspan="4"><a href="#a6">A6. Two precommit quorums agree, so decisions agree</a></td><td><code>precommitQuorumAgreement</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Agreement.lean#L87">Voting/Agreement.lean:87</a>]</span></td></tr><tr id="src-27"><td class="src-n">lean:27</td><td><code>agreement</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Agreement.lean#L95">Voting/Agreement.lean:95</a>]</span></td></tr><tr id="src-28"><td class="src-n">lean:28</td><td><code>Agreement</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Voting/Spec.lean#L182">Voting/Spec.lean:182</a>]</span></td></tr><tr id="src-29"><td class="src-n">lean:29</td><td><code>validity_of_reachable</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Termination/Base.lean#L356">Termination/Base.lean:356</a>]</span></td></tr><tr id="src-30"><td class="src-n">lean:30</td><td class="grp" rowspan="5"><a href="#r1">R1. Rounds and steps</a></td><td><code>reachable_proj</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/OperationalToVoting.lean#L163">Refinement/OperationalToVoting.lean:163</a>]</span></td></tr><tr id="src-31"><td class="src-n">lean:31</td><td><code>Action</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Operational/Spec.lean#L97">Operational/Spec.lean:97</a>]</span></td></tr><tr id="src-32"><td class="src-n">lean:32</td><td><code>VoteStepProgress</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Operational/Invariants.lean#L37">Operational/Invariants.lean:37</a>]</span></td></tr><tr id="src-33"><td class="src-n">lean:33</td><td><code>voteStepProgress_of_reachable</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Operational/Invariants.lean#L256">Operational/Invariants.lean:256</a>]</span></td></tr><tr id="src-34"><td class="src-n">lean:34</td><td><code>sim</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/OperationalToVoting.lean#L90">Refinement/OperationalToVoting.lean:90</a>]</span></td></tr><tr id="src-35"><td class="src-n">lean:35</td><td class="grp" rowspan="4"><a href="#r2">R2. Faulty processes</a></td><td><code>reachable_proj</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/ByzantineToOperational.lean#L489">Refinement/ByzantineToOperational.lean:489</a>]</span></td></tr><tr id="src-36"><td class="src-n">lean:36</td><td><code>honestModel</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/ByzantineToOperational.lean#L99">Refinement/ByzantineToOperational.lean:99</a>]</span></td></tr><tr id="src-37"><td class="src-n">lean:37</td><td><code>proj</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/ByzantineToOperational.lean#L54">Refinement/ByzantineToOperational.lean:54</a>]</span></td></tr><tr id="src-38"><td class="src-n">lean:38</td><td><code>FaultModel</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Byzantine/Model.lean#L43">Byzantine/Model.lean:43</a>]</span></td></tr><tr id="src-39"><td class="src-n">lean:39</td><td class="grp" rowspan="5"><a href="#r3">R3. Received messages</a></td><td><code>reachable_proj</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/AsyncToByzantine.lean#L174">Refinement/AsyncToByzantine.lean:174</a>]</span></td></tr><tr id="src-40"><td class="src-n">lean:40</td><td><code>deliver_stutters</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/AsyncToByzantine.lean#L129">Refinement/AsyncToByzantine.lean:129</a>]</span></td></tr><tr id="src-41"><td class="src-n">lean:41</td><td><code>RcvdSubsetSent</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Async/Invariants.lean#L172">Async/Invariants.lean:172</a>]</span></td></tr><tr id="src-42"><td class="src-n">lean:42</td><td><code>rcvdSubsetSent_of_reachable</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Async/Invariants.lean#L220">Async/Invariants.lean:220</a>]</span></td></tr><tr id="src-43"><td class="src-n">lean:43</td><td><code>guard_transfer</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/AsyncToByzantine.lean#L91">Refinement/AsyncToByzantine.lean:91</a>]</span></td></tr><tr id="src-44"><td class="src-n">lean:44</td><td class="grp" rowspan="7"><a href="#r4">R4. The clock and the timers</a></td><td><code>reachable_proj</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/PartialSyncToAsync.lean#L188">Refinement/PartialSyncToAsync.lean:188</a>]</span></td></tr><tr id="src-45"><td class="src-n">lean:45</td><td><code>proj</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/PartialSyncToAsync.lean#L41">Refinement/PartialSyncToAsync.lean:41</a>]</span></td></tr><tr id="src-46"><td class="src-n">lean:46</td><td><code>reachable_step</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/PartialSyncToAsync.lean#L104">Refinement/PartialSyncToAsync.lean:104</a>]</span></td></tr><tr id="src-47"><td class="src-n">lean:47</td><td><code>enabled_history_independent</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/PartialSync/Spec.lean#L455">PartialSync/Spec.lean:455</a>]</span></td></tr><tr id="src-48"><td class="src-n">lean:48</td><td><code>init_proj</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/PartialSyncToAsync.lean#L57">Refinement/PartialSyncToAsync.lean:57</a>]</span></td></tr><tr id="src-49"><td class="src-n">lean:49</td><td><code>available</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/PartialSync/Spec.lean#L52">PartialSync/Spec.lean:52</a>]</span></td></tr><tr id="src-50"><td class="src-n">lean:50</td><td><code>reachable_send_deliver</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/PartialSyncToAsync.lean#L90">Refinement/PartialSyncToAsync.lean:90</a>]</span></td></tr><tr id="src-51"><td class="src-n">lean:51</td><td class="grp" rowspan="3"><a href="#r5">R5. The maps keep the decisions</a></td><td><code>agreement</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/OperationalToVoting.lean#L183">Refinement/OperationalToVoting.lean:183</a>]</span></td></tr><tr id="src-52"><td class="src-n">lean:52</td><td><code>byzantine_agreement</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/ByzantineAgreement.lean#L32">Refinement/ByzantineAgreement.lean:32</a>]</span></td></tr><tr id="src-53"><td class="src-n">lean:53</td><td><code>partialSync_agreement</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/tendermint/lean/Refinement/PartialSyncAgreement.lean#L32">Refinement/PartialSyncAgreement.lean:32</a>]</span></td></tr></tbody></table></div>
+
+</main>
+<footer>The links go to the Lean files in <a href="https://github.com/hvanz/consensus-proofs/tree/main/tendermint/lean">tendermint/lean</a> on the branch main. A script made this document from its source file in <code>gen/src/</code>.</footer>
+</body>
+</html>
