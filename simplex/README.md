@@ -6,6 +6,7 @@ The work follows the NSF version of the paper, and it uses its numbering: Lemmas
 
 ## Contents
 
+- [`design.md`](design.md): the design of the model, of the statements and of the proofs. It also gives the differences from the paper.
 - `lean/`: the Lean 4 specification and proofs, with no Mathlib.
   `lean/docs/explain/` has documents that explain the Lean proofs.
 - `tla/`: the TLA+ specification, the TLC models and the TLAPS proofs.
