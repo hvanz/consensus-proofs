@@ -14,7 +14,7 @@ To read the HTML documents in a web browser, open the [entry page](https://hvanz
 | Protocol | TLA+ | Lean 4 | Documents |
 |---|---|---|---|
 | Tendermint | [`tendermint/tla/`](tendermint/tla/README.md) (submodule) | [`tendermint/lean/`](tendermint/lean/README.md) | TLA+ and Lean |
-| Simplex | [`simplex/tla/`](simplex/README.md) | [`simplex/lean/`](simplex/README.md) | TLA+ and Lean |
+| Simplex | [`simplex/tla/`](simplex/tla/README.md) | [`simplex/lean/`](simplex/lean/README.md) | TLA+ and Lean |
 | Fast Tendermint | [`fast-tendermint/tla/`](fast-tendermint/tla/README.md) | none | not yet |
 
 The TLA+ proofs have no `OMITTED` step.
