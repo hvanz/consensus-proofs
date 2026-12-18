@@ -28,7 +28,7 @@ The probability results count the leader schedules, and do not use a probability
 
 ## Results
 
-- **Safety:** Lemma 1 (no forgery), Lemma 2 (one notarized block for each height), Lemma 3 (a finalization excludes a dummy notarization) and Theorem 2 (consistency).
+- **Safety:** Theorem 2 (consistency), with Lemma 1 (no forgery) and Lemma 3 (a finalization excludes a dummy notarization). Lemma 2 gives at most one non-dummy notarized block for each height.
   These results are proved in Lean and in TLAPS, on `Async`, and on `PartialSync` by the refinement.
 - **Liveness for one schedule:** Lemma 4, Lemmas 5a and 5b, Lemma 6, Theorem 3, Theorem 4a and Theorem 5 for one schedule.
   These results are proved in Lean and in TLAPS, on `PartialSync`.
@@ -48,11 +48,11 @@ The probability results count the leader schedules, and do not use a probability
 
 The times are from one run on a laptop with a load average of 24 to 40, so a free machine is probably faster.
 
-- **TLAPS, safety:** 8 modules, 1,772 lines, 69 theorems and lemmas, 525 proof steps and 1,360 obligations.
+- **TLAPS, safety:** 8 modules, 1,796 lines, 69 theorems and lemmas, 525 proof steps and 1,360 obligations.
   `make all safety` takes about 4 minutes, with the TLC models.
-- **TLAPS, liveness:** 16 modules, 6,048 lines, 134 theorems and lemmas, 1,903 proof steps and 4,892 obligations.
+- **TLAPS, liveness:** 16 modules, 6,096 lines, 134 theorems and lemmas, 1,903 proof steps and 4,892 obligations.
   `make liveness` takes about 23 minutes.
-- **Lean:** 32 files and 6,713 lines, with 274 theorems.
+- **Lean:** 32 files and 6,713 lines, with 306 theorems.
   The specification has 1,105 lines, safety has 1,273, liveness has 3,536 and counting has 799.
   A clean `make check` takes 13 seconds.
 

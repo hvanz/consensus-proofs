@@ -16,7 +16,10 @@ all: parse-all models safety liveness
 # Parse each module with SANY.
 parse-all:
 	@for m in $(MODULES); do \
-		if $(SANY) $$m.tla | grep -E -i 'error|abort'; then exit 1; fi; \
+		out=$$($(SANY) $$m.tla 2>&1) || { echo "$$out"; echo "FAIL: SANY exits with an error on $$m"; exit 1; }; \
+		if echo "$$out" | grep -E -i 'error|abort'; then exit 1; fi; \
+		echo "$$out" | grep -q "Semantic processing of module $$m$$" || \
+			{ echo "$$out"; echo "FAIL: SANY did not process $$m"; exit 1; }; \
 	done
 	@echo "parse: each module parses"
 
@@ -50,7 +53,9 @@ safety: safety-complete safety-blocks safety-quorum safety-effects safety-pool s
 # summary of a module reports it as an incomplete proof.
 safety-complete:
 	@for m in $(PROOF_MODULES); do \
-		if tlapm --summary $$m.tla 2>&1 | grep -q 'incomplete proof'; then \
+		out=$$(tlapm --summary $$m.tla 2>&1) || { echo "$$out"; echo "FAIL: tlapm exits with an error on $$m"; exit 1; }; \
+		echo "$$out" | grep -q 'summary of module' || { echo "$$out"; echo "FAIL: no summary for $$m"; exit 1; }; \
+		if echo "$$out" | grep -q 'incomplete proof'; then \
 			echo "FAIL: incomplete proof in $$m"; exit 1; fi; \
 	done
 	@echo "safety: no incomplete proof"
@@ -82,7 +87,9 @@ liveness: liveness-complete liveness-chains liveness-async-inv liveness-proposal
 
 liveness-complete:
 	@for m in $(LIVENESS_MODULES); do \
-		if tlapm --summary $$m.tla 2>&1 | grep -q 'incomplete proof'; then \
+		out=$$(tlapm --summary $$m.tla 2>&1) || { echo "$$out"; echo "FAIL: tlapm exits with an error on $$m"; exit 1; }; \
+		echo "$$out" | grep -q 'summary of module' || { echo "$$out"; echo "FAIL: no summary for $$m"; exit 1; }; \
+		if echo "$$out" | grep -q 'incomplete proof'; then \
 			echo "FAIL: incomplete proof in $$m"; exit 1; fi; \
 	done
 	@echo "liveness: no incomplete proof"
@@ -105,12 +112,12 @@ liveness-theorem5: ; $(TLAPM) SimplexPartialSyncLivenessTheorem5.tla
 liveness-eventually: ; $(TLAPM) SimplexPartialSyncLivenessEventually.tla
 
 expect-pass:
-	@out=$$($(TLC) $(MODE) -metadir "$(METADIR)/$(CFG)" -config $(CFG).cfg $(MC).tla 2>&1); \
+	@out=$$($(TLC) $(MODE) -metadir "$(METADIR)/$(CFG)" -config $(CFG).cfg $(MC).tla 2>&1); status=$$?; \
 	echo "$$out" | grep -E 'distinct states found|depth of the complete|states checked'; \
 	if echo "$$out" | grep -q -E 'is violated|^Error'; then \
 		echo "$$out" | tail -40; echo "FAIL: $(CFG)"; exit 1; fi; \
-	if ! echo "$$out" | grep -q -E 'No error has been found|^Finished in'; then \
-		echo "$$out" | tail -40; echo "FAIL: $(CFG)"; exit 1; fi; \
+	if [ $$status -ne 0 ] || ! echo "$$out" | grep -q '^Finished in'; then \
+		echo "$$out" | tail -40; echo "FAIL: $(CFG) (exit status $$status, or no completion line)"; exit 1; fi; \
 	echo "PASS: $(CFG)"
 
 expect-violation:
