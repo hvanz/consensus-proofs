@@ -1097,6 +1097,14 @@ def section_citations(source):
     return cites
 
 
+def lint_tips(slug, source):
+    """A document with no tip (RULES.md, Tips)."""
+    if "<tip " in source:
+        return 0
+    print(f"warning: {slug}: the document has no tip")
+    return 1
+
+
 def lint_claim_graphs(slug, source):
     """Compare the arrows of each claim figure (diagrams.CLAIM_GRAPHS) with the
     claims that each proof cites. An arrow (u, c) needs a citation of u in the
@@ -1362,6 +1370,7 @@ def run_checks(slugs):
     steps = sum(lint_steps(slug, source) for slug, source in sources.items())
     nonnil = sum(lint_non_nil(slug, source) + lint_repeats(slug, source) for slug, source in sources.items())
     graphs = sum(lint_claim_graphs(slug, source) for slug, source in sources.items())
+    tips = sum(lint_tips(slug, source) for slug, source in sources.items())
     colors = lint_colors()
     import figcheck  # here, because it needs Chrome only for the check
     labels = 0
@@ -1376,7 +1385,7 @@ def run_checks(slugs):
     print(f"{ste_summary}; broken links: {len(broken)}; link commit: {LINK_COMMIT_NOTE}; "
           f"words: {words} warnings; paper: {paper} warnings; definitions: {terms} warnings; "
           f"set names: {names}; TLA+ paragraphs: {spec}; proof steps: {steps}; non-nil and repeats: {nonnil}; "
-          f"claim figures: {graphs}; colors: {colors}; figure labels: {labels} (see STYLE.md)")
+          f"claim figures: {graphs}; tips: {tips}; colors: {colors}; figure labels: {labels} (see STYLE.md)")
     return 1 if failed or broken else 0
 
 
