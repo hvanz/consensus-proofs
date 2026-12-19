@@ -1334,6 +1334,14 @@ if setting("CAPTION_VERBS"):
     CAPTION_VERBS = rf"{CAPTION_VERBS}|{setting('CAPTION_VERBS')}"
 
 
+def lint_tips(slug, source):
+    """A document with no tip (RULES.md, Tips)."""
+    if "<tip " in source:
+        return 0
+    print(f"warning: {slug}: the document has no tip")
+    return 1
+
+
 def lint_captions(slug, source):
     """A caption whose first sentence has no verb, for example "The lock-shift
     run." (RULES.md, Captions)."""
@@ -1629,7 +1637,8 @@ def run_checks(slugs, fast=False):
                         ("definitions", lint_definitions), ("math", lint_math), ("notes", lint_spec),
                         ("proof steps", lint_steps), ("qualifiers", lint_qualifiers), ("repeats", lint_repeats),
                         ("claim figures", lint_claim_graphs), ("reminders", lint_reminders),
-                        ("timelines", lint_timelines), ("captions", lint_captions)):
+                        ("timelines", lint_timelines), ("captions", lint_captions),
+                        ("tips", lint_tips)):
         counts[label] = sum(lint(slug, source) for slug, source in sources.items())
     counts["colors"] = lint_colors()
     counts["figure labels"] = "skipped (--fast)" if fast else check_labels(slugs)
