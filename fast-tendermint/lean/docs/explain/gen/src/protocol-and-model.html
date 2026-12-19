@@ -25,7 +25,7 @@
 <li><m>proposer(r)</m> is the proposer of round <m>r</m> <src name="Model.proposer"/>. It can be faulty.</li>
 <li><m>⟨PROPOSAL, r, v, vr⟩</m> is a proposal of the non-nil value <m>v</m> in round <m>r</m>, with the valid round <m>vr</m> <src name="Msg"/>, defined below. If the proposal has no valid round, then <m>vr = −1</m>.</li>
 <li><m>⟨PRECOMMIT, r, x⟩</m> is a precommit in round <m>r</m>, with <m>x ∈ V ∪ {nil}</m>. Each message also has a sender <src name="sender"/>.</li>
-<li>For a set <m>S</m> of messages, <m>senders_S(r, x)</m> is the set of the senders of <m>⟨PRECOMMIT, r, x⟩</m> in <m>S</m> <src name="SendersIn"/>. <m>senders_S(r, ∗)</m> is the set of the senders of a precommit of round <m>r</m> with any payload <src name="AnySendersIn"/>. "<m>2f + 1</m> precommits for <m>v</m> in round <m>r</m>" means <m>|senders_S(r, v)| ≥ 2f + 1</m> <src name="SmallIn"/>. "<m>n − f</m> precommits" has the same meaning with <m>n − f</m> <src name="LargeIn"/>. A claim applies these counts to all the messages that were sent. A rule of the timed model applies them to the messages that its process received.</li>
+<li>For a set <m>S</m> of messages, <m>senders_S(r, x)</m> is the set of the senders of <m>⟨PRECOMMIT, r, x⟩</m> in <m>S</m> <src name="SendersIn"/>. <m>senders_S(r, ∗)</m> is the set of the senders of a precommit of round <m>r</m> <tip text="A faulty process can send precommits with two payloads in one round. It is then a sender for each payload, but it counts one time in <m>senders_S(r, ∗)</m>.">with any payload</tip> <src name="AnySendersIn"/>. "<m>2f + 1</m> precommits for <m>v</m> in round <m>r</m>" means <m>|senders_S(r, v)| ≥ 2f + 1</m> <src name="SmallIn"/>. "<m>n − f</m> precommits" has the same meaning with <m>n − f</m> <src name="LargeIn"/>. A claim applies these counts to all the messages that were sent. A rule of the timed model applies them to the messages that its process received.</li>
 <li><m>round_p</m> and <m>step_p</m> are the round and the step of process <m>p</m>. The steps are <m>propose</m> and <m>precommit</m> <src name="Step"/>.</li>
 <li><m>valid_p</m> is the valid pair of <m>p</m>, with a round <m>valid_p.round</m> and a value <m>valid_p.value</m> <src name="ValidPair"/>. <m>decision_p</m> is the decision of <m>p</m>. At the start, <m>valid_p = (−1, nil)</m> and <m>decision_p = nil</m>.</li>
 <li><m>now</m> is the global clock <src name="State.now"/>. GST is the global stabilization time. <m>Δ</m> is the bound on message delays after GST <src name="Timing"/>.</li>
@@ -150,16 +150,16 @@
 
 <p class="spec">The conditions of the rules are at <src name="enabled" file="PartialSync/Spec.lean"/>, and their effects are at <src name="effect" file="PartialSync/Spec.lean"/>. StartRound is at <src name="startRound" file="PartialSync/Spec.lean"/>.</p>
 
-<p>The quorum-any rule starts a precommit timer when the process received <m>n − f</m> precommits of a round <m>r</m>, for any payloads. When this timer expires, the precommit-timeout rule moves the process to round <m>r + 1</m>, if <m>r ≥ round_p</m> and the process did not decide. This is the only way to change the round, and it can skip rounds when <m>r &gt; round_p</m>.</p>
+<p>The quorum-any rule starts a precommit timer when the process received <m>n − f</m> precommits of a round <m>r</m>, for any payloads. When this timer expires, the precommit-timeout rule moves the process to round <m>r + 1</m>, if <m>r ≥ round_p</m> <tip text="At the expiry, the rule always sets the timer of round <m>r</m> to expired. If <m>r &lt; round_p</m> or the process decided, the rule changes only the timer. The quorum-any rule needs a timer that is off, so the timer cannot start again.">and the process did not decide</tip>. This is the only way to change the round, and it can skip rounds when <m>r &gt; round_p</m>.</p>
 
 <note title="Differences from the paper">
 <ul>
 <li>The model covers one height. <m>proposer(r)</m> is a fixed function from rounds to processes. The termination theorem has a premise on this function, see <a href="#proposers">Proposers and timeouts</a>.</li>
-<li>The wait rule (<pl>lines 39 to 41</pl>) is a rule of its own, and it is not a loop inside StartRound. The other rules and timers of the proposer can run during the wait. The wait ends when the wait timer expires, or when <m>valid_p.round ≥ round_p − 1</m>. A round change also ends it.</li>
-<li>The proposal rule (<pl>lines 11 to 15</pl>) is a separate rule, and it runs once in each round. The proposer takes any valid value, in place of the function getValue of the paper.</li>
+<li>The wait rule (<pl>lines 39 to 41</pl>) is a rule of its own, and it is not a loop inside StartRound. The other rules and timers of the proposer can run during the wait. <tip text="If the wait ends in the same round, the proposal rule can run. The wait rule needs <m>0 &lt; round_p</m>, a wait timer that did not expire, and <m>valid_p.round &lt; round_p − 1</m>. The proposal rule needs one of these three conditions to be false. Thus the two rules cannot both run for one process in one state.">The wait ends</tip> when the wait timer expires, or when <m>valid_p.round ≥ round_p − 1</m>. A round change also ends it.</li>
+<li>The proposal rule (<pl>lines 11 to 15</pl>) is a separate rule, and <tip text="The proposal rule can run only if the proposer did not receive its own proposal of this round. A broadcast adds the proposal to the received messages of the sender at once.">it runs once in each round</tip>. The proposer takes any valid value, in place of the function getValue of the paper.</li>
 <li>A message carries the value <m>v</m> and not an identifier <m>id(v)</m>.</li>
 <li>Each process has one propose timer, and StartRound replaces it. Thus the propose timer always belongs to the current round, and the model has no test <m>r = round_p</m> (<pl>line 43</pl>). Each process has one precommit timer for each round, because the quorum-any rule can schedule the timer of each round <m>r ≥ round_p</m>.</li>
-<li>The decision rule (<pl>lines 36 and 37</pl>) can run again after a decision. The agreement theorem shows that it then writes the same value.</li>
+<li>The decision rule (<pl>lines 36 and 37</pl>) <tip text="A step with the same value does not change the state. The clock condition does not count such a step, so it does not stop the clock. Weak fairness does not require it, because a rule is enabled for fairness only when its step changes the state.">can run again after a decision</tip>. The agreement theorem shows that it then writes the same value.</li>
 </ul>
 </note>
 
@@ -192,9 +192,9 @@
 
 <p>The proofs use these facts about sets of processes. Each count is a count of distinct processes.</p>
 <ol>
-<li>A set of <m>n − f</m> processes and a set of <m>2f + 1</m> processes have a correct process in common <src name="lemma1"/>.</li>
+<li>A set of <m>n − f</m> processes and a set of <m>2f + 1</m> processes <tip text="The two sets together have at most <m>n</m> processes. So they share at least <m>(n − f) + (2f + 1) − n = f + 1</m> processes. At most <m>f</m> of these are faulty, so at least one is correct.">have a correct process in common</tip> <src name="lemma1"/>.</li>
 <li>A set of <m>2f + 1</m> processes has at least <m>f + 1</m> correct processes, so it has a correct process <src name="smallHasCorrect"/>.</li>
-<li><m>n − f ≥ 2f + 1</m> <src name="largeIsSmall"/>. Also, the correct processes are at least <m>n − f</m> <src name="processesFacts"/>.</li>
+<li><m>n − f ≥ 2f + 1</m> <src name="largeIsSmall"/>. <tip text="The correct processes are the <m>n</m> processes minus the faulty processes, and at most <m>f</m> processes are faulty.">Also, the correct processes are at least</tip> <m>n − f</m> <src name="processesFacts"/>.</li>
 <li>Divide a set of <m>n − f</m> processes into two parts. If the second part has at most <m>f</m> correct processes, then the first part has at least <m>2f + 1</m> processes <src name="splitCount"/>.</li>
 </ol>
 <p>The facts follow from <m>|FP| ≤ f</m> and <m>n &gt; 5f</m> by arithmetic. For example, in fact 4, the second part has at most <m>f</m> correct and <m>f</m> faulty processes. Thus the first part has at least <m>n − f − 2f = n − 3f</m> processes. Because <m>n ≥ 5f + 1</m>, this count is at least <m>2f + 1</m>.</p>
@@ -205,7 +205,7 @@
 
 <p>Each correct process has a set of received messages, and its rules read only this set. When a correct process sends a message, it receives the message at once, and the message becomes available to all correct processes <src name="broadcast"/>. A delivery step gives a process all the messages that are available to it <src name="Action.deliver" file="PartialSync/Spec.lean"/>.</p>
 
-<p>A message of a faulty process becomes available when a correct process receives it for the first time. From then on, it is available to all correct processes, as the message of a correct process is.</p>
+<p>A message of a faulty process <tip text="One step adds the message to the sent messages and to the received messages of that correct process. The send time of the message is the time of this step.">becomes available when a correct process receives it for the first time</tip>. From then on, it is available to all correct processes, as the message of a correct process is.</p>
 
 <p>The <dfn>send time</dfn> of a message is the time when it becomes available <src name="State.sentTime"/>. Delivery satisfies this condition <src name="DeliveryDeadline"/>:</p>
 
@@ -225,7 +225,7 @@
 <ol>
 <li>Something waits for the clock: a correct process did not receive a sent message, or a correct process has a timer that has not expired <src name="TickUseful"/>. Thus the clock does not advance when nothing waits for it.</li>
 <li>No correct process can apply a rule that changes the state. The model calls this condition <dfn>maximal progress</dfn> <src name="CanCompute"/>.</li>
-<li>The clock is before the delivery deadline of each message that a correct process did not receive. Thus the clock can reach a deadline, but it cannot pass it.</li>
+<li>The clock is before the delivery deadline of each message that a correct process did not receive. Thus the clock can reach a deadline, <tip text="A tick needs the clock before each such deadline, and it adds 1. Thus a message can arrive at the time of its deadline.">but it cannot pass it</tip>.</li>
 </ol>
 
 <p>Because of maximal progress, the clock does not move while a correct process can act on its received messages. For example, assume that a process received a proposal before its propose timer expires. Then the clock does not reach the time of the expiry while the process can act on the proposal.</p>
@@ -271,10 +271,10 @@
 <li>Each rule reads all the messages that were sent. A message of a faulty process is sent as soon as the faulty process sends it.</li>
 <li>The quorum-any rule and the precommit-timeout rule are one rule <src name="Action.onTimeoutPrecommit" file="Spec/Spec.lean"/>. It can run in each state where its other conditions are true.</li>
 <li>The propose-timeout rule can run in each state where a process that is not the proposer is in the <m>propose</m> step.</li>
-<li>The wait rule is a part of the proposal rule, and its update of the valid pair is optional <src name="Action.propose" file="Spec/Spec.lean"/>.</li>
+<li>The wait rule is a part of the proposal rule, and <tip text="The untimed model does not model the timeout of line 39, so the proposer can end the wait with no update. The loop of lines 39 to 41 can assign the valid pair many times, and only the last pair counts. Each pair that the loop assigns satisfies line 40 for the valid round at the start of the loop. Thus one update or no update gives each result.">its update of the valid pair is optional</tip> <src name="Action.propose" file="Spec/Spec.lean"/>.</li>
 </ol>
 
-<p>The <dfn>asynchronous model</dfn> <src name="Action" file="Async/Spec.lean"/> adds to the untimed model the state of each precommit timer: off, on, or expired <src name="PcState"/>. The quorum-any rule and the precommit-timeout rule are two rules, as in the timed model. Each of the two rules reads a set <m>E</m> of precommits that were sent, which stands for the precommits that the process received. The quorum-any rule of round <m>r</m> sets the timer of round <m>r</m> to on. When this timer is on, the precommit-timeout rule sets it to expired. If also <m>r ≥ round_p</m> and <m>p</m> did not decide, this rule moves <m>p</m> to round <m>r + 1</m>. Otherwise it changes only the timer. The wait rule is a rule of its own.</p>
+<p>The <dfn>asynchronous model</dfn> <src name="Action" file="Async/Spec.lean"/> adds to the untimed model the state of each precommit timer: off, on, or expired <src name="PcState"/>. The quorum-any rule and the precommit-timeout rule are two rules, as in the timed model. <tip text="The two rules choose their sets <m>E</m> independently. The precommit-timeout rule needs <m>n − f</m> precommits in its set only when <m>r ≥ round_p</m> and the process did not decide.">Each of the two rules reads a set</tip> <m>E</m> of precommits that were sent, which stands for the precommits that the process received. The quorum-any rule of round <m>r</m> sets the timer of round <m>r</m> to on. When this timer is on, the precommit-timeout rule sets it to expired. If also <m>r ≥ round_p</m> and <m>p</m> did not decide, this rule moves <m>p</m> to round <m>r + 1</m>. Otherwise it changes only the timer. The wait rule is a rule of its own.</p>
 
 <p>The timed model refines the asynchronous model, as claim <a href="agreement-proof.html#r1">R1</a> of the agreement document shows. Thus agreement is also true in the timed model, by claim <a href="agreement-proof.html#r2">R2</a>. The asynchronous model does not refine the untimed model, because it splits some steps into two steps. Thus the asynchronous model has its own proof of agreement, and validity is proved only for the untimed model.</p>
 
