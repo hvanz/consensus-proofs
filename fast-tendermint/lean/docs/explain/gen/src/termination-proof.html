@@ -1,0 +1,431 @@
+<p class="lead">This document explains the machine-checked proof of termination: in each fair execution of the timed model, each correct process eventually decides. It uses the notation and the timed model of the model document.</p>
+
+<toc/>
+
+<h2 id="plan">The theorem and the plan of the proof</h2>
+
+<stmt label="Theorem">
+<mb>(∀ p ∈ CP : ∀ b ∈ ℕ :   ∃ r &gt; b : proposer(r) = p)   ∧   T_{Δpropose} &gt; T_{Δprecommit}   ⇒   ∀ p ∈ CP : ◇ (decision_p ≠ nil)</mb><src name="terminationThm"/>
+<p>Assume that each correct process is the proposer of an infinite number of rounds, and that the propose timeout grows faster than the precommit timeout. Then in each fair execution of the timed model, each correct process eventually decides.</p>
+</stmt>
+
+<p class="spec">This is the theorem of the model document. The property is at <src name="Termination" file="Termination/Spec.lean"/>, and its two premises are at <src name="TerminationConditions"/>. The Lean theorem has one hypothesis: the execution satisfies the specification, that is, an initial state, steps of the model, and fairness.</p>
+
+<reminder>
+<li ref="protocol-and-model.html#fairness">In a fair execution, a rule of a correct process that stays able to run eventually runs. The same is true for the delivery to a correct process, and for the step of the clock.</li>
+<li ref="protocol-and-model.html#delivery">A message with the send time <m>t</m> reaches each correct process at or before <m>max(t, GST) + Δ</m>.</li>
+<li ref="protocol-and-model.html#time">Maximal progress: the clock does not advance while a correct process can apply a rule. The clock also does not pass the delivery deadline of a message that a correct process did not receive.</li>
+<li ref="protocol-and-model.html#notation"><m>timeoutPropose(r) = T_{propose} + r · T_{Δpropose}</m> and <m>timeoutPrecommit(r) = T_{precommit} + r · T_{Δprecommit}</m>, with four positive constants.</li>
+</reminder>
+
+<div class="paper">
+<p>The proof follows Section 5 of the paper. The argument of the paper has two lemmas and one theorem:</p>
+<ul>
+<li><b>Lemma 5.</b> Assume that the proposer <m>p</m> of round <m>r</m> is correct, and that <m>p</m> enters round <m>r</m> more than <m>timeoutPrecommit(r − 1)</m> after GST. Also assume that no correct process is above round <m>r</m> at that time, and that <m>timeoutPrecommit(r) &gt; 2Δ</m>. Then the proposal of <m>p</m> has a valid round at or above the valid round of each correct process when it enters round <m>r</m>.</li>
+<li><b>Lemma 6.</b> Assume four conditions on a round <m>r</m>. The first correct process enters it after <m>GST + timeoutPrecommit(r − 1)</m>, its proposer is correct, and its two timeouts are long enough. Then all correct processes decide in round <m>r</m>.</li>
+<li><b>Theorem 7.</b> A round with the conditions of Lemma 6 occurs, and a decision of one correct process gives a decision of each correct process.</li>
+</ul>
+<p>For the long timeouts, the paper assumes <m>timeoutPropose(r) &gt; 2 · timeoutPrecommit(r)</m>. The machine-checked theorem assumes <m>T_{Δpropose} &gt; T_{Δprecommit}</m> in its place.</p>
+<p>The paper does not prove that the correct processes reach each round. The machine-checked proof adds this argument in Part A. The <a href="#paper">table at the end of the document</a> gives the claim of each lemma.</p>
+</div>
+
+<p>The proof has nine claims in three parts:</p>
+<ul>
+<li>Part A shows that the clock and the rounds continue while no correct process decides (T1, T2, and T3).</li>
+<li>Part B shows that a good round exists (T4). It also shows a time bound after the first entry into a good round. The clock cannot pass this bound while no correct process decides (T5 and T6). Part B follows Lemmas 5 and 6.</li>
+<li>Part C combines Parts A and B into a contradiction. Thus some correct process decides, and then each correct process decides (T7, T8, and T9). It follows Theorem 7.</li>
+</ul>
+
+<fig name="termination_claims">This figure shows the nine claims and the part of each claim. An arrow goes from a claim to each claim whose proof uses it.</fig>
+
+<h3 id="terms">Notation of this document</h3>
+
+<p>Each claim of this document is about the fair executions of the timed model, or about its reachable states. This document also uses these symbols:</p>
+<ul class="defs">
+<li><m>entry_p(r)</m> is the time when the correct process <m>p</m> entered round <m>r</m> <src name="State.enteredAt"/>. A process enters round 0 at the start. It enters a later round <m>r</m> with the step that changes its round to <m>r</m>. In the timed model, only the precommit-timeout rule makes this step.</li>
+<li>Round <m>r</m> is <dfn>entered</dfn> in a state if some correct process entered it <src name="EnteredIn"/>. Then <m>first(r)</m> is the lowest entry time of a correct process into round <m>r</m> <src name="First"/>.</li>
+<li><m>noDecision</m> is true in a state if no correct process has decided in that state <src name="NoDecision"/>. <m>someDecided</m> is its negation <src name="SomeDecided"/>.</li>
+<li><m>sendTime(m)</m> is the send time of the message <m>m</m>, and <m>deadline(m) = max(sendTime(m), GST) + Δ</m> is its delivery deadline <src name="DeliveryDeadline"/>.</li>
+</ul>
+
+<p class="spec">The Lean files record the entry times in a history variable. A history variable records past events and has no effect on the steps. The value <code>-1</code> of this variable means that the process did not enter the round.</p>
+
+<p>The proof of termination is by contradiction. Parts A and B assume that no correct process ever decides. Under this assumption, Part A shows that the clock passes each bound, and Part B shows that the clock cannot pass a bound. Each claim with the premise <m>□ noDecision</m> is one half of this argument.</p>
+
+<insight>
+<li>In a good round, the correct processes decide before a time bound. The proof does not show a decision directly. It shows that the clock cannot pass the bound while no correct process decides. The clock passes each bound, so some correct process decides.</li>
+<li>This form changes each time bound into a property of the states. Induction over the steps can prove such a property, and maximal progress gives most of its cases.</li>
+</insight>
+
+<h2 id="partA">Part A. The clock and the rounds continue</h2>
+
+<h3 id="t1">T1. Invariants of the timed model</h3>
+
+<stmt label="Claim">
+<mb label="(a)">m ∈ sent   ∧   c ∈ CP   ∧   now &gt; deadline(m)   ⇒   m ∈ rcvd_c</mb><src name="DeliveredByDeadline"/>
+<mb label="(b)">c ∈ CP   ∧   c entered round r   ⇒   r ≤ entry_c(r) ≤ now</mb><src name="entryLate"/><src name="EntryHistory"/>
+<mb label="(c)">c ∈ CP   ∧   r &gt; 0   ∧   c entered round r   ⇒   ∃ d ∈ CP : entry_d(r − 1) + timeoutPrecommit(r − 1) ≤ entry_c(r)</mb><src name="EntryChain"/>
+<p>In each reachable state of the timed model, these facts are true. (a) A correct process received each message whose delivery deadline the clock passed. (b) A round is at or below each entry time into it, and each entry time is in the past. (c) An entry into a round <m>r &gt; 0</m> is at least <m>timeoutPrecommit(r − 1)</m> after an entry of a correct process into round <m>r − 1</m>.</p>
+<p>The other facts are about the precommit timers. A process starts its precommit timer of round <m>r</m> with the quorum-any rule. The timer then has the deadline <m>timeoutPrecommit(r)</m> after the start.</p>
+<ol>
+<li><b>(d)</b> When a correct process started its precommit timer of round <m>r</m>, it had received <m>n − f</m> precommits of round <m>r</m>. These precommits had a send time at or before the start of the timer <src name="ScheduledQuorumEarly"/>.</li>
+<li><b>(e)</b> Assume that <m>n − f</m> precommits of round <m>r</m> have a delivery deadline before a past time <m>t</m>. Then each correct process is above round <m>r</m>, or its precommit timer of round <m>r</m> expired or expires at or before <m>t + timeoutPrecommit(r)</m> <src name="CatchUpInv"/>.</li>
+<li><b>(f)</b> Assume that a correct process <m>c</m> is in the step <m>propose</m>, and no correct process is in a higher round. Then the clock is at or before <m>entry_c(round_c) + timeoutPropose(round_c) + timeoutPrecommit(round_c)</m> <src name="StepBound"/>.</li>
+<li><b>(g)</b> If the precommit timer of round <m>r</m> of a correct process expired, then the process decided or is above round <m>r</m> <src name="PcDoneLeft"/>. A timer that is on has a deadline at or after the clock <src name="TTimerNotPassed"/>.</li>
+</ol>
+</stmt>
+
+<p class="spec">The Lean files prove three invariants <src name="termInvThm"/> <src name="clockInvThm"/> <src name="roundInvThm"/>. They have 30, 5, and 2 facts, which include the facts of T1. The invariant of the agreement proof is also among the 30 facts. This section gives only the facts that the claims below use by name. Fact (b) is <code>entryLate</code>: the Lean fact compares the round <m>r</m>, a natural number, with the entry time.</p>
+
+<proof>
+<sketch>An <dfn>inductive invariant</dfn> is a property that is true in each initial state and that each step keeps. Each fact is an inductive invariant together with the other facts. The proof is an induction over the steps. The steps below give the main reason for each fact.</sketch>
+<step n="1">Fact (a).
+<pf>The step of the clock cannot pass the deadline of a message that a correct process did not receive. Thus a message whose deadline the clock passed was received.</pf>
+</step>
+<step n="2">Fact (b).
+<pf>A step that enters round <m>r &gt; 0</m> occurs after an entry into round <m>r − 1</m>, by fact (c) for the new entry. The precommit timeout is at least 1, so by induction on <m>r</m>, the entry time is at least <m>r</m>.</pf>
+</step>
+<step n="3">Fact (c).
+<pf>The precommit-timeout rule of round <m>r − 1</m> needs an expired timer. By fact (d) in the state before the step, the timer started after the process received <m>n − f</m> precommits of round <m>r − 1</m>. These precommits include a precommit of a correct process <m>d</m>, and <m>d</m> entered round <m>r − 1</m> before it sent the precommit.</pf>
+</step>
+<step n="4">Fact (d).
+<pf>The quorum-any rule needs <m>n − f</m> received precommits of round <m>r</m>. A process receives only messages that were sent.</pf>
+</step>
+<step n="5">Fact (e).
+<pf>By fact (a), each correct process receives the <m>n − f</m> precommits before the clock reaches <m>t</m>. Assume that a process is not above round <m>r</m> and its timer did not start. Then its quorum-any rule of round <m>r</m> can run. By maximal progress, it starts the timer before the clock passes <m>t</m>.</pf>
+</step>
+<step n="6">Fact (f).
+<pf>A correct process in the step <m>propose</m> that is not the proposer has a propose timer with the deadline <m>entry + timeoutPropose</m>. The proposer has a wait timer with the deadline <m>entry + timeoutPrecommit</m>. When the wait ends, the proposer proposes, and then it can precommit. By maximal progress, these rules run before the clock passes the bound.</pf>
+</step>
+<step n="7">Fact (g).
+<pf>Only the precommit-timeout rule sets a timer to expired. This rule moves the process to the next round, unless the process decided or is above the round of the timer. The step of the clock cannot pass the deadline of a timer that is on.</pf>
+</step>
+<step n="8">Q.E.D.
+<pf>In an initial state, each process is in round 0 at the time 0, and no message was sent. Thus each fact is true. Proof steps 1 to 7 show that each step of the model keeps the facts.</pf>
+</step>
+</proof>
+
+<insight>
+<li>Fact (b) compares a round with a time. The time unit and the rounds are both natural numbers, and each round lasts at least one time unit. Part B uses this fact to put a time after GST.</li>
+<li>Facts (e) and (f) are the time bounds of the round progress in the form of state properties. T3 uses them. Maximal progress proves them, as the Insight of the plan says.</li>
+</insight>
+
+<h3 id="t2">T2. The clock continues</h3>
+
+<stmt label="Claim">
+<mb>□ noDecision   ⇒   ∀ X ∈ ℕ :   ◇ (now ≥ X)</mb><src name="clockReaches"/>
+<p>Assume that no correct process ever decides. Then the clock eventually reaches each time <m>X</m>.</p>
+</stmt>
+
+<fig name="clock_reaches">This figure shows T2 on a timeline. While no correct process decides, something waits for the clock: a timer, or a message that a correct process did not receive. After the correct processes finish their steps at one value of the clock, the clock advances by one time unit. Thus the clock reaches each time <m>X</m>.</fig>
+
+<reminder>
+<li ref="protocol-and-model.html#time">The step of the clock has three conditions. Something waits for the clock, and no correct process can apply a rule. Also, the clock is before the deadline of each message that a correct process did not receive.</li>
+<li ref="protocol-and-model.html#time"><m>Δ</m> is positive.</li>
+</reminder>
+
+<proof>
+<sketch>A <dfn>measure</dfn> is a natural number that each step of a correct process decreases. The proof assumes that the clock stays at one value. Then a measure shows that the correct processes eventually stop. After that, weak fairness gives a step of the clock.</sketch>
+<step n="1">It suffices to assume
+<hyp n="H1">no correct process ever decides,</hyp>
+<hyp n="H2">from a position <m>i</m> on, the clock stays at a value <m>t</m>,</hyp>
+and prove a contradiction <src name="clockMoves"/>.
+<pf>Assume that the clock advances after each position. Each step of the clock adds one time unit. Thus by induction on <m>X</m>, the clock reaches each <m>X</m>.</pf>
+</step>
+<step n="2">After some position <m>j_0 ≥ i</m>, no step of a correct process changes the state.
+<pf>The measure <tip text="It counts six items for each correct process and each round up to <m>t</m>. The items are the step <m>propose</m>, the proposal, and a valid round below the round. Two items are a precommit timer that did not start and a precommit timer that did not expire. The last item is a propose timer of round 0 with a deadline at or before the clock.">counts the items of work</tip> of the correct processes in the rounds up to <m>t</m> <src name="Work"/>. Each step of a correct process that changes the state completes an item, and no other step adds an item <src name="work_lt"/> <src name="work_net"/>. By <sr>H1</sr>, <sr>H2</sr>, and T1 (b), no correct process enters a round above <m>t</m>. A natural number cannot decrease an infinite number of times.</pf>
+</step>
+<step n="3">After <m>j_0</m>, no correct process can apply a rule that changes the state.
+<pf>Assume that a correct process can apply such a rule at a position after <m>j_0</m>. By <sr>2</sr>, no step of a correct process changes its state. A delivery and a step of a faulty process do not make the condition of the rule false. Thus the rule stays able to run, and weak fairness gives a step that changes the state. This contradicts <sr>2</sr>.</pf>
+</step>
+<step n="4">At some position <m>k ≥ j_0</m>, each correct process received each message whose sender is correct or whose send time is before <m>t</m>.
+<pf>No new such message occurs after <m>j_0</m>, by <sr>2</sr> and <sr>H2</sr>. The delivery of such a message to a correct process stays possible until the process receives it, and weak fairness makes the delivery occur. The correct processes are in a finite list, so one position <m>k</m> is late enough for all of them.</pf>
+</step>
+<step n="5">From <m>k</m> on, the step of the clock is possible <src name="tick_famEnabled"/>.
+<pf>By <sr>H1</sr> and <sr>3</sr>, something waits for the clock <src name="quiescentUseful"/>. Otherwise each correct process is in the step <m>precommit</m> of one round, and its quorum-any rule can run. By <sr>3</sr>, no correct process can apply a rule. By <sr>4</sr>, a message that a correct process did not receive has a faulty sender and the send time <m>t</m>. Its deadline is at least <m>t + Δ</m>, and <m>Δ &gt; 0</m>, so the clock is before it.</pf>
+</step>
+<step n="6">Q.E.D.
+<pf>By <sr>5</sr> and weak fairness, a step of the clock occurs after <m>k</m>. This step adds one time unit to the clock, which contradicts <sr>H2</sr>.</pf>
+</step>
+</proof>
+
+<p class="spec">The measure counts the rounds <m>r</m> with <m>r ≤ t</m>, so it compares a round with a time. T1 (b) gives this bound for each round that a correct process entered.</p>
+
+<insight>
+<li>The measure counts only the rounds up to <m>t</m>, so it is finite. T1 (b) makes this possible, because a process cannot enter a round above the clock.</li>
+<li>A faulty process can send a new message at each position. Step 4 needs only the messages of correct senders and the old messages. The proof uses <m>Δ &gt; 0</m> for the new messages of faulty processes, as the <a href="protocol-and-model.html#fig-delta_zero">figure about the case <m>Δ = 0</m></a> in the model document shows.</li>
+</insight>
+
+<h3 id="t3">T3. The rounds continue</h3>
+
+<stmt label="Claim">
+<mb>□ noDecision   ⇒   ∀ r ∈ ℕ :   ◇ (round r is entered)</mb><src name="enteredEvAll"/>
+<p>Assume that no correct process ever decides. Then for each round <m>r</m>, some correct process eventually enters round <m>r</m>.</p>
+</stmt>
+
+<p class="spec">The Lean proof of T3 takes T2 as a hypothesis: the clock passes each bound. The induction is <src name="roundsReach"/>, and <src name="enteredReach"/> changes "in round <m>r</m> or above" to "entered round <m>r</m>".</p>
+
+<fig name="round_step">This figure shows proof steps 2, 3, and 4 of T3, from round <m>r</m> to round <m>r + 1</m>. Each correct process first reaches round <m>r</m>. Then each correct process precommits in round <m>r</m> before its two timeouts end. Then the precommit timers of round <m>r</m> expire, and the processes leave round <m>r</m>.</fig>
+
+<reminder>
+<li ref="#t1">T1 (e): assume that <m>n − f</m> precommits of round <m>r</m> are due before the time <m>t</m>. Then each correct process is above round <m>r</m>, or its timer of round <m>r</m> expired or expires by <m>t + timeoutPrecommit(r)</m>.</li>
+<li ref="#t1">T1 (g): a correct process with an expired timer of round <m>r</m> decided or is above round <m>r</m>. A timer that is on has a deadline at or after the clock.</li>
+<li ref="#t1">T1 (f): a correct process in the step <m>propose</m> of the highest round leaves this step before its two timeouts end.</li>
+<li ref="protocol-and-model.html#faults">The correct processes are at least <m>n − f</m> processes.</li>
+</reminder>
+
+<proof>
+<sketch>The proof is by induction on <m>r</m>, with the claim that some correct process is in round <m>r</m> or above. At each time bound of a step below, T2 gives a later position where the clock passed the bound.</sketch>
+<step n="1">It suffices to assume
+<hyp n="H1">no correct process ever decides,</hyp>
+<hyp n="H2">at a position <m>i</m>, some correct process is in round <m>r</m> or above,</hyp>
+and prove that at a later position, some correct process is in round <m>r + 1</m> or above <src name="roundStep"/>.
+<pf>At the start, each correct process is in round 0. With the induction, some correct process is eventually in round <m>r</m> or above, for each <m>r</m>. By T1 (c), an entry into a round above <m>r</m> gives an entry into round <m>r</m> <src name="enteredDown"/>.</pf>
+</step>
+<step n="2">At a later position, each correct process is in round <m>r</m> or above.
+<pf>For <m>r = 0</m>, this is true at the start. If a correct process is above round <m>r</m>, then the goal of <sr>1</sr> holds. Otherwise, the process of <sr>H2</sr> entered round <m>r</m> with its precommit timer of round <m>r − 1</m>. By T1 (d), <m>n − f</m> precommits of round <m>r − 1</m> were sent <src name="enterQuorum"/>. Let <m>t</m> be one time unit after their deadlines. The clock eventually passes <m>t + timeoutPrecommit(r − 1)</m>. Then T1 (e), T1 (g), and <sr>H1</sr> show that each correct process is above round <m>r − 1</m> <src name="catchUpState"/>.</pf>
+</step>
+<step n="3">At a later position, some correct process is above round <m>r</m>, or each correct process sent a precommit of round <m>r</m>.
+<pf>By <sr>2</sr>, each correct process entered round <m>r</m> at a time at or before some time <m>e</m>, or it is above round <m>r</m> <src name="kStart"/>. Take the time <m>e + timeoutPropose(r) + timeoutPrecommit(r) + 1</m>. Assume that no correct process is above round <m>r</m>. Then round <m>r</m> is the highest round of a correct process. When the clock passes the time, T1 (f) shows that no correct process is in the step <m>propose</m> <src name="kDone"/>. A process leaves this step only with a precommit.</pf>
+</step>
+<step n="4">Q.E.D.
+<pf>Assume the second case of <sr>3</sr>. The correct processes are at least <m>n − f</m> processes, so <m>n − f</m> precommits of round <m>r</m> were sent <src name="pcQuorum"/>. Let <m>t</m> be one time unit after their deadlines. When the clock passes <m>t + timeoutPrecommit(r)</m>, T1 (e), T1 (g), and <sr>H1</sr> show that each correct process is above round <m>r</m>.</pf>
+</step>
+</proof>
+
+<h2 id="partB">Part B. A good round (Lemmas 5 and 6)</h2>
+
+<h3 id="good">Good rounds</h3>
+
+<p>The next definitions describe a round in which each correct process receives the proposal and the precommits before its timers expire. Definition (1) is simple to satisfy for a late round. Definition (2) gives the conditions that the proof of Lemma 6 uses. T4 (b) shows that (1) gives (2).</p>
+
+<stmt label="Definition" name="Good round">
+<mb label="(1)">r &gt; GST + 1   ∧   r &gt; 2Δ + T_{precommit}   ∧   proposer(r) ∈ CP</mb><src name="Good"/>
+<mb label="(2)">r &gt; GST   ∧   proposer(r) ∈ CP   ∧   timeoutPrecommit(r) ≥ 2Δ + 2   ∧   timeoutPropose(r) ≥ timeoutPrecommit(r) + 2Δ + 2</mb><src name="GoodRound"/>
+<p>Round <m>r</m> is <dfn>good</dfn> if (1) is true. Round <m>r</m> has the <dfn>conditions of Lemma 6</dfn> if (2) is true. These are the four conditions of (2):</p>
+<ul>
+<li>the round <m>r</m> is above GST,</li>
+<li>the proposer of round <m>r</m> is correct,</li>
+<li>the precommit timeout of round <m>r</m> is at least <m>2Δ + 2</m>,</li>
+<li>the propose timeout of round <m>r</m> is at least <m>2Δ + 2</m> more than the precommit timeout.</li>
+</ul>
+</stmt>
+
+<p class="spec">Both definitions compare the round <m>r</m> with GST. By T1 (b), each entry into round <m>r − 1</m> is at a time at or after <m>r − 1</m>. Thus the condition on <m>r</m> puts each entry into round <m>r − 1</m> at or after GST. The Lean proofs of Lemma 6 use this bound. Definition (1) also compares <m>r</m> with the time <m>2Δ + T_{precommit}</m>. T4 (b) uses <m>timeoutPrecommit(r) ≥ T_{precommit} + r</m>, so this condition makes the timeouts of round <m>r</m> long.</p>
+
+<div class="paper"><p>Condition (1) of Lemma 6 in the paper is <m>first(r) &gt; GST + timeoutPrecommit(r − 1)</m>. The Lean condition on <m>r</m> gives this bound with <m>≥</m> in place of <m>&gt;</m>, by T1 (b) and T1 (c). The paper has the strict bounds <m>timeoutPrecommit(r) &gt; 2Δ</m> and <m>timeoutPropose(r) &gt; 2Δ + timeoutPrecommit(r)</m>. The Lean bounds are not strict, and they use <m>2Δ + 2</m> in place of <m>2Δ</m>. For natural numbers, each Lean bound is 1 time unit larger.</p></div>
+
+<h3 id="t4">T4. A good round exists</h3>
+
+<stmt label="Claim (a)" id="t4a">
+<mb>(∀ p ∈ CP : ∀ b ∈ ℕ :   ∃ r &gt; b : proposer(r) = p)   ⇒   ∃ r : r is good</mb><src name="goodExists"/>
+<p>Assume that each correct process is the proposer of an infinite number of rounds. Then a good round exists.</p>
+</stmt>
+
+<stmt label="Claim (b)" id="t4b">
+<mb>T_{Δpropose} &gt; T_{Δprecommit}   ∧   r is good   ⇒   r has the conditions of Lemma 6</mb><src name="goodRoundFromGood"/>
+<p>Assume that the propose timeout grows faster than the precommit timeout. Then each good round has the conditions of Lemma 6.</p>
+</stmt>
+
+<p class="spec">The proof of (b) is the only use of the premise <m>T_{Δpropose} &gt; T_{Δprecommit}</m> in the proof of termination.</p>
+
+<proof>
+<step n="1">Claim (a).
+<pf>Some process <m>p</m> is correct, because <m>n &gt; 5f</m>. Let <m>b</m> be the larger of <m>GST + 1</m> and <m>2Δ + T_{precommit}</m> <src name="GoodMin"/>. By the premise, a round <m>r &gt; b</m> has the proposer <m>p</m>. This round is good <src name="goodAboveMin"/>.</pf>
+</step>
+<step n="2">Claim (b).
+<pf>The constant <m>T_{Δprecommit}</m> is at least 1, so <m>timeoutPrecommit(r) ≥ T_{precommit} + r</m>. With <m>r &gt; 2Δ + T_{precommit}</m> and <m>T_{precommit} ≥ 1</m>, this gives <m>timeoutPrecommit(r) ≥ 2Δ + 2</m>. The premise gives <m>T_{Δpropose} ≥ T_{Δprecommit} + 1</m>. Thus <m>timeoutPropose(r) − timeoutPrecommit(r) ≥ T_{propose} − T_{precommit} + r</m>. With the bound on <m>r</m>, this is at least <m>T_{propose} + 2Δ + 1 ≥ 2Δ + 2</m>.</pf>
+</step>
+<step n="3">Q.E.D.
+<pf>By steps 1 and 2.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The bound <m>b</m> does not depend on the execution. Thus the proof needs no time after which the timeouts are long enough. It needs only one round above a fixed number.</li>
+</insight>
+
+<h3 id="t5">T5. The invariant of a good round</h3>
+
+<p>Let round <m>r</m> have the conditions of Lemma 6, and let round <m>r</m> be entered. Let <m>e = first(r)</m>. If the proposer of round <m>r</m> sent a proposal <m>⟨PROPOSAL, r, v, vr⟩</m> of round <m>r</m>, then let <m>t</m> be its send time.</p>
+
+<stmt label="Definition" name="Due time">
+<mb>due(e, t) = max(t + Δ, e + Δ + 2)</mb><src name="PrecommitDue"/>
+<p>The <dfn>due time</dfn> <m>due(e, t)</m> is the time by which each correct process precommits in round <m>r</m>.</p>
+</stmt>
+
+<stmt label="Claim">
+<mb>□ noDecision   ⇒   □ (facts 1 to 7 below)</mb><src name="withinRoundBox"/><src name="WithinRoundInv" hide/>
+<p>Assume that no correct process ever decides. Let round <m>r</m> have the conditions of Lemma 6. Then in each state where <m>r</m> is entered, facts 1 and 2 are true. If the proposer sent a proposal, facts 3 to 7 are also true.</p>
+<ol>
+<li><b>Entries.</b> Each correct process that entered round <m>r</m> entered it at or before <m>e + Δ + 1</m> <src name="EntryBound"/>.</li>
+<li><b>The proposal.</b> If the proposer did not propose in round <m>r</m>, then the clock is at or before <m>e + Δ + 1 + timeoutPrecommit(r)</m> <src name="ProposeBy"/>. If it proposed, then <m>e ≤ t ≤ e + Δ + 1 + timeoutPrecommit(r)</m> <src name="ProposalFacts"/>.</li>
+<li><b>Lemma 5.</b> Assume that <m>2f + 1</m> precommits for a non-nil value in a round <m>s &lt; r</m> were sent at or before <m>e + Δ + 1</m>. Then <m>s ≤ vr</m>.</li>
+<li><b>Acceptance.</b> Let a correct process <m>c</m> be below round <m>r</m>, or in the step <m>propose</m> of round <m>r</m>. Then <m>valid_c.round ≤ vr</m> or <m>valid_c.value = v</m> <src name="ValidCompatible"/>. Thus <m>c</m> accepts the proposal.</li>
+<li><b>One value.</b> Each precommit of round <m>r</m> from a correct process is for <m>v</m> <src name="OnlyProposalValue"/>.</li>
+<li><b>Precommits.</b> When the clock is after <m>due(e, t)</m>, each correct process sent a precommit of round <m>r</m> at or before <m>due(e, t)</m> <src name="AllPrecommitBy"/>.</li>
+<li><b>Decision.</b> The clock is at or before <m>due(e, t) + Δ</m> <src name="DecideBy"/>.</li>
+</ol>
+</stmt>
+
+<p class="spec">The Lean invariant has 11 facts. The four other facts are used in the proof above. They are the entry by a precommit timer and the fresh proposal of a precommit. They are also the end of the wait of the proposer and the valid pairs of fact 4.</p>
+
+<div class="paper"><p>Fact 3 states Lemma 5 as a bound on the rounds of the quorums that the proposer can see. Facts 3 and 4 together give the conclusion of Lemma 5. Facts 1, 2, 4, 6, and 7 are the steps of the proof of Lemma 6. The paper states Lemma 6 for the decision of each correct process. Fact 7 is about the clock, and Part C gives the decision.</p></div>
+
+<fig name="good_round_bound">This figure shows the times of facts 1 to 7 in a round <m>r</m> with the conditions of Lemma 6. The first correct process enters round <m>r</m> at <m>e</m>, and each correct process enters by <m>e + Δ + 1</m>. The proposer waits for at most <m>timeoutPrecommit(r)</m>, and then proposes at <m>t</m>. Each correct process precommits by <m>due(e, t)</m>. By <m>due(e, t) + Δ</m>, each correct process can decide, so the clock cannot pass this time.</fig>
+
+<reminder>
+<li ref="#t1">T1 (a) to (d): delivery by the deadline, entry times at or above the round, the chain of entries, and the precommits of a precommit timer.</li>
+<li ref="protocol-and-model.html#valid">The proposer proposes when its wait of <m>timeoutPrecommit(r)</m> ends, or earlier when its valid round is at least <m>r − 1</m>. It sets its valid pair from the precommits that it receives in the wait.</li>
+<li ref="protocol-and-model.html#pseudocode">A process decides <m>v</m> when it received a proposal of <m>v</m> with the valid round −1 and <m>n − f</m> precommits for <m>v</m> in one round.</li>
+</reminder>
+
+<proof>
+<sketch>The proof is an induction over the steps. Each fact gives a time at which a rule of a correct process can run. Maximal progress then stops the clock at that time while the rule can run. The two timeout conditions make sure that no timer of round <m>r</m> expires first.</sketch>
+<step n="1">Fact 1.
+<pf>The first correct process <m>p_0</m> entered round <m>r</m> when its precommit timer of round <m>r − 1</m> expired. By T1 (d), <m>n − f</m> precommits of round <m>r − 1</m> were sent at or before <m>e − timeoutPrecommit(r − 1)</m>. By T1 (b) and (c), this time is at or after GST, because round <m>r</m> has the conditions of Lemma 6. By T1 (a), each correct process receives these precommits within <m>Δ</m> after this time. By T1 (e), each correct process is then above round <m>r − 1</m>, or its precommit timer of round <m>r − 1</m> expires by <m>e + Δ + 1</m>.</pf>
+</step>
+<step n="2">Fact 2.
+<pf>By fact 1, the proposer enters round <m>r</m> by <m>e + Δ + 1</m>, and it starts its wait for <m>timeoutPrecommit(r)</m>. When the wait ends, the proposal rule can run. By maximal progress, the proposer proposes before the clock passes the end of the wait.</pf>
+</step>
+<step n="3">Fact 3.
+<pf>The precommits of fact 3 have a deadline at or before <m>e + 2Δ + 1</m>, because GST is below <m>r</m> and <m>r ≤ e</m> by T1 (b). Thus they reach the proposer by that time. If the valid round of the proposer is at least <m>r − 1</m> when it proposes, then <m>vr ≥ r − 1 ≥ s</m>. Otherwise, the wait ends at or after <m>e + timeoutPrecommit(r) ≥ e + 2Δ + 2</m>. Thus the proposer received the precommits before it proposes. It then has a valid round at or above <m>s</m> <src name="WaitLearned"/>, and it proposes with this valid round.</pf>
+</step>
+<step n="4">Fact 4.
+<pf>Let <m>c</m> be a correct process that did not precommit in round <m>r</m>. If <m>c</m> is the proposer, then its valid round is <m>vr</m> when it proposes. After the proposal, only the observation rule changes it, to the round <m>r</m> and a value with <m>2f + 1</m> precommits of round <m>r</m>. By fact 5, this value is <m>v</m>. Otherwise, <m>c</m> got its valid pair from <m>2f + 1</m> precommits that it received by <m>e + Δ + 1</m> <src name="ValidEarly"/>. These precommits were sent at or before that time, so fact 3 gives <m>valid_c.round ≤ vr</m>. If <m>valid_c.round = −1</m>, then <m>valid_c.round ≤ vr</m> is true at once. If <m>valid_c.round = r</m>, then <m>c</m> has <m>2f + 1</m> precommits of round <m>r</m> for its valid value. They include a precommit of a correct process, so fact 5 gives <m>valid_c.value = v</m>.</pf>
+</step>
+<step n="5">Fact 5.
+<pf>A correct process precommits a non-nil value in round <m>r</m> only for a proposal of round <m>r</m> from the proposer. The correct proposer sends one proposal in round <m>r</m>. A correct process precommits nil only when it rejects the proposal of round <m>r</m>, or when its propose timer expires. By fact 4 in the state before the step, it accepts the proposal. Its propose timer expires at or after <m>e + timeoutPropose(r)</m>. By fact 6 in the state before the step, it precommitted <m>v</m> before that time.</pf>
+</step>
+<step n="6">Fact 6.
+<pf>Each correct process receives the proposal by <m>t + Δ</m> and enters round <m>r</m> by <m>e + Δ + 1</m>. By fact 4, it accepts the proposal, so it can precommit <m>v</m> at <m>due(e, t)</m>. Its propose timer expires at or after <m>e + timeoutPropose(r)</m>. The timeout conditions give <m>due(e, t) &lt; e + timeoutPropose(r)</m> and <m>due(e, t) &lt; t + timeoutPrecommit(r)</m> <src name="dueArith"/>. A precommit timer of round <m>r</m> needs precommits of correct processes, which come after the proposal. Thus no timer of round <m>r</m> expires before <m>due(e, t)</m>, and maximal progress gives the precommit.</pf>
+</step>
+<step n="7">Fact 7.
+<pf>By facts 5 and 6, each correct process sent a precommit for <m>v</m> by <m>due(e, t)</m>. Each correct process receives them by <m>due(e, t) + Δ</m>, and they are at least <m>n − f</m> precommits. A precommit of a correct process for <m>v</m> comes after a proposal of <m>v</m> with the valid round −1 <src name="PrecommitFreshEarly"/>. This proposal also arrives by that time. Then the decision rule can run, and maximal progress stops the clock <src name="decideByStep"/>.</pf>
+</step>
+<step n="8">Q.E.D.
+<pf>In each initial state, no round above 0 is entered, and round 0 does not have the conditions of Lemma 6. Each step keeps the seven facts, by steps 1 to 7 <src name="withinRoundStep"/>. The Lean proof of each step also uses T1 in the states before and after the step.</pf>
+</step>
+</proof>
+
+<insight>
+<li>Each fact is a property of the state, not a statement about the future. Maximal progress connects the two: the clock does not pass a time while a rule of a correct process can run at that time.</li>
+<li>Fact 3 is the reason that the proposer waits. Without the wait, the proposer can propose a value with a low valid round, and a correct process with a higher valid round rejects it.</li>
+</insight>
+
+<h3 id="t6">T6. A time bound in a good round</h3>
+
+<stmt label="Claim">
+<mb>facts 2 and 7 of T5   ∧   r has the conditions of Lemma 6   ∧   round r is entered   ⇒   now ≤ first(r) + timeoutPrecommit(r) + 3Δ + 1</mb><src name="decisionBoundState"/><src name="DecisionBound" hide/>
+<p>Assume that a state satisfies facts 2 and 7 of T5, and that round <m>r</m> has the conditions of Lemma 6 and is entered. Then the clock is at most <m>timeoutPrecommit(r) + 3Δ + 1</m> after <m>first(r)</m>.</p>
+</stmt>
+
+<p class="spec">The Lean claim assumes all 11 facts of the Lean invariant of T5. Its proof uses only facts 2 and 7.</p>
+
+<proof>
+<step n="1">Case: the proposer of round <m>r</m> did not propose.
+<pf>Fact 2 of T5 gives a bound <m>e + Δ + 1 + timeoutPrecommit(r)</m>, which is below the claimed bound.</pf>
+</step>
+<step n="2">Case: the proposer proposed at <m>t</m>.
+<pf>Fact 7 of T5 gives <m>due(e, t) + Δ = max(t + 2Δ, e + 2Δ + 2)</m>. By fact 2, <m>t + 2Δ ≤ e + 3Δ + 1 + timeoutPrecommit(r)</m>. Also <m>e + 2Δ + 2</m> is at most this bound, because <m>Δ ≥ 1</m> and <m>timeoutPrecommit(r) ≥ 1</m>.</pf>
+</step>
+<step n="3">Q.E.D.
+<pf>The two cases cover each state.</pf>
+</step>
+</proof>
+
+<h2 id="partC">Part C. The decision (Theorem 7)</h2>
+
+<h3 id="t7">T7. Some correct process decides</h3>
+
+<stmt label="Claim">
+<mb>(∀ p ∈ CP : ∀ b ∈ ℕ :   ∃ r &gt; b : proposer(r) = p)   ∧   T_{Δpropose} &gt; T_{Δprecommit}   ⇒   ◇ someDecided</mb><src name="someDecidesEv"/>
+<p>Assume the two premises of the theorem. Then some correct process eventually decides.</p>
+</stmt>
+
+<div class="paper"><p>The paper shows that a round with the conditions of Lemma 6 occurs after GST. It says that the processes advance past the rounds that do not decide. T3 proves this step, and T2 proves that the clock advances.</p></div>
+
+<fig name="no_decision">This figure shows the contradiction of the proof of T7. Let <m>B = timeoutPrecommit(r) + 3Δ + 1</m>. Assume that no correct process decides. A correct process enters the good round <m>r</m> at the time <m>e</m>. By T6, the clock stays at or before <m>e + B</m>. By T2, the clock passes <m>e + B</m>. These two statements contradict each other.</fig>
+
+<proof>
+<step n="1">It suffices to assume
+<hyp n="H1">no correct process ever decides,</hyp>
+and prove a contradiction.
+</step>
+<step n="2">Some round <m>r</m> has the conditions of Lemma 6.
+<pf>By T4 (a), a good round <m>r</m> exists. By T4 (b), it has the conditions of Lemma 6.</pf>
+</step>
+<step n="3">At some position <m>i</m>, round <m>r</m> is entered.
+<pf>By <sr>H1</sr> and T3.</pf>
+</step>
+<step n="4">At each position <m>k ≥ i</m>, round <m>r</m> is entered, and <m>first(r)</m> has the value <m>e</m> that it has at <m>i</m> <src name="firstStable"/>.
+<pf>An entry time does not change. A new entry occurs at the current time, which is at or after each earlier entry time, by T1 (b).</pf>
+</step>
+<step n="5">Let <m>B = timeoutPrecommit(r) + 3Δ + 1</m>. At some position <m>j</m>, the clock is above <m>e + B</m>.
+<pf>By <sr>H1</sr> and T2.</pf>
+</step>
+<step n="6">Q.E.D.
+<pf>Take the position <m>i + j</m>. The clock is at least its value at <m>j</m>, so it is above <m>e + B</m>. By <sr>H1</sr> and T5, the state at <m>i + j</m> satisfies facts 1 to 7 of T5. By <sr>2</sr>, <sr>4</sr>, and T6, the clock is then at or before <m>e + B</m>. This is a contradiction <src name="noFirstAt"/> <src name="noGoodRoundUndecided"/>.</pf>
+</step>
+</proof>
+
+<h3 id="t8">T8. A decision spreads</h3>
+
+<stmt label="Claim">
+<mb>∀ p, q ∈ CP :   decision_p ≠ nil   ↝   decision_q ≠ nil</mb><src name="decisionPropagates"/>
+<p>If a correct process <m>p</m> decides, then each correct process <m>q</m> eventually decides.</p>
+</stmt>
+
+<div class="paper"><p>Assume that a correct process decides at the time <m>t</m>. The paper gives the time bound <m>max(t, GST) + Δ</m> for the decision of each correct process. T8 gives only an eventual decision.</p></div>
+
+<fig name="decision_spreads">This figure shows T8. The process <m>p</m> decides when it received a proposal of <m>v</m> with the valid round −1 and <m>n − f</m> precommits for <m>v</m>. These messages were sent, so they eventually reach <m>q</m>. Then the decision rule of <m>q</m> can run, and <m>q</m> decides.</fig>
+
+<proof>
+<step n="1">Assume that <m>p</m> decided <m>v</m>. Then a proposal of <m>v</m> with the valid round −1 and <m>n − f</m> precommits for <m>v</m> in one round were sent <src name="decSent"/>.
+<pf>The decision rule of <m>p</m> needs these messages, and T1 shows that they stay received. A process receives only messages that were sent.</pf>
+</step>
+<step n="2">Eventually <m>q</m> received these messages <src name="deliverLeads"/>.
+<pf>A sent message stays sent. While <m>q</m> did not receive one of them, the delivery to <m>q</m> stays possible. Weak fairness makes it occur.</pf>
+</step>
+<step n="3">Q.E.D.
+<pf>When <m>q</m> received the messages, its decision rule for <m>v</m> can run if <m>q</m> did not decide. A received message stays received, so the rule stays able to run until <m>q</m> decides. Weak fairness makes it run <src name="decideLeads"/>.</pf>
+</step>
+</proof>
+
+<insight>
+<li>T8 uses no time bound and no GST. The decision rule reads no round, so a process in a later round can also decide.</li>
+</insight>
+
+<h3 id="t9">T9. Each correct process decides</h3>
+
+<stmt label="Claim">
+<mb>(∀ p ∈ CP : ∀ b ∈ ℕ :   ∃ r &gt; b : proposer(r) = p)   ∧   T_{Δpropose} &gt; T_{Δprecommit}   ⇒   ∀ q ∈ CP : ◇ (decision_q ≠ nil)</mb><src name="eachDecides"/>
+<p>Assume the two premises of the theorem. Then each correct process eventually decides. This is the theorem of the document.</p>
+</stmt>
+
+<fig name="termination_timeline">This figure shows termination on a timeline, with six processes and the faulty process <m>p_6</m>. Before GST, rounds can end without a decision. After GST, a later round with a correct proposer decides, and each correct process decides. Each round is drawn as one interval for all processes, but the processes can enter a round at different times.</fig>
+
+<proof>
+<p>By T7, some correct process <m>p</m> decides at some position. By T8, each correct process <m>q</m> decides at the same position or later.</p>
+</proof>
+
+<h2 id="paper">The claims and the paper</h2>
+
+<div class="paper"><p>This table gives the claims of this document that correspond to the lemmas and the theorem of the paper.</p></div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Paper</th><th>This document</th></tr></thead>
+<tbody>
+<tr><td>Lemma 5</td><td>T5, facts 3 and 4</td></tr>
+<tr><td>Lemma 6, conditions</td><td>T4 (b), the conditions of Lemma 6</td></tr>
+<tr><td>Lemma 6, proof</td><td>T5, facts 1, 2, 4, 6, and 7, and T6</td></tr>
+<tr><td>Theorem 7, a good round occurs</td><td>T2, T3, T4, and T7</td></tr>
+<tr><td>Theorem 7, the decision spreads</td><td>T8 and T9</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="appendix">Appendix: names in the Lean files</h2>
+
+<appendix/>

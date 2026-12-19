@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agreement proof (Fast Tendermint proofs in Lean)</title>
+<style>
+/* Light theme first. On screens, the dark theme follows the setting of the
+   system. Print always uses the light theme.
+   Give each token of project.py (each kind, and each figure token) a color in
+   both themes. build.py makes its classes: k-<token> for text, and s-, f-,
+   t-, tint-, and qfill-<token> for the figures. build.py --check tests the
+   contrast and the distance of the colors, and build.py --palette helps to
+   choose a new color. */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --fg: #1d2127;
+  --muted: #5b6470;
+  --rule: #dfe2e6;
+  --rule-strong: #9aa3ad;
+  --link: #0b5fb5;
+  --card: #f3f4f6;
+  --code-bg: #eef0f3;
+  --insight: #8a5a00;
+  --insight-bg: #fcf5e3;
+  --reminder: #0f6b7a;
+  --reminder-bg: #e9f3f4;
+  --band: #eef1f4;
+  --band-strong: #e2e7ec;
+  --repair: #a3323f;
+  --repair-bg: #fbeff0;
+  --paper: #6b5e4a;
+  --paper-bg: #f5f2ec;
+  --src-ref: #6b4f8a;
+  --goal: #1b7f3a;
+  --time: #6b7480;
+  --math-word: #556b2f;
+  /* The kinds of project.py */
+  --prop: #a21caf;
+  --pc: #be185d;
+  --state: #556b2f;
+  --valid: #a16207;
+  --model: #7b5034;
+  --correct: #334155;
+  --faulty: #b91c1c;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418;
+    --fg: #e3e7ec;
+    --muted: #9aa4b1;
+    --rule: #2a3139;
+    --rule-strong: #5b6673;
+    --link: #6cb2ff;
+    --card: #171c22;
+    --code-bg: #1d232b;
+    --insight: #e3b341;
+    --insight-bg: #262014;
+    --reminder: #9fb3c8;
+    --reminder-bg: #1a2027;
+    --band: #182029;
+    --band-strong: #212b36;
+    --repair: #ff8f96;
+    --repair-bg: #2c1a1c;
+    --paper: #c9b99a;
+    --paper-bg: #221f19;
+    --src-ref: #c9b3e8;
+    --goal: #56d364;
+    --time: #8b949e;
+    --math-word: #a3b86c;
+    --prop: #e879f9;
+    --pc: #f9a8d4;
+    --state: #a3b86c;
+    --valid: #facc15;
+    --model: #bc8f6f;
+    --correct: #cbd5e1;
+    --faulty: #f87171;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 0 16px 4rem;
+}
+
+a { color: var(--link); }
+
+h1, h2, h3 {
+  font-family: var(--sans);
+  line-height: 1.25;
+  font-weight: 650;
+}
+h1 { font-size: 2rem; margin: 2rem 0 0.5rem; }
+h2 {
+  font-size: 1.45rem;
+  margin: 3rem 0 0.8rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--rule);
+}
+h3 { font-size: 1.15rem; margin: 2rem 0 0.6rem; }
+
+p.lead { font-size: 1.1rem; color: var(--muted); }
+
+dfn { font-style: italic; font-weight: 600; }
+
+/* A word with a note: a dashed underline. The word is a label with a hidden
+   check box, so a click on the word opens or closes the note. CSS only.
+   On a narrow screen, the note opens above the word on hover, on keyboard
+   focus, or after a click. On a wide screen, an icon in the right margin, at
+   the line of the word, marks the note. A click on the word or on the icon
+   shows the note next to the icon. In print, each note shows in the margin. */
+.tip {
+  position: relative;
+  text-decoration: underline dashed var(--reminder);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.tip-box {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.tip:has(> .tip-box:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+.tip-icon { display: none; }
+.tip-text {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(100% + 0.5rem);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 0.55rem 0.75rem;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font: normal 0.85rem/1.45 var(--sans);
+  text-align: left;
+  text-indent: 0;
+  white-space: normal;
+}
+.tip:hover, .tip:has(> .tip-box:checked) { color: var(--reminder); }
+.tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text, .tip-box:checked ~ .tip-text { display: block; color: var(--fg); }
+
+/* Margin notes. The main column gets a second column at its right. Each note
+   and each icon is placed against the right edge of the main column. Its top
+   is its static position, that is, the line of the word, because it is an
+   inline box with no top. */
+@media print, screen and (min-width: 1200px) {
+  main, footer { max-width: calc(47rem + 17rem); padding-right: calc(16px + 17rem); }
+  main { position: relative; }
+  .tip { position: static; }
+  .tip-text {
+    left: auto;
+    right: 16px;
+    bottom: auto;
+    transform: none;
+    width: 15rem;
+    max-width: none;
+    padding: 0.1rem 0 0.1rem 0.7rem;
+    background: none;
+    border: 0;
+    border-left: 2px solid var(--reminder);
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+  .tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text { display: none; }
+  .tip-box:checked ~ .tip-text { display: inline; color: var(--muted); }
+  .tip:hover .tip-box:checked ~ .tip-text { color: var(--fg); }
+}
+@media screen and (min-width: 1200px) {
+  .tip-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: calc(16px + 15rem + 0.4rem);
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+    box-sizing: border-box;
+    border: 1.5px solid var(--reminder);
+    border-radius: 50%;
+    color: var(--reminder);
+    font: italic 700 0.7rem/1 var(--serif);
+  }
+  .tip-icon::before { content: "i"; }
+  .tip:hover .tip-icon, .tip-box:checked ~ .tip-icon { background: var(--reminder); color: var(--bg); }
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  background: var(--code-bg);
+  padding: 0.05em 0.3em;
+  border-radius: 3px;
+}
+
+/* Top bar */
+header.top {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.6rem 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  align-items: baseline;
+}
+header.top .site { font-weight: 650; }
+header.top nav { color: var(--muted); }
+header.top .here { font-weight: 600; color: var(--fg); }
+header.top .todo { color: var(--muted); opacity: 0.7; }
+
+/* Table of contents */
+nav.toc {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  background: var(--card);
+  border-radius: 6px;
+  padding: 0.6rem 1.2rem 0.8rem;
+  margin: 1.5rem 0 2rem;
+}
+nav.toc h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 0;
+  margin: 0.3rem 0 0.4rem;
+  padding: 0;
+}
+nav.toc ul { margin: 0; padding-left: 1.1rem; }
+nav.toc li { margin: 0.15rem 0; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+/* Math */
+.m, .mb { font-family: var(--serif); }
+.m { white-space: nowrap; }
+.mb .mpart { display: inline-block; white-space: nowrap; margin: 0 0.12em; }
+var { font-style: italic; }
+.msg { font-size: 0.82em; letter-spacing: 0.04em; }
+/* A math word of project.py, for example a step name */
+.math-word { font-style: italic; color: var(--math-word); }
+/* One font for the temporal operators, so that their sizes agree. */
+.op {
+  font-family: "STIX Two Math", "Cambria Math", "Noto Sans Math", "Apple Symbols", "DejaVu Sans", serif;
+  font-style: normal;
+  padding: 0 0.08em;
+}
+.mb {
+  margin: 0.8rem 0;
+  padding: 0.5rem 0.8rem;
+  text-align: center;
+  overflow-x: auto;
+  font-size: 1.05rem;
+}
+sub { font-size: 0.72em; line-height: 0; }
+.mb-label {
+  float: left;
+  color: var(--muted);
+  font-size: 0.95rem;
+  padding-right: 0.6rem;
+}
+
+/* References to the formal source: [label:N] goes to row N of the appendix, and the row links to the file */
+.src-ref {
+  font-family: var(--mono);
+  font-size: 0.72em;
+  color: var(--src-ref);
+  white-space: nowrap;
+}
+a.src-row { color: inherit; text-decoration: none; }
+a.src-row:hover { text-decoration: underline; }
+.src-n { font-family: var(--mono); font-size: 0.85em; color: var(--src-ref); white-space: nowrap; }
+table.appx tr:target { background: var(--band); }
+a.src { color: inherit; text-decoration-style: dotted; }
+a.src::after { content: " ↗"; }
+a.src:hover { color: var(--link); }
+
+/* Lists of definitions */
+ul.defs { padding-left: 1.2rem; }
+ul.defs li { margin: 0.35rem 0; }
+
+p.rule {
+  margin: 1rem 0;
+  padding: 0.6rem 1rem;
+  border-left: 3px solid var(--goal);
+  background: var(--card);
+}
+
+/* Insight, Reminder, and Repair blocks */
+aside.blk {
+  margin: 1.6rem 0;
+  padding: 0.1rem 1rem 0.2rem;
+  border-radius: 6px;
+}
+aside.blk ul { margin: 0.5rem 0 0.4rem; padding-left: 1.2rem; }
+aside.blk li { margin: 0.35rem 0; }
+.blk-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.blk-head::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid currentColor;
+  opacity: 0.55;
+}
+.blk-end { border-top: 1px solid currentColor; opacity: 0.55; margin: 0.3rem 0 0.5rem; }
+aside.insight { background: var(--insight-bg); }
+aside.insight .blk-head, aside.insight .blk-end { color: var(--insight); }
+aside.reminder { background: var(--reminder-bg); }
+aside.reminder .blk-head, aside.reminder .blk-end { color: var(--reminder); }
+aside.repair { background: var(--repair-bg); padding-bottom: 0.4rem; }
+aside.repair .blk-head, aside.repair .blk-end { color: var(--repair); }
+aside.repair figure { margin: 1.2rem 0; }
+a.back { text-decoration: none; font-family: var(--sans); }
+
+/* A paragraph that talks only about the formal files */
+p.spec {
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  border-left: 2px solid var(--rule);
+  padding-left: 0.8rem;
+}
+
+/* A comparison of the proof with the paper */
+div.paper {
+  margin: 1.2rem 0;
+  padding: 0.05rem 1rem;
+  background: var(--paper-bg);
+  border-left: 3px solid var(--paper);
+  border-radius: 0 6px 6px 0;
+}
+div.paper ul { padding-left: 1.2rem; }
+
+/* Notes */
+div.note {
+  margin: 1.4rem 0;
+  padding: 0.5rem 1rem;
+  background: var(--card);
+  border-left: 3px solid var(--rule-strong);
+  border-radius: 0 6px 6px 0;
+}
+div.note p.note-title {
+  font-family: var(--sans);
+  font-weight: 650;
+  font-size: 0.9rem;
+  margin: 0.4rem 0;
+}
+div.note ul { padding-left: 1.2rem; }
+
+/* Statements in two forms */
+div.stmt {
+  margin: 0.9rem 0;
+  padding: 0.4rem 1rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+div.stmt-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.stmt-part { text-transform: none; }
+span.stmt-name, span.stmt-lead {
+  margin-left: 0.6em;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+span.stmt-lead { margin-left: 0.4em; font-weight: 400; }
+div.stmt .mb {
+  position: relative;
+  text-align: left;
+  margin: 0.55rem 0 0;
+  padding: 0.15rem 0 0.1rem 2.4rem;
+}
+div.stmt .mb .mb-label { position: absolute; left: 0; top: 0.4rem; float: none; padding: 0; }
+/* The references of a formula stay on its right, also when the formula wraps. */
+div.stmt .mb:has(> .mb-ref) { display: flex; align-items: flex-start; gap: 0.6rem; }
+.mb-ref { flex: none; white-space: nowrap; }
+.mb-ref .src-ref + .src-ref { margin-left: 0.3em; }
+/* With several formulas, the reference is on the line of the label (a), at the right edge of the box. */
+div.stmt .mb > .mb-ref { margin-left: auto; padding-top: 0.3rem; }
+/* With one formula, the reference is on the label line of the box, at the right. */
+div.stmt-label .mb-ref {
+  float: right;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+div.stmt p { margin: 0.35rem 0; }
+/* In a statement, the formula is on a shaded panel, and its words are below
+   it in a different font, so that the reader sees which line is which. */
+div.stmt .mb .mbody {
+  display: inline-block;
+  background: var(--band);
+  border-radius: 4px;
+  padding: 0.2rem 0.6rem;
+}
+/* In a claim with parts, a line with "and" separates the parts. */
+div.stmt-and {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: -0.3rem 0 0;
+  padding-left: 2.4rem;
+}
+div.stmt .mb + p {
+  font-family: var(--sans);
+  font-size: calc(0.9rem + 1pt);
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0.3rem 0 0.8rem;
+  padding-left: 2.4rem;
+}
+
+/* Proofs */
+div.proof {
+  margin: 1rem 0 1.4rem;
+  padding: 0.1rem 0 0.1rem 1rem;
+  border-left: 2px solid var(--rule-strong);
+}
+div.proof-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-top: 0.3rem;
+}
+div.proof ol, div.proof ul { padding-left: 1.3rem; }
+div.proof li { margin: 0.3rem 0; }
+div.qed { text-align: right; color: var(--muted); line-height: 1; margin: -0.6rem 0 0.2rem; }
+
+/* Structured proofs: numbered steps, and a <details> element for each lower level */
+p.sketch { margin: 0.4rem 0 0.6rem; }
+.sketch-label, .pf-label, .kw { font-variant: small-caps; letter-spacing: 0.04em; }
+.sketch-label, .pf-label { color: var(--muted); }
+.step { margin: 0.45rem 0; }
+div.step, details.step > summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.55rem;
+}
+.step-num { font-weight: 600; font-variant-numeric: tabular-nums; }
+details.step > summary { list-style: none; cursor: pointer; position: relative; }
+details.step > summary::-webkit-details-marker { display: none; }
+details.step > summary::before {
+  content: "▾";
+  position: absolute;
+  left: -0.85rem;
+  top: 0.1rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+details.step:not([open]) > summary::before { content: "▸"; }
+details.step > .step-sub {
+  margin: 0.2rem 0 0.4rem 0.35rem;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--rule);
+}
+div.pf { margin-top: 0.15rem; }
+.hyp { display: block; margin: 0.15rem 0 0.15rem 1rem; }
+.hyp-name { font-weight: 600; }
+a.sr { text-decoration: none; font-variant-numeric: tabular-nums; }
+a.sr:hover { text-decoration: underline; }
+/* The first use of a defined term in a section: a link to its definition */
+a.term { text-decoration: none; }
+a.term:hover { text-decoration: underline; }
+
+/* Lists of rules */
+ul.rules { padding-left: 1.2rem; }
+ul.rules li { margin: 0.5rem 0; }
+ul.rules .mb { margin: 0.3rem 0; }
+
+/* Pseudo-code */
+.pseudo-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table.pseudo {
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  min-width: 34rem;
+  width: 100%;
+}
+table.pseudo th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.2rem 0.5rem;
+}
+table.pseudo th var { text-transform: none; }
+table.pseudo td { padding: 0.05rem 0.5rem; vertical-align: top; }
+table.pseudo td.pl {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-align: right;
+  padding-top: 0.2rem;
+  border-right: 1px solid var(--rule);
+}
+table.pseudo tr.gap td { height: 0.5rem; }
+table.pseudo .anchor { scroll-margin-top: 1.5rem; }
+table.pseudo tbody:has(.anchor:target) td { background: var(--band-strong); }
+table.pseudo td.d1 { padding-left: 2rem; }
+table.pseudo td.d2 { padding-left: 3.5rem; }
+table.pseudo td.d3 { padding-left: 5rem; }
+
+/* The legend of the pseudo-code: one item for each kind of project.py */
+p.pseudo-legend {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  margin: 1.2rem 0 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.1rem;
+}
+p.pseudo-legend span::before { content: "■"; margin-right: 0.35em; }
+p.pseudo-legend + .pseudo-wrap { margin-top: 0; }
+
+/* Figures */
+figure { margin: 1.8rem 0; }
+.fig-scroll { overflow-x: auto; }
+figure svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+figcaption {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 0.6rem;
+}
+
+/* SVG diagrams. build.py adds the classes of each color token. */
+svg.dg { font-family: var(--sans); font-size: 13px; }
+svg.dg text { fill: var(--fg); }
+svg.dg .small { font-size: 11px; }
+svg.dg .bold { font-weight: 650; }
+svg.dg .muted, svg.dg tspan.muted { fill: var(--muted); }
+svg.dg .band { fill: var(--band); }
+svg.dg .band2 { fill: var(--band-strong); }
+svg.dg .grid { stroke: var(--rule); stroke-width: 1; }
+svg.dg .lane { stroke: var(--rule-strong); stroke-width: 1.5; }
+svg.dg .msgline { fill: none; stroke-width: 1.4; }
+svg.dg .dash { stroke-dasharray: 6 4; }
+svg.dg text.t-math-word, svg.dg tspan.t-math-word { fill: var(--math-word); font-style: italic; }
+svg.dg .f-none { fill: none; }
+svg.dg .badge { fill: var(--bg); font-size: 10.5px; font-weight: 700; }
+svg.dg .box { fill: var(--bg); stroke-width: 1.5; }
+svg.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Appendix tables, and the table of the differences from the paper */
+.table-wrap { overflow-x: auto; }
+table.appx {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+  margin: 1rem 0;
+}
+table.appx th, table.appx td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+table.appx th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+table.appx .src-ref { font-size: 0.75em; }
+table.appx td.grp { font-family: var(--sans); font-size: 0.85rem; }
+table.diff td:first-child { font-family: var(--sans); font-size: 0.85rem; }
+table.diff { table-layout: fixed; }
+table.diff th:nth-child(1) { width: 17%; }
+table.diff th:nth-child(2) { width: 29%; }
+table.diff th:nth-child(3) { width: 36%; }
+table.diff .m { white-space: normal; }
+
+footer {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 1.5rem 16px 3rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  body { font-size: 17px; }
+  /* A long file name can be wider than a list item on a phone. */
+  .src-ref { white-space: normal; overflow-wrap: anywhere; }
+  h1 { font-size: 1.6rem; }
+}
+
+@media print {
+  header.top, nav.toc { display: none; }
+  a.src::after { content: ""; }
+  aside.blk, div.stmt, figure, div.step { break-inside: avoid; }
+  details.step > summary::before { content: ""; }
+  aside.repair { break-inside: auto; }
+  h2, h3 { break-after: avoid; }
+  main, footer { max-width: none; padding-right: 12rem; }
+  .tip-text, .tip-box:checked ~ .tip-text { display: inline; right: 0; width: 10.5rem; font-size: 7.5pt; color: #333; }
+}
+.k-fg { color: var(--fg); }
+svg.dg .s-fg { stroke: var(--fg); }
+svg.dg .f-fg, svg.dg text.t-fg, svg.dg tspan.t-fg { fill: var(--fg); }
+svg.dg .tint-fg { fill: var(--fg); fill-opacity: 0.10; }
+svg.dg .qfill-fg { fill: var(--fg); fill-opacity: 0.08; stroke: var(--fg); stroke-width: 1.4; }
+.k-time { color: var(--time); }
+svg.dg .s-time { stroke: var(--time); }
+svg.dg .f-time, svg.dg text.t-time, svg.dg tspan.t-time { fill: var(--time); }
+svg.dg .tint-time { fill: var(--time); fill-opacity: 0.10; }
+svg.dg .qfill-time { fill: var(--time); fill-opacity: 0.08; stroke: var(--time); stroke-width: 1.4; }
+.k-goal { color: var(--goal); }
+svg.dg .s-goal { stroke: var(--goal); }
+svg.dg .f-goal, svg.dg text.t-goal, svg.dg tspan.t-goal { fill: var(--goal); }
+svg.dg .tint-goal { fill: var(--goal); fill-opacity: 0.10; }
+svg.dg .qfill-goal { fill: var(--goal); fill-opacity: 0.08; stroke: var(--goal); stroke-width: 1.4; }
+.k-prop { color: var(--prop); }
+svg.dg .s-prop { stroke: var(--prop); }
+svg.dg .f-prop, svg.dg text.t-prop, svg.dg tspan.t-prop { fill: var(--prop); }
+svg.dg .tint-prop { fill: var(--prop); fill-opacity: 0.10; }
+svg.dg .qfill-prop { fill: var(--prop); fill-opacity: 0.08; stroke: var(--prop); stroke-width: 1.4; }
+.k-pc { color: var(--pc); }
+svg.dg .s-pc { stroke: var(--pc); }
+svg.dg .f-pc, svg.dg text.t-pc, svg.dg tspan.t-pc { fill: var(--pc); }
+svg.dg .tint-pc { fill: var(--pc); fill-opacity: 0.10; }
+svg.dg .qfill-pc { fill: var(--pc); fill-opacity: 0.08; stroke: var(--pc); stroke-width: 1.4; }
+.k-state { color: var(--state); }
+svg.dg .s-state { stroke: var(--state); }
+svg.dg .f-state, svg.dg text.t-state, svg.dg tspan.t-state { fill: var(--state); }
+svg.dg .tint-state { fill: var(--state); fill-opacity: 0.10; }
+svg.dg .qfill-state { fill: var(--state); fill-opacity: 0.08; stroke: var(--state); stroke-width: 1.4; }
+.k-valid { color: var(--valid); }
+svg.dg .s-valid { stroke: var(--valid); }
+svg.dg .f-valid, svg.dg text.t-valid, svg.dg tspan.t-valid { fill: var(--valid); }
+svg.dg .tint-valid { fill: var(--valid); fill-opacity: 0.10; }
+svg.dg .qfill-valid { fill: var(--valid); fill-opacity: 0.08; stroke: var(--valid); stroke-width: 1.4; }
+.k-model { color: var(--model); }
+svg.dg .s-model { stroke: var(--model); }
+svg.dg .f-model, svg.dg text.t-model, svg.dg tspan.t-model { fill: var(--model); }
+svg.dg .tint-model { fill: var(--model); fill-opacity: 0.10; }
+svg.dg .qfill-model { fill: var(--model); fill-opacity: 0.08; stroke: var(--model); stroke-width: 1.4; }
+.k-correct { color: var(--correct); }
+svg.dg .s-correct { stroke: var(--correct); }
+svg.dg .f-correct, svg.dg text.t-correct, svg.dg tspan.t-correct { fill: var(--correct); }
+svg.dg .tint-correct { fill: var(--correct); fill-opacity: 0.10; }
+svg.dg .qfill-correct { fill: var(--correct); fill-opacity: 0.08; stroke: var(--correct); stroke-width: 1.4; }
+.k-faulty { color: var(--faulty); }
+svg.dg .s-faulty { stroke: var(--faulty); }
+svg.dg .f-faulty, svg.dg text.t-faulty, svg.dg tspan.t-faulty { fill: var(--faulty); }
+svg.dg .tint-faulty { fill: var(--faulty); fill-opacity: 0.10; }
+svg.dg .qfill-faulty { fill: var(--faulty); fill-opacity: 0.08; stroke: var(--faulty); stroke-width: 1.4; }
+</style>
+</head>
+<body>
+<svg class="dg defs" aria-hidden="true" focusable="false"><defs><marker id="ah-fg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fg"/></marker><marker id="ah-time" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-time"/></marker><marker id="ah-goal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-goal"/></marker><marker id="ah-prop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-prop"/></marker><marker id="ah-pc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-pc"/></marker><marker id="ah-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-state"/></marker><marker id="ah-valid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-valid"/></marker><marker id="ah-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-model"/></marker><marker id="ah-correct" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-correct"/></marker><marker id="ah-faulty" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-faulty"/></marker></defs></svg>
+<header class="top"><span class="site">Fast Tendermint proofs in Lean</span><nav aria-label="Documents"><a href="protocol-and-model.html">Protocol and model</a> · <span class="here">Agreement proof</span> · <a href="termination-proof.html">Termination proof</a></nav></header>
+<main>
+<h1>Agreement proof</h1>
+<p class="lead">This document explains the machine-checked proofs of agreement and validity. Agreement means that no two correct processes decide different values. The document uses the notation and the three models of <a class="sr" href="protocol-and-model.html">the model document</a>.</p>
+
+<nav class="toc" aria-label="Contents"><h2>Contents</h2><ul><li><a href="#plan">The theorem and the plan of the proof</a><ul><li><a href="#terms">Invariants</a></li></ul></li><li><a href="#partA">Part A. Agreement and validity in the untimed model</a><ul><li><a href="#a1">A1. Six facts about correct processes</a></li><li><a href="#escape">The escape bound</a></li><li><a href="#a2">A2. Counts of precommits</a></li><li><a href="#a3">A3. No conflict while a value can commit</a></li><li><a href="#a4">A4. The escape bound is an invariant</a></li><li><a href="#a5">A5. No conflicting precommits</a></li><li><a href="#a6">A6. Agreement in the untimed model</a></li><li><a href="#a7">A7. Validity</a></li></ul></li><li><a href="#partB">Part B. Agreement in the asynchronous model</a><ul><li><a href="#a8">A8. Agreement in the asynchronous model</a></li></ul></li><li><a href="#partC">Part C. Agreement in the timed model</a><ul><li><a href="#r1">R1. The timed model refines the asynchronous model</a></li><li><a href="#r2">R2. Agreement in the timed model</a></li></ul></li><li><a href="#paper">The claims and the paper</a></li><li><a href="#appendix">Appendix: names in the Lean files</a></li></ul></nav>
+
+<h2 id="plan">The theorem and the plan of the proof</h2>
+
+<div class="stmt"><div class="stmt-label">Theorem<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-1" title="agreementThm, Spec/Proofs.lean:334">lean:1</a>]</span><span class="src-ref">[<a class="src-row" href="#src-2" title="asyncAgreementThm, Async/Proofs.lean:140">lean:2</a>]</span><span class="src-ref">[<a class="src-row" href="#src-3" title="timedAgreementThm, PartialSync/Refinement.lean:273">lean:3</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var>, <var>q</var> ∈ CP :</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ≠ nil</span> <span class="mpart">∧ <span class="k-state"><var>decision</var><sub><var>q</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = <span class="k-state"><var>decision</var><sub><var>q</var></sub></span>)</span></span></div>
+<p>In each <a class="term" href="protocol-and-model.html#def-execution">execution</a> of the <a class="term" href="protocol-and-model.html#def-untimed-model">untimed model</a>, of the <a class="term" href="protocol-and-model.html#def-asynchronous-model">asynchronous model</a>, and of the timed model, no two correct processes decide different values.</p></div></div>
+
+<p class="spec">Each Lean theorem has the premise that the state is reachable, in place of <span class="m"><span class="op">□</span></span>. The three references are the theorems for the untimed model, for the asynchronous model, and for the timed model.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>A faulty process can send any well-formed message with its own name as the sender. A set of <span class="m"><var>n</var> − <var>f</var></span> processes and a set of <span class="m">2<var>f</var> + 1</span> processes have a correct process in common. <a class="back" href="protocol-and-model.html#faults" aria-label="Go to the definition">↩</a></li><li>Four rules set the valid pair of a process to <span class="m">(<var>r</var>, <var>v</var>)</span> when it has <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>. <a class="back" href="protocol-and-model.html#valid" aria-label="Go to the definition">↩</a></li><li>The untimed model has no clock and no received messages, and each rule reads all the messages that were sent. The asynchronous model adds the state of each precommit timer. <a class="back" href="protocol-and-model.html#models" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<p>The proof has three parts, one for each model:</p>
+<ol>
+<li><a class="sr" href="#partA">Part A</a> proves agreement and validity for the untimed model, with the claims <a class="sr" href="#a1">A1</a>, <a class="sr" href="#a2">A2</a>, <a class="sr" href="#a3">A3</a>, <a class="sr" href="#a4">A4</a>, <a class="sr" href="#a5">A5</a>, <a class="sr" href="#a6">A6</a>, and <a class="sr" href="#a7">A7</a>. The main argument is in this part.</li>
+<li><a class="sr" href="#partB">Part B</a> proves agreement for the asynchronous model, with claim <a class="sr" href="#a8">A8</a>. Each case of its proof uses a case of a proof in <a class="sr" href="#partA">Part A</a>.</li>
+<li><a class="sr" href="#partC">Part C</a> shows with claim <a class="sr" href="#r1">R1</a> that the timed model <a class="term" href="protocol-and-model.html#def-refines">refines</a> the asynchronous model. Claim <a class="sr" href="#r2">R2</a> then gives agreement for the timed model.</li>
+</ol>
+
+<figure id="fig-agreement_claims"><div class="fig-scroll"><svg class="dg" viewBox="0 0 1282 298" width="1282" height="298" role="img" aria-label="The claims of the agreement proof. A2 and A3 use A1. A4 uses A1, A2, and A3. A5 uses A2, A3, and A4. A6 uses A1, A2, A3, and A4. A8 uses A1, A4, and A6. R2 uses R1 and A8, and it gives agreement in the timed model."><rect x="16.0" y="64.0" width="150" height="62" class="box s-fg" rx="6"/><text x="26.0" y="83.0" class="bold">A1</text><text x="156.0" y="82.0" text-anchor="end" class="small muted">Part A</text><text x="26.0" y="101.0" class="small">six facts about</text><text x="26.0" y="117.0" class="small">correct processes</text><rect x="236.0" y="64.0" width="150" height="62" class="box s-fg" rx="6"/><text x="246.0" y="83.0" class="bold">A2</text><text x="376.0" y="82.0" text-anchor="end" class="small muted">Part A</text><text x="246.0" y="101.0" class="small">counts of</text><text x="246.0" y="117.0" class="small">precommits</text><rect x="236.0" y="152.0" width="150" height="62" class="box s-fg" rx="6"/><text x="246.0" y="171.0" class="bold">A3</text><text x="376.0" y="170.0" text-anchor="end" class="small muted">Part A</text><text x="246.0" y="189.0" class="small">no conflict while</text><text x="246.0" y="205.0" class="small">a value can commit</text><rect x="456.0" y="108.0" width="150" height="62" class="box s-fg" rx="6"/><text x="466.0" y="127.0" class="bold">A4</text><text x="596.0" y="126.0" text-anchor="end" class="small muted">Part A</text><text x="466.0" y="145.0" class="small">the escape bound</text><text x="466.0" y="161.0" class="small">is an invariant</text><rect x="676.0" y="152.0" width="150" height="62" class="box s-fg" rx="6"/><text x="686.0" y="171.0" class="bold">A5</text><text x="816.0" y="170.0" text-anchor="end" class="small muted">Part A</text><text x="686.0" y="189.0" class="small">no conflicting</text><text x="686.0" y="205.0" class="small">precommits</text><rect x="676.0" y="64.0" width="150" height="62" class="box s-fg" rx="6"/><text x="686.0" y="83.0" class="bold">A6</text><text x="816.0" y="82.0" text-anchor="end" class="small muted">Part A</text><text x="686.0" y="101.0" class="small">agreement in the</text><text x="686.0" y="117.0" class="small">untimed model</text><rect x="896.0" y="108.0" width="150" height="62" class="box s-fg" rx="6"/><text x="906.0" y="127.0" class="bold">A8</text><text x="1036.0" y="126.0" text-anchor="end" class="small muted">Part B</text><text x="906.0" y="145.0" class="small">agreement in the</text><text x="906.0" y="161.0" class="small">asynchronous model</text><rect x="16.0" y="152.0" width="150" height="62" class="box s-fg" rx="6"/><text x="26.0" y="171.0" class="bold">R1</text><text x="156.0" y="170.0" text-anchor="end" class="small muted">Part C</text><text x="26.0" y="189.0" class="small">timed model refines</text><text x="26.0" y="205.0" class="small">asynchronous model</text><rect x="1116.0" y="108.0" width="150" height="62" class="box s-goal" rx="6"/><text x="1126.0" y="127.0" class="bold t-goal">R2</text><text x="1256.0" y="126.0" text-anchor="end" class="small muted">Part C</text><text x="1126.0" y="145.0" class="small">agreement in the</text><text x="1126.0" y="161.0" class="small">timed model</text><path d="M167.0,103.4 H181.0 V95.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,111.8 H189.0 V183.0 H234.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,78.2 H197.0 V10 H397.0 V127.0 H454.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,107.0 H405.0 V139.0 H454.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,171.0 H413.0 V151.0 H454.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,83.0 H421.0 V20 H613.0 V171.0 H674.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,183.0 H429.0 V224 H621.0 V195.0 H674.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M607.0,139.0 H629.0 V183.0 H674.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,86.6 H205.0 V30 H637.0 V79.25 H674.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,95.0 H437.0 V40 H645.0 V89.75 H674.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M387.0,195.0 H445.0 V234 H653.0 V110.75 H674.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M607.0,127.0 H661.0 V100.25 H674.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,95.0 H213.0 V50 H853.0 V127.0 H894.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M607.0,151.0 H669.0 V244 H861.0 V151.0 H894.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M827.0,95.0 H869.0 V139.0 H894.0" class="msgline s-fg" marker-end="url(#ah-fg)"/><path d="M167.0,183.0 H221.0 V254 H1077.0 V145.0 H1114.0" class="msgline s-goal" marker-end="url(#ah-goal)"/><path d="M1047.0,139.0 H1085.0 V133.0 H1114.0" class="msgline s-goal" marker-end="url(#ah-goal)"/><line x1="20" y1="284" x2="42" y2="284" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="48" y="288" class="small">the claim at the head of the arrow uses the other claim</text></svg></div><figcaption><b>Figure 1.</b> This figure shows the claims of the agreement proof. An arrow goes from a claim to each claim whose proof uses it. Claim <a class="sr" href="#a7">A7</a> is about validity, and it uses no other claim, so the figure does not show it.</figcaption></figure>
+
+<h3 id="terms">Invariants</h3>
+
+<p>A state is <dfn id="def-reachable">reachable</dfn> if it is the state at the end of a finite sequence of steps from an initial state. An <dfn id="def-invariant">invariant</dfn> is a property of states that is true in each reachable state. An <dfn id="def-inductive-invariant">inductive invariant</dfn> is a property with two conditions. It is true in each initial state, and each step keeps it: if it is true before a step, then it is true after the step. By induction on the number of steps, an inductive invariant is an invariant.</p>
+
+<p>Some invariants are <label class="tip"><input type="checkbox" class="tip-box">not inductive alone<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">For example, the proof of <a class="sr" href="#a4">A4</a> uses <a class="sr" href="#a1">A1</a> and <a class="sr" href="#a3">A3</a> in the state before the step.</span></label>. A step can keep such a property only because other properties are also true before the step. Thus the proof of a claim below can use the earlier claims, in the state before the step.</p>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>Agreement needs no clock, no timers, and no fairness. Thus the main argument is in the <a class="term" href="protocol-and-model.html#def-untimed-model">untimed model</a>, and it covers <a class="term" href="protocol-and-model.html#def-execution">executions</a> in which a message can wait for an unknown time.</li><li>The <a class="term" href="protocol-and-model.html#def-asynchronous-model">asynchronous model</a> does not refine the untimed model, because it splits two rules of the untimed model. The <a class="term" href="protocol-and-model.html#def-wait-rule">wait rule</a> becomes a rule of its own, and the <a class="term" href="protocol-and-model.html#def-precommit-timeout-rule">precommit-timeout rule</a> becomes two rules. Thus <a class="sr" href="#partB">Part B</a> repeats the induction of <a class="sr" href="#partA">Part A</a>, but each of its cases uses a case of <a class="sr" href="#partA">Part A</a>.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="partA">Part A. Agreement and validity in the untimed model</h2>
+
+<p>The claims of this part are about the <a class="term" href="protocol-and-model.html#def-untimed-model">untimed model</a>. A formula in a claim is true for all values of the variables that no <span class="m">∀</span> or <span class="m">∃</span> binds. In the untimed model, each rule reads all the messages that were sent. Thus in this document, <span class="m">senders(<var>r</var>, <var>x</var>)</span> without a set of messages is <span class="m"><var>senders</var><sub><var>S</var></sub>(<var>r</var>, <var>x</var>)</span> for the set <span class="m"><var>S</var></span> of all the messages that were sent.</p>
+
+<h3 id="a1">A1. Six facts about correct processes</h3>
+
+<p>The later proofs use six facts about the precommits, the valid pairs, and the decisions of the correct processes.</p>
+
+<div class="stmt"><div class="stmt-label">Claim</div><div class="stmt-body"><div class="mb"><span class="mb-label">(a)</span><span class="mbody"><span class="mpart"><var>c</var> ∈ CP</span> <span class="mpart">⇒</span> <span class="mpart"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.round ≥ −1</span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-4" title="LocalTypeOK, Spec/Inv.lean:68">lean:4</a>]</span></span></div>
+<p>The valid round of a correct process is −1 or a round.</p>
+<div class="stmt-and">and</div><div class="mb"><span class="mb-label">(b)</span><span class="mbody"><span class="mpart"><var>c</var> ∈ CP</span> <span class="mpart">∧</span> <span class="mpart"><var>c</var> ∈ senders(<var>r</var>, <var>x</var>)</span> <span class="mpart">⇒</span> <span class="mpart"><var>r</var> ≤ <span class="k-state"><var>round</var><sub><var>c</var></sub></span></span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-5" title="CorrectPrecommitRound, Spec/Inv.lean:72">lean:5</a>]</span></span></div>
+<p>A correct process precommits only in its round or in a lower round.</p>
+<div class="stmt-and">and</div><div class="mb"><span class="mb-label">(c)</span><span class="mbody"><span class="mpart"><var>c</var> ∈ CP</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-state"><var>step</var><sub><var>c</var></sub></span> = <span class="math-word">propose</span></span> <span class="mpart">⇒</span> <span class="mpart"><var>c</var> ∉ senders(<span class="k-state"><var>round</var><sub><var>c</var></sub></span>, <var>x</var>)</span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-6" title="ProposeStepFresh, Spec/Inv.lean:76">lean:6</a>]</span></span></div>
+<p>A correct process in the <span class="m"><span class="math-word">propose</span></span> step did not precommit in its round.</p>
+<div class="stmt-and">and</div><div class="mb"><span class="mb-label">(d)</span><span class="mbody"><span class="mpart"><var>c</var> ∈ CP</span> <span class="mpart">∧</span> <span class="mpart"><var>c</var> ∈ senders(<var>r</var>, <var>x</var>)</span> <span class="mpart">∧</span> <span class="mpart"><var>c</var> ∈ senders(<var>r</var>, <var>x</var>′)</span> <span class="mpart">⇒</span> <span class="mpart"><var>x</var> = <var>x</var>′</span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-7" title="VoteUnique, Spec/Inv.lean:80">lean:7</a>]</span></span></div>
+<p>A correct process sends at most one precommit in each round.</p>
+<div class="stmt-and">and</div><div class="mb"><span class="mb-label">(e)</span><span class="mbody"><span class="mpart"><var>c</var> ∈ CP</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.round ≠ −1</span> <span class="mpart">⇒</span> <span class="mpart"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.value ≠ nil</span> <span class="mpart">∧</span> <span class="mpart">|senders(<span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.round, <span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.value)| ≥ 2<var>f</var> + 1</span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-8" title="ValidHasQuorum, Spec/Inv.lean:86">lean:8</a>]</span></span></div>
+<p>Assume that a correct process has a valid round other than −1. Then its valid value is not nil, and it has <span class="m">2<var>f</var> + 1</span> precommits in the valid round.</p>
+<div class="stmt-and">and</div><div class="mb"><span class="mb-label">(f)</span><span class="mbody"><span class="mpart"><var>c</var> ∈ CP</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>c</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart">∃ <var>r</var> :</span> <span class="mpart">|senders(<var>r</var>, <span class="k-state"><var>decision</var><sub><var>c</var></sub></span>)| ≥ <var>n</var> − <var>f</var></span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-9" title="DecisionHasQuorum, Spec/Inv.lean:91">lean:9</a>]</span></span></div>
+<p>A value that a correct process decides has <span class="m"><var>n</var> − <var>f</var></span> precommits in some round.</p></div></div>
+
+<p class="spec">The six facts are the fields of one Lean structure <span class="src-ref">[<a class="src-row" href="#src-10" title="Helpers, Spec/Inv.lean:95">lean:10</a>]</span>. One induction on the steps proves them together <span class="src-ref">[<a class="src-row" href="#src-11" title="helpersInv, Spec/Helpers.lean:291">lean:11</a>]</span>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>A correct process precommits only in the <span class="m"><span class="math-word">propose</span></span> step of its round. The <a class="term" href="protocol-and-model.html#def-fresh-proposal-rule">fresh-proposal rule</a>, the <a class="term" href="protocol-and-model.html#def-re-proposal-rule">re-proposal rule</a>, and the <a class="term" href="protocol-and-model.html#def-propose-timeout-rule">propose-timeout rule</a> send the precommit, and each sets <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span></span> to <span class="m"><span class="math-word">precommit</span></span>. <a class="back" href="protocol-and-model.html#pseudocode" aria-label="Go to the definition">↩</a></li><li>Only the <a class="term" href="protocol-and-model.html#def-precommit-timeout-rule">precommit-timeout rule</a> changes the round. For a round <span class="m"><var>r</var> ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>, it sets the round to <span class="m"><var>r</var> + 1</span> and <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span></span> to <span class="m"><span class="math-word">propose</span></span>. <a class="back" href="protocol-and-model.html#pseudocode" aria-label="Go to the definition">↩</a></li><li>Each rule that sets the valid pair to <span class="m">(<var>r</var>, <var>v</var>)</span> needs <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>. <a class="back" href="protocol-and-model.html#valid" aria-label="Go to the definition">↩</a></li><li>The <a class="term" href="protocol-and-model.html#def-decision-rule">decision rule</a> needs <span class="m"><var>n</var> − <var>f</var></span> precommits for its value in one round. <a class="back" href="protocol-and-model.html#pseudocode" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof is by induction on the steps. Facts (a), (b), (c), and (d) follow from the order of the precommits of a process. Facts (e) and (f) follow from the conditions of the rules that write a valid pair or a decision.</p>
+<div class="step" id="a1-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">The six facts are true in each initial state.</div><div class="pf"><span class="pf-label">Proof:</span> At the start, no message was sent, each valid pair is <span class="m">(−1, nil)</span>, and no process decided.</div>
+</div></div>
+<div class="step" id="a1-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">Each step keeps (a), (b), (c), and (d).</div><div class="pf"><span class="pf-label">Proof:</span> A correct process precommits only with a rule that needs <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span> = <span class="math-word">propose</span></span>, and the same rule sets <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span></span> to <span class="m"><span class="math-word">precommit</span></span>. Only the precommit-timeout rule changes the round. It makes the round higher and sets <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span></span> to <span class="m"><span class="math-word">propose</span></span>. By (b) before the step, the process then has no precommit in its new round. Thus a later precommit of the process is in a higher round. Each valid round that a rule writes is a round, so it is at least −1. A step of a faulty process adds no precommit of a correct process.</div>
+</div></div>
+<div class="step" id="a1-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">Each step keeps (e) and (f).</div><div class="pf"><span class="pf-label">Proof:</span> The <a class="term" href="protocol-and-model.html#def-proposal-rule">proposal rule</a>, the <a class="term" href="protocol-and-model.html#def-observation-rule">observation rule</a>, the re-proposal rule, and the precommit-timeout rule can write a valid pair <span class="m">(<var>r</var>, <var>v</var>)</span>. Each of them needs <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>. The decision rule needs <span class="m"><var>n</var> − <var>f</var></span> precommits for its value. No step removes a sent message, so these counts do not decrease.</div>
+</div></div>
+<div class="step" id="a1-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a1-1">1</a>, <a class="sr" href="#a1-2">2</a>, and <a class="sr" href="#a1-3">3</a>, the six facts together are an <a class="term" href="#def-inductive-invariant">inductive invariant</a>, and thus an <a class="term" href="#def-invariant">invariant</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>Fact (d) limits the precommits of a correct process in one round. A faulty process can precommit two values in one round, but at most <span class="m"><var>f</var></span> processes are faulty.</li><li>Fact (e) makes a valid pair evidence: each correct process with a valid round <span class="m"><var>b</var></span> knows that <span class="m">2<var>f</var> + 1</span> precommits for its valid value exist in round <span class="m"><var>b</var></span>.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="escape">The escape bound</h3>
+
+<p>The main <a class="term" href="#def-invariant">invariant</a> of the proof is about a non-nil value <span class="m"><var>v</var></span> that round <span class="m"><var>r</var></span> can still decide. It limits the correct processes that can precommit another value in a later round. Each definition below is a set of processes or a property of one state.</p>
+
+<ul class="defs">
+<li><span class="m"><var>others</var><sub><var>S</var></sub>(<var>r</var>, <var>v</var>) = {<var>c</var> ∈ CP : ∃ <var>x</var> ≠ <var>v</var> :   <var>c</var> ∈ <var>senders</var><sub><var>S</var></sub>(<var>r</var>, <var>x</var>)}</span> is the set of the correct processes that precommitted a payload other than <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>, in the set <span class="m"><var>S</var></span> of messages <span class="src-ref">[<a class="src-row" href="#src-12" title="OtherVoters, Spec/Inv.lean:20">lean:12</a>]</span>. The payload can be <span class="m">nil</span>.</li>
+<li>A non-nil value <span class="m"><var>v</var></span> <dfn id="def-can-commit">can commit</dfn> in round <span class="m"><var>r</var></span> for <span class="m"><var>S</var></span> if <span class="m">|<var>others</var><sub><var>S</var></sub>(<var>r</var>, <var>v</var>)| ≤ <var>f</var></span> <span class="src-ref">[<a class="src-row" href="#src-13" title="CanCommit, Spec/Inv.lean:25">lean:13</a>]</span>. The formulas write <span class="m"><var>canCommit</var><sub><var>S</var></sub>(<var>r</var>, <var>v</var>)</span>. Without <span class="m"><var>S</var></span>, the set is all the messages that were sent. No step removes a sent message, so a value that cannot commit in round <span class="m"><var>r</var></span> stays so.</li>
+<li><span class="m">below(<var>r</var>) = {<var>c</var> ∈ CP : <span class="k-state"><var>round</var><sub><var>c</var></sub></span> ≤ <var>r</var>}</span> is the set of the correct processes at or below round <span class="m"><var>r</var></span> <span class="src-ref">[<a class="src-row" href="#src-14" title="Below, Spec/Inv.lean:29">lean:14</a>]</span>.</li>
+<li><span class="m">escaped(<var>r</var>) = {<var>c</var> ∈ CP : <span class="k-state"><var>round</var><sub><var>c</var></sub></span> &gt; <var>r</var>   ∧   <span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.round &lt; <var>r</var>}</span> is the set of the correct processes above round <span class="m"><var>r</var></span> with a valid round below <span class="m"><var>r</var></span> <span class="src-ref">[<a class="src-row" href="#src-15" title="Escaped, Spec/Inv.lean:36">lean:15</a>]</span>.</li>
+<li><span class="m">otherAbove(<var>r</var>, <var>v</var>) = {<var>c</var> ∈ CP : ∃ <var>s</var> &gt; <var>r</var>, <var>w</var> ≠ <var>v</var> :   <var>c</var> ∈ senders(<var>s</var>, <var>w</var>)}</span> is the set of the correct processes that precommitted a non-nil value other than <span class="m"><var>v</var></span> in a round above <span class="m"><var>r</var></span> <span class="src-ref">[<a class="src-row" href="#src-16" title="OtherAbove, Spec/Inv.lean:41">lean:16</a>]</span>. A precommit for <span class="m">nil</span> does not count.</li>
+<li><span class="m">tainted(<var>r</var>, <var>v</var>) = escaped(<var>r</var>) ∪ otherAbove(<var>r</var>, <var>v</var>)</span> <span class="src-ref">[<a class="src-row" href="#src-17" title="Tainted, Spec/Inv.lean:45">lean:17</a>]</span>. A process in this set is <dfn id="def-tainted">tainted</dfn>.</li>
+</ul>
+
+<p>The <dfn id="def-escape-bound">escape bound</dfn> for a round <span class="m"><var>r</var></span> and a non-nil value <span class="m"><var>v</var></span> is a property of one state. It says that the tainted processes are few while <span class="m"><var>v</var></span> can commit in round <span class="m"><var>r</var></span>.</p>
+
+<div class="stmt"><div class="stmt-label">Definition:<span class="stmt-name">Escape bound.</span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-18" title="EscapeBound, Spec/Inv.lean:54">lean:18</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">canCommit(<var>r</var>, <var>v</var>)</span> <span class="mpart">⇒</span> <span class="mpart">tainted(<var>r</var>, <var>v</var>) = ∅</span> <span class="mpart">∨</span> <span class="mpart">|tainted(<var>r</var>, <var>v</var>) ∪ below(<var>r</var>)| ≤ <var>f</var></span></span></div>
+<p>Assume that <span class="m"><var>v</var></span> can commit in round <span class="m"><var>r</var></span>. Then no correct process is tainted, or at most <span class="m"><var>f</var></span> correct processes are tainted or at or below round <span class="m"><var>r</var></span>.</p></div></div>
+
+<p>A state satisfies the escape bound if it satisfies it for each round and each non-nil value <span class="src-ref">[<a class="src-row" href="#src-19" title="EscapeInv, Spec/Inv.lean:61">lean:19</a>]</span>. <a class="sr" href="#a4">A4</a> shows that each <a class="term" href="#def-reachable">reachable</a> state satisfies it.</p>
+
+<h3 id="a2">A2. Counts of precommits</h3>
+
+<p>Three counts connect the definitions above with the rules. Parts (a) and (c) are <a class="term" href="#def-invariant">invariants</a>. Part (b) is true for each set <span class="m"><var>S</var></span> of messages.</p>
+
+<div class="stmt"><div class="stmt-label">Claim</div><div class="stmt-body"><div class="mb"><span class="mb-label">(a)</span><span class="mbody"><span class="mpart">|senders(<var>r</var>, <var>v</var>)| ≥ <var>n</var> − <var>f</var></span> <span class="mpart">⇒</span> <span class="mpart">canCommit(<var>r</var>, <var>v</var>)</span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-20" title="largeImpliesCanCommit, Spec/Proofs.lean:56">lean:20</a>]</span></span></div>
+<p>A non-nil value with <span class="m"><var>n</var> − <var>f</var></span> precommits in round <span class="m"><var>r</var></span> <a class="term" href="#def-can-commit">can commit</a> in round <span class="m"><var>r</var></span>.</p>
+<div class="stmt-and">and</div><div class="mb"><span class="mb-label">(b)</span><span class="mbody"><span class="mpart"><var>canCommit</var><sub><var>S</var></sub>(<var>r</var>, <var>v</var>)</span> <span class="mpart">∧</span> <span class="mpart">|<var>senders</var><sub><var>S</var></sub>(<var>r</var>, ∗)| ≥ <var>n</var> − <var>f</var></span> <span class="mpart">⇒</span> <span class="mpart">|<var>senders</var><sub><var>S</var></sub>(<var>r</var>, <var>v</var>)| ≥ 2<var>f</var> + 1</span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-21" title="canCommitLearns, Spec/Proofs.lean:32">lean:21</a>]</span></span></div>
+<p>Assume that <span class="m"><var>v</var></span> can commit in round <span class="m"><var>r</var></span> for <span class="m"><var>S</var></span>, and that <span class="m"><var>S</var></span> has <span class="m"><var>n</var> − <var>f</var></span> precommits of round <span class="m"><var>r</var></span>. Then <span class="m"><var>S</var></span> has <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>.</p>
+<div class="stmt-and">and</div><div class="mb"><span class="mb-label">(c)</span><span class="mbody"><span class="mpart">|senders(<var>s</var>, ∗)| ≥ <var>n</var> − <var>f</var></span> <span class="mpart">∧</span> <span class="mpart"><var>s</var> &gt; <var>r</var></span> <span class="mpart">⇒</span> <span class="mpart">|below(<var>r</var>)| ≤ <var>f</var></span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-22" title="skipBelowBound, Spec/Proofs.lean:44">lean:22</a>]</span></span></div>
+<p>If a round <span class="m"><var>s</var></span> above <span class="m"><var>r</var></span> has <span class="m"><var>n</var> − <var>f</var></span> precommits, then at most <span class="m"><var>f</var></span> correct processes are at or below round <span class="m"><var>r</var></span>.</p></div></div>
+
+<p class="spec">The Lean lemma of part (a) has <a class="sr" href="#a1">A1</a> (d) as its premise, in place of the premise that the state is <a class="term" href="#def-reachable">reachable</a>. The Lean lemma of part (c) has <a class="sr" href="#a1">A1</a> (b).</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a1">A1</a> (b): a correct process precommits only in its round or in a lower round. <a class="sr" href="#a1">A1</a> (d): a correct process sends at most one precommit in each round. <a class="back" href="#a1" aria-label="Go to the definition">↩</a></li><li>Divide a set of <span class="m"><var>n</var> − <var>f</var></span> processes into two parts. If the second part has at most <span class="m"><var>f</var></span> correct processes, then the first part has at least <span class="m">2<var>f</var> + 1</span> processes. <a class="back" href="protocol-and-model.html#faults" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="a2-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">Part (a) is true in each reachable state.</div><div class="pf"><span class="pf-label">Proof:</span> The <span class="m"><var>n</var> − <var>f</var></span> senders of <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span> include at least <span class="m"><var>n</var> − <var>f</var> − |FP|</span> correct processes. By <a class="sr" href="#a1">A1</a> (d), none of them is in <span class="m">others(<var>r</var>, <var>v</var>)</span>. The correct processes are <span class="m"><var>n</var> − |FP|</span>, so at most <span class="m"><var>f</var></span> of them are in <span class="m">others(<var>r</var>, <var>v</var>)</span>.</div>
+</div></div>
+<div class="step" id="a2-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">Part (b) is true for each set <span class="m"><var>S</var></span> of messages.</div><div class="pf"><span class="pf-label">Proof:</span> Divide the senders of the precommits of round <span class="m"><var>r</var></span> in <span class="m"><var>S</var></span> into the senders of <span class="m"><var>v</var></span> and the other senders. The other senders have at most <span class="m"><var>f</var></span> correct processes, because <span class="m"><var>v</var></span> can commit for <span class="m"><var>S</var></span>. By fact 4 of <a class="sr" href="protocol-and-model.html">the model document</a>, the senders of <span class="m"><var>v</var></span> are at least <span class="m">2<var>f</var> + 1</span>.</div>
+</div></div>
+<div class="step" id="a2-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">Part (c) is true in each reachable state.</div><div class="pf"><span class="pf-label">Proof:</span> The <span class="m"><var>n</var> − <var>f</var></span> senders of round <span class="m"><var>s</var></span> include at least <span class="m"><var>n</var> − <var>f</var> − |FP|</span> correct processes. By <a class="sr" href="#a1">A1</a> (b), the round of each of them is at least <span class="m"><var>s</var></span>, which is above <span class="m"><var>r</var></span>. Thus none of them is in <span class="m">below(<var>r</var>)</span>, and the count of <a class="sr" href="#a2-1">1</a> gives <span class="m">|below(<var>r</var>)| ≤ <var>f</var></span>.</div>
+</div></div>
+<div class="step" id="a2-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a2-1">1</a>, <a class="sr" href="#a2-2">2</a>, and <a class="sr" href="#a2-3">3</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>Part (b) is the reason for <span class="m"><var>n</var> &gt; 5<var>f</var></span>. The other senders are at most <span class="m"><var>f</var></span> correct and <span class="m"><var>f</var></span> faulty processes. Then <span class="m"><var>n</var> − <var>f</var> − 2<var>f</var> ≥ 2<var>f</var> + 1</span> needs <span class="m"><var>n</var> ≥ 5<var>f</var> + 1</span>.</li><li>Part (c) is the main fact about a round skip. A process that skips round <span class="m"><var>r</var></span> has <span class="m"><var>n</var> − <var>f</var></span> precommits of a higher round, and each correct sender of these precommits is above round <span class="m"><var>r</var></span>.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="a3">A3. No conflict while a value can commit</h3>
+
+<p>This claim gives the consequences of the <a class="term" href="#def-escape-bound">escape bound</a> in one state. It is true in each state that satisfies <a class="sr" href="#a1">A1</a> and the escape bound.</p>
+
+<div class="stmt"><div class="stmt-label">Claim</div><div class="stmt-body"><div class="mb"><span class="mb-label">(a)</span><span class="mbody"><span class="mpart">canCommit(<var>r</var>, <var>v</var>)</span> <span class="mpart">∧</span> <span class="mpart"><var>s</var> ≥ <var>r</var></span> <span class="mpart">∧</span> <span class="mpart"><var>w</var> ≠ <var>v</var></span> <span class="mpart">⇒</span> <span class="mpart">|senders(<var>s</var>, <var>w</var>)| &lt; 2<var>f</var> + 1</span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-23" title="noSmallConflict, Spec/Proofs.lean:82">lean:23</a>]</span></span></div>
+<p>If <span class="m"><var>v</var></span> <a class="term" href="#def-can-commit">can commit</a> in round <span class="m"><var>r</var></span>, then no other non-nil value has <span class="m">2<var>f</var> + 1</span> precommits in round <span class="m"><var>r</var></span> or in a later round.</p>
+<div class="stmt-and">and</div><div class="mb"><span class="mb-label">(b)</span><span class="mbody"><span class="mpart">canCommit(<var>r</var>, <var>v</var>)</span> <span class="mpart">∧</span> <span class="mpart"><var>c</var> ∈ CP</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.round ≥ <var>r</var></span> <span class="mpart">∧</span> <span class="mpart"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.value = <var>w</var></span> <span class="mpart">⇒</span> <span class="mpart"><var>w</var> = <var>v</var></span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-24" title="validConflict, Spec/Proofs.lean:128">lean:24</a>]</span></span></div>
+<p>Assume that <span class="m"><var>v</var></span> can commit in round <span class="m"><var>r</var></span>. Then no correct process has a valid pair with another non-nil value and a valid round of <span class="m"><var>r</var></span> or more.</p></div></div>
+
+<p class="spec">The Lean lemma of part (a) has the escape bound as its premise. The Lean lemma of part (b) has <a class="sr" href="#a1">A1</a> and the escape bound as its premises.</p>
+
+<div class="paper"><p>Part (b) is the statement of Lemma 2 of the paper. The premise of the paper is that <span class="m"><var>n</var> − <var>f</var></span> processes precommit <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>, and this premise gives <span class="m">canCommit(<var>r</var>, <var>v</var>)</span>.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a1">A1</a> (e): assume that a correct process has a valid round other than −1. Then its valid value is not nil, and it has <span class="m">2<var>f</var> + 1</span> precommits in the valid round. <a class="back" href="#a1" aria-label="Go to the definition">↩</a></li><li>A set of <span class="m">2<var>f</var> + 1</span> processes has at least <span class="m"><var>f</var> + 1</span> correct processes. <a class="back" href="protocol-and-model.html#faults" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><details class="step" id="a3-1" open><summary><span class="step-num">1.</span><span class="step-claim"><span class="kw">Assume</span> <span class="hyp" id="a3-H1"><span class="hyp-name">H1:</span> <span class="m">canCommit(<var>r</var>, <var>v</var>)</span>, <span class="m"><var>s</var> ≥ <var>r</var></span>, and <span class="m"><var>w</var></span> is a non-nil value with <span class="m"><var>w</var> ≠ <var>v</var></span>.</span> Prove that at most <span class="m"><var>f</var></span> correct processes precommitted <span class="m"><var>w</var></span> in round <span class="m"><var>s</var></span>.</span></summary><div class="step-sub"><div class="step" id="a3-1-1"><span class="step-num">1.1.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><var>s</var> = <var>r</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> Each correct process that precommitted <span class="m"><var>w</var></span> in round <span class="m"><var>r</var></span> is in <span class="m">others(<var>r</var>, <var>v</var>)</span>. By <a class="sr" href="#a3-H1">H1</a>, this set has at most <span class="m"><var>f</var></span> members.</div>
+</div></div>
+<div class="step" id="a3-1-2"><span class="step-num">1.2.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><var>s</var> &gt; <var>r</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> Each correct process that precommitted <span class="m"><var>w</var></span> in round <span class="m"><var>s</var></span> is in <span class="m">otherAbove(<var>r</var>, <var>v</var>)</span>, so it is <a class="term" href="#def-tainted">tainted</a>. By <a class="sr" href="#a3-H1">H1</a> and the escape bound, no process is tainted, or <span class="m">|tainted(<var>r</var>, <var>v</var>) ∪ below(<var>r</var>)| ≤ <var>f</var></span>. Thus at most <span class="m"><var>f</var></span> correct processes are tainted.</div>
+</div></div>
+<div class="step" id="a3-1-3"><span class="step-num">1.3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a3-1-1">1.1</a> and <a class="sr" href="#a3-1-2">1.2</a>, because <span class="m"><var>s</var> ≥ <var>r</var></span> by <a class="sr" href="#a3-H1">H1</a>.</div>
+</div></div>
+</div></details>
+<div class="step" id="a3-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">Part (a) is true.</div><div class="pf"><span class="pf-label">Proof:</span> Assume that <span class="m">canCommit(<var>r</var>, <var>v</var>)</span> is true, and that a non-nil value <span class="m"><var>w</var> ≠ <var>v</var></span> has <span class="m">2<var>f</var> + 1</span> precommits in a round <span class="m"><var>s</var> ≥ <var>r</var></span>. By fact 2 of <a class="sr" href="protocol-and-model.html">the model document</a>, at least <span class="m"><var>f</var> + 1</span> of their senders are correct. This contradicts <a class="sr" href="#a3-1">1</a>.</div>
+</div></div>
+<div class="step" id="a3-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">Part (b) is true.</div><div class="pf"><span class="pf-label">Proof:</span> Because <span class="m"><var>r</var> ≥ 0</span>, the valid round of <span class="m"><var>c</var></span> is not −1. By <a class="sr" href="#a1">A1</a> (e), its valid value <span class="m"><var>w</var></span> has <span class="m">2<var>f</var> + 1</span> precommits in the valid round, which is <span class="m"><var>r</var></span> or a later round. By <a class="sr" href="#a3-2">2</a>, <span class="m"><var>w</var> = <var>v</var></span>.</div>
+</div></div>
+<div class="step" id="a3-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a3-2">2</a> and <a class="sr" href="#a3-3">3</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The precommits of round <span class="m"><var>r</var></span> and the precommits above round <span class="m"><var>r</var></span> need two different arguments. In round <span class="m"><var>r</var></span>, the bound on <span class="m">others(<var>r</var>, <var>v</var>)</span> limits the precommits for <span class="m"><var>w</var></span>. In a later round, a correct process can precommit again, so the proof needs the escape bound to limit the tainted processes.</li><li>Part (b) says that a valid pair with a round of <span class="m"><var>r</var></span> or more holds <span class="m"><var>v</var></span> while <span class="m"><var>v</var></span> can commit in round <span class="m"><var>r</var></span>.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="a4">A4. The escape bound is an invariant</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-25" title="escapeInvThm, Spec/Proofs.lean:327">lean:25</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">∀ <var>r</var> ∈ ℕ, <var>v</var> ∈ <var>V</var> :</span> <span class="mpart">canCommit(<var>r</var>, <var>v</var>)</span> <span class="mpart">⇒</span> <span class="mpart">tainted(<var>r</var>, <var>v</var>) = ∅</span> <span class="mpart">∨</span> <span class="mpart">|tainted(<var>r</var>, <var>v</var>) ∪ below(<var>r</var>)| ≤ <var>f</var></span></span></div>
+<p>Each <a class="term" href="#def-reachable">reachable</a> state satisfies the <a class="term" href="#def-escape-bound">escape bound</a> for each round and each non-nil value.</p></div></div>
+
+<p class="spec">The case lemmas of the step are at <span class="src-ref">[<a class="src-row" href="#src-26" title="escapeStep, Spec/Proofs.lean:224">lean:26</a>]</span> and <span class="src-ref">[<a class="src-row" href="#src-27" title="timeoutAtEscape, Spec/Proofs.lean:166">lean:27</a>]</span>. The Lean files also prove that the valid round of a correct process is at most its round <span class="src-ref">[<a class="src-row" href="#src-28" title="validBoundedThm, Spec/SafetyProofs.lean:96">lean:28</a>]</span>. The proof of agreement does not use this fact.</p>
+
+<div class="paper"><p>The paper proves Lemma 2 by induction on the highest round that a correct process entered, with two base cases. The machine-checked proof replaces this induction with the escape bound, an <a class="term" href="#def-invariant">invariant</a> of one state. Each case of its proof is then one step of the model. The proof of the paper also uses that the valid round of a correct process is at most its round.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a1">A1</a>: the six facts about correct processes are invariants. <a class="back" href="#a1" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#a2">A2</a> (b): assume that <span class="m"><var>v</var></span> <a class="term" href="#def-can-commit">can commit</a> in round <span class="m"><var>r</var></span> for <span class="m"><var>S</var></span>, and that <span class="m"><var>S</var></span> has <span class="m"><var>n</var> − <var>f</var></span> precommits of round <span class="m"><var>r</var></span>. Then <span class="m"><var>S</var></span> has <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>. <a class="sr" href="#a2">A2</a> (c): if a round <span class="m"><var>s</var></span> above <span class="m"><var>r</var></span> has <span class="m"><var>n</var> − <var>f</var></span> precommits, then at most <span class="m"><var>f</var></span> correct processes are at or below round <span class="m"><var>r</var></span>. <a class="back" href="#a2" aria-label="Go to the definition">↩</a></li><li>The <a class="term" href="protocol-and-model.html#def-precommit-timeout-rule">precommit-timeout rule</a> for the timer of round <span class="m"><var>s</var></span> needs <span class="m"><var>n</var> − <var>f</var></span> precommits of round <span class="m"><var>s</var></span>, and <span class="m"><var>s</var> ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>. If round <span class="m"><var>s</var></span> has <span class="m">2<var>f</var> + 1</span> precommits for a value and <span class="m"><var>s</var> &gt; <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round</span>, then the rule sets the valid round to <span class="m"><var>s</var></span> (<a class="pl" href="protocol-and-model.html#L48">lines 48 and 49</a>). Then it moves the process to round <span class="m"><var>s</var> + 1</span>. <a class="back" href="protocol-and-model.html#pseudocode" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof is by induction on the steps. A step can break the escape bound only if it makes a process <a class="term" href="#def-tainted">tainted</a>. A correct process that precommits another value above round <span class="m"><var>r</var></span> is already escaped, by <a class="sr" href="#a3">A3</a>. A process that leaves round <span class="m"><var>r</var></span> through the timer of round <span class="m"><var>r</var></span> gets the valid round <span class="m"><var>r</var></span>, by <a class="sr" href="#a2">A2</a> (b). Thus only a round skip makes a process escaped, and after a skip <a class="sr" href="#a2">A2</a> (c) limits the processes at or below round <span class="m"><var>r</var></span>.</p>
+<div class="step" id="a4-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">The escape bound is true in each initial state.</div><div class="pf"><span class="pf-label">Proof:</span> At the start, the round of each process is 0, so no process is above a round <span class="m"><var>r</var></span>. Also, no message was sent. Thus no process is tainted.</div>
+</div></div>
+<div class="step" id="a4-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to assume <span class="hyp" id="a4-H1"><span class="hyp-name">H1:</span> <a class="sr" href="#a1">A1</a> and the escape bound are true in a state <span class="m"><var>σ</var></span>,</span> <span class="hyp" id="a4-H2"><span class="hyp-name">H2:</span> a step goes from <span class="m"><var>σ</var></span> to a state <span class="m"><var>σ</var>′</span>, and</span> <span class="hyp" id="a4-H3"><span class="hyp-name">H3:</span> <span class="m">canCommit(<var>r</var>, <var>v</var>)</span> is true in <span class="m"><var>σ</var>′</span>,</span> and to prove the escape bound for <span class="m"><var>r</var></span> and <span class="m"><var>v</var></span> in <span class="m"><var>σ</var>′</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a4-1">1</a> and induction on the steps, because <a class="sr" href="#a1">A1</a> is an invariant. If <span class="m">canCommit(<var>r</var>, <var>v</var>)</span> is false, then the escape bound for <span class="m"><var>r</var></span> and <span class="m"><var>v</var></span> is true.</div>
+</div></div>
+<div class="step" id="a4-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="m">canCommit(<var>r</var>, <var>v</var>)</span> is true in <span class="m"><var>σ</var></span>, and each process of <span class="m">below(<var>r</var>)</span> in <span class="m"><var>σ</var>′</span> is in <span class="m">below(<var>r</var>)</span> in <span class="m"><var>σ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> No step removes a sent message, so <span class="m">others(<var>r</var>, <var>v</var>)</span> in <span class="m"><var>σ</var></span> is a subset of <span class="m">others(<var>r</var>, <var>v</var>)</span> in <span class="m"><var>σ</var>′</span>. With <a class="sr" href="#a4-H3">H3</a>, this gives the first part. No step makes a round lower, which gives the second part.</div>
+</div></div>
+<div class="step" id="a4-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim">If each tainted process of <span class="m"><var>σ</var>′</span> is tainted in <span class="m"><var>σ</var></span>, then the escape bound for <span class="m"><var>r</var></span> and <span class="m"><var>v</var></span> is true in <span class="m"><var>σ</var>′</span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a4-H1">H1</a> and <a class="sr" href="#a4-3">3</a>, the escape bound for <span class="m"><var>r</var></span> and <span class="m"><var>v</var></span> is true in <span class="m"><var>σ</var></span>. By the assumption of this step and by <a class="sr" href="#a4-3">3</a>, the two sets of <span class="m"><var>σ</var>′</span> are subsets of the same sets of <span class="m"><var>σ</var></span>. Subsets keep each of the two cases of the escape bound.</div>
+</div></div>
+<div class="step" id="a4-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim">A step that is not a step of the precommit-timeout rule makes no process escaped.</div><div class="pf"><span class="pf-label">Proof:</span> Such a step does not change a round. The <a class="term" href="protocol-and-model.html#def-proposal-rule">proposal rule</a>, the <a class="term" href="protocol-and-model.html#def-observation-rule">observation rule</a>, and the <a class="term" href="protocol-and-model.html#def-re-proposal-rule">re-proposal rule</a> can write a valid pair. Each of them writes a valid round at or above the old valid round. Thus a process that is escaped after the step was escaped before it.</div>
+</div></div>
+<details class="step" id="a4-6" open><summary><span class="step-num">6.</span><span class="step-claim">A step of the <a class="term" href="protocol-and-model.html#def-fresh-proposal-rule">fresh-proposal rule</a> or of the re-proposal rule makes no process tainted.</span></summary><div class="step-sub"><div class="step" id="a4-6-1"><span class="step-num">6.1.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to assume <span class="hyp" id="a4-H4"><span class="hyp-name">H4:</span> the step sends <span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <span class="k-state"><var>round</var><sub><var>c</var></sub></span>, <var>w</var>⟩</span> from a correct process <span class="m"><var>c</var></span>, with <span class="m"><var>w</var> ≠ <var>v</var></span> and <span class="m"><span class="k-state"><var>round</var><sub><var>c</var></sub></span> &gt; <var>r</var></span>,</span> and to prove that <span class="m"><var>c</var></span> is escaped in <span class="m"><var>σ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a4-5">5</a>, the step makes no process escaped. The step sends one precommit. Only a precommit of a correct process for another non-nil value, in a round above <span class="m"><var>r</var></span>, can make the process tainted.</div>
+</div></div>
+<div class="step" id="a4-6-2"><span class="step-num">6.2.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: the fresh-proposal rule.</div><div class="pf"><span class="pf-label">Proof:</span> The rule precommits <span class="m"><var>w</var></span> only if <span class="m"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.round = −1</span> or <span class="m"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.value = <var>w</var></span> (<a class="pl" href="protocol-and-model.html#L19">line 19</a>). If <span class="m"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.round ≥ <var>r</var></span>, then the valid round is not −1, so <span class="m"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.value = <var>w</var></span>. By <a class="sr" href="#a4-3">3</a>, <a class="sr" href="#a4-H1">H1</a>, and <a class="sr" href="#a3">A3</a> (b), <span class="m"><var>w</var> = <var>v</var></span>, which contradicts <a class="sr" href="#a4-H4">H4</a>. Thus <span class="m"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.round &lt; <var>r</var></span>, and <span class="m"><var>c</var></span> is escaped by <a class="sr" href="#a4-H4">H4</a>.</div>
+</div></div>
+<div class="step" id="a4-6-3"><span class="step-num">6.3.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: the re-proposal rule with the valid round <span class="m"><var>vr</var></span> of the proposal.</div><div class="pf"><span class="pf-label">Proof:</span> The rule needs <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>w</var></span> in round <span class="m"><var>vr</var></span>. If <span class="m"><var>vr</var> ≥ <var>r</var></span>, then <a class="sr" href="#a4-3">3</a>, <a class="sr" href="#a4-H1">H1</a>, and <a class="sr" href="#a3">A3</a> (a) contradict this, so <span class="m"><var>vr</var> &lt; <var>r</var></span>. The rule precommits <span class="m"><var>w</var></span> only if <span class="m"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.round ≤ <var>vr</var></span> or <span class="m"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.value = <var>w</var></span> (<a class="pl" href="protocol-and-model.html#L25">line 25</a>). In the first case, <span class="m"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.round &lt; <var>r</var></span>. In the second case, <a class="sr" href="#a4-3">3</a>, <a class="sr" href="#a4-H1">H1</a>, <a class="sr" href="#a3">A3</a> (b), and <a class="sr" href="#a4-H4">H4</a> give <span class="m"><span class="k-valid"><var>valid</var><sub><var>c</var></sub></span>.round &lt; <var>r</var></span>. Thus <span class="m"><var>c</var></span> is escaped by <a class="sr" href="#a4-H4">H4</a>.</div>
+</div></div>
+<div class="step" id="a4-6-4"><span class="step-num">6.4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a4-6-2">6.2</a> and <a class="sr" href="#a4-6-3">6.3</a>, which cover the two rules.</div>
+</div></div>
+</div></details>
+<div class="step" id="a4-7"><span class="step-num">7.</span><div class="step-body"><div class="step-claim">A step of the proposal rule, the observation rule, the <a class="term" href="protocol-and-model.html#def-propose-timeout-rule">propose-timeout rule</a>, the <a class="term" href="protocol-and-model.html#def-decision-rule">decision rule</a>, or of a faulty process makes no process tainted.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a4-5">5</a>, such a step makes no process escaped. The propose-timeout rule sends a precommit for <span class="m">nil</span>, which <span class="m">otherAbove(<var>r</var>, <var>v</var>)</span> does not count. The other rules send no precommit. A faulty process is not in <span class="m">CP</span>, so its precommits do not change <span class="m">otherAbove(<var>r</var>, <var>v</var>)</span>.</div>
+</div></div>
+<details class="step" id="a4-8" open><summary><span class="step-num">8.</span><span class="step-claim">A step of the precommit-timeout rule of a correct process <span class="m"><var>p</var></span>, for the timer of round <span class="m"><var>s</var></span>, keeps the escape bound for <span class="m"><var>r</var></span> and <span class="m"><var>v</var></span>.</span></summary><div class="step-sub"><div class="step" id="a4-8-1"><span class="step-num">8.1.</span><div class="step-body"><div class="step-claim">Each tainted process of <span class="m"><var>σ</var>′</span> other than <span class="m"><var>p</var></span> is tainted in <span class="m"><var>σ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The step sends no message. It changes only the round, the step, and the valid pair of <span class="m"><var>p</var></span>.</div>
+</div></div>
+<div class="step" id="a4-8-2"><span class="step-num">8.2.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span> ≤ <var>r</var> &lt; <var>s</var></span> in <span class="m"><var>σ</var></span>, that is, <span class="m"><var>p</var></span> skips round <span class="m"><var>r</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The rule needs <span class="m"><var>n</var> − <var>f</var></span> precommits of round <span class="m"><var>s</var></span>, so <a class="sr" href="#a2">A2</a> (c) gives <span class="m">|below(<var>r</var>)| ≤ <var>f</var></span> in <span class="m"><var>σ</var></span>, and <span class="m"><var>p</var></span> is in <span class="m">below(<var>r</var>)</span> in <span class="m"><var>σ</var></span>. By <a class="sr" href="#a4-8-1">8.1</a> and <a class="sr" href="#a4-3">3</a>, the union of the two sets in <span class="m"><var>σ</var>′</span> is a subset of their union in <span class="m"><var>σ</var></span>. If no process was tainted in <span class="m"><var>σ</var></span>, this union in <span class="m"><var>σ</var>′</span> is a subset of <span class="m">below(<var>r</var>)</span> in <span class="m"><var>σ</var></span>. Otherwise, the escape bound in <span class="m"><var>σ</var></span> limits it to <span class="m"><var>f</var></span> members.</div>
+</div></div>
+<details class="step" id="a4-8-3" open><summary><span class="step-num">8.3.</span><span class="step-claim"><span class="kw">Assume</span> <span class="hyp" id="a4-H5"><span class="hyp-name">H5:</span> not <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span> ≤ <var>r</var> &lt; <var>s</var></span> in <span class="m"><var>σ</var></span>.</span> Prove that <span class="m"><var>p</var></span> is tainted in <span class="m"><var>σ</var>′</span> only if it is tainted in <span class="m"><var>σ</var></span>.</span></summary><div class="step-sub"><div class="step" id="a4-8-3-1"><span class="step-num">8.3.1.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span> &gt; <var>r</var></span> in <span class="m"><var>σ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> If the step writes a valid pair, then its round is <span class="m"><var>s</var></span>, and <span class="m"><var>s</var> ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span> &gt; <var>r</var></span>. Then <span class="m"><var>p</var></span> is not escaped in <span class="m"><var>σ</var>′</span>. If the step does not write a valid pair, then <span class="m"><var>p</var></span> is escaped in <span class="m"><var>σ</var>′</span> only if it is escaped in <span class="m"><var>σ</var></span>.</div>
+</div></div>
+<div class="step" id="a4-8-3-2"><span class="step-num">8.3.2.</span><div class="step-body"><div class="step-claim"><span class="kw">Case</span>: <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span> ≤ <var>r</var></span> in <span class="m"><var>σ</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a4-H5">H5</a>, <span class="m"><var>s</var> ≤ <var>r</var></span>. If <span class="m"><var>s</var> &lt; <var>r</var></span>, then the new round <span class="m"><var>s</var> + 1</span> is not above <span class="m"><var>r</var></span>, and <span class="m"><var>p</var></span> is not escaped in <span class="m"><var>σ</var>′</span>. If <span class="m"><var>s</var> = <var>r</var></span>, then <a class="sr" href="#a2">A2</a> (b) and <a class="sr" href="#a4-3">3</a> give <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>. If also <span class="m"><span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round &lt; <var>r</var></span>, then <a class="pl" href="protocol-and-model.html#L48">lines 48 and 49</a> write a valid pair with the round <span class="m"><var>r</var></span>. In each case, the new valid round is at least <span class="m"><var>r</var></span>, so <span class="m"><var>p</var></span> is not escaped in <span class="m"><var>σ</var>′</span>.</div>
+</div></div>
+<div class="step" id="a4-8-3-3"><span class="step-num">8.3.3.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a4-8-3-1">8.3.1</a> and <a class="sr" href="#a4-8-3-2">8.3.2</a>, which cover all cases. The step sends no message, so it does not add <span class="m"><var>p</var></span> to <span class="m">otherAbove(<var>r</var>, <var>v</var>)</span>.</div>
+</div></div>
+</div></details>
+<div class="step" id="a4-8-4"><span class="step-num">8.4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> If <span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span> ≤ <var>r</var> &lt; <var>s</var></span>, then <a class="sr" href="#a4-8-2">8.2</a> gives the escape bound. Otherwise, <a class="sr" href="#a4-8-1">8.1</a> and <a class="sr" href="#a4-8-3">8.3</a> give the assumption of <a class="sr" href="#a4-4">4</a>.</div>
+</div></div>
+</div></details>
+<div class="step" id="a4-9"><span class="step-num">9.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> Steps <a class="sr" href="#a4-6">6</a>, <a class="sr" href="#a4-7">7</a>, and <a class="sr" href="#a4-8">8</a> cover all the kinds of steps of the <a class="term" href="protocol-and-model.html#def-untimed-model">untimed model</a>. With <a class="sr" href="#a4-4">4</a>, each step keeps the escape bound for <span class="m"><var>r</var></span> and <span class="m"><var>v</var></span>. With <a class="sr" href="#a4-2">2</a>, this proves the claim.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A round skip is the only way for a correct process to leave round <span class="m"><var>r</var></span> with a valid round below <span class="m"><var>r</var></span>. The skip needs <span class="m"><var>n</var> − <var>f</var></span> precommits of a higher round, so at most <span class="m"><var>f</var></span> correct processes stay at or below round <span class="m"><var>r</var></span>.</li><li><a class="pl" href="protocol-and-model.html#L48">Lines 48 and 49</a> are necessary in case 8.3.2. Without them, a process could leave round <span class="m"><var>r</var></span> through its own timer with a valid round below <span class="m"><var>r</var></span>. The TLA+ README of the repository describes a run without these lines, with <span class="m"><var>n</var> = 6</span> and no faulty process. In this run, two correct processes decide different values.</li><li>No step adds a process to the union of <span class="m">tainted(<var>r</var>, <var>v</var>)</span> and <span class="m">below(<var>r</var>)</span>. A process becomes escaped only when a skip moves it out of <span class="m">below(<var>r</var>)</span>, so it was already in the union.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="a5">A5. No conflicting precommits</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-29" title="noConflictingPolkaThm, Spec/Proofs.lean:339">lean:29</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">|senders(<var>r</var>, <var>v</var>)| ≥ <var>n</var> − <var>f</var></span> <span class="mpart">∧</span> <span class="mpart"><var>s</var> ≥ <var>r</var></span> <span class="mpart">∧</span> <span class="mpart">|senders(<var>s</var>, <var>w</var>)| ≥ 2<var>f</var> + 1</span> <span class="mpart">⇒</span> <span class="mpart"><var>v</var> = <var>w</var></span></span></div>
+<p>Assume that a non-nil value <span class="m"><var>v</var></span> has <span class="m"><var>n</var> − <var>f</var></span> precommits in round <span class="m"><var>r</var></span>. Then each non-nil value with <span class="m">2<var>f</var> + 1</span> precommits in round <span class="m"><var>r</var></span> or in a later round is <span class="m"><var>v</var></span>.</p></div></div>
+
+<p class="spec">The property is at <span class="src-ref">[<a class="src-row" href="#src-30" title="NoConflictingPolka, Spec/Inv.lean:106">lean:30</a>]</span>.</p>
+
+<div class="paper"><p>This claim is the statement that the proof of Lemma 2 of the paper shows. Lemma 2 itself is about valid pairs, as <a class="sr" href="#a3">A3</a> (b) is.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a2">A2</a> (a): a non-nil value with <span class="m"><var>n</var> − <var>f</var></span> precommits in round <span class="m"><var>r</var></span> <a class="term" href="#def-can-commit">can commit</a> in round <span class="m"><var>r</var></span>. <a class="back" href="#a2" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#a3">A3</a> (a): if <span class="m"><var>v</var></span> can commit in round <span class="m"><var>r</var></span>, then no other non-nil value has <span class="m">2<var>f</var> + 1</span> precommits in round <span class="m"><var>r</var></span> or in a later round. <a class="back" href="#a3" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="a5-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to assume <span class="m"><var>v</var> ≠ <var>w</var></span> and prove a contradiction.</div></div></div>
+<div class="step" id="a5-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="m">canCommit(<var>r</var>, <var>v</var>)</span> is true.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a2">A2</a> (a).</div>
+</div></div>
+<div class="step" id="a5-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">Round <span class="m"><var>s</var></span> has fewer than <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>w</var></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a4">A4</a>, the state satisfies the <a class="term" href="#def-escape-bound">escape bound</a>. Then <a class="sr" href="#a5-2">2</a>, <a class="sr" href="#a5-1">1</a>, and <a class="sr" href="#a3">A3</a> (a) give the step.</div>
+</div></div>
+<div class="step" id="a5-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> <a class="sr" href="#a5-3">3</a> contradicts the premise of the claim.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A decision in round <span class="m"><var>r</var></span> needs <span class="m"><var>n</var> − <var>f</var></span> precommits for its value. Thus after a decision for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>, no other value gets <span class="m">2<var>f</var> + 1</span> precommits in round <span class="m"><var>r</var></span> or later. Also, no correct process gets a valid pair for another value with such a round.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="a6">A6. Agreement in the untimed model</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-1" title="agreementThm, Spec/Proofs.lean:334">lean:1</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>p</var>, <var>q</var> ∈ CP</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ≠ nil</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>q</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = <span class="k-state"><var>decision</var><sub><var>q</var></sub></span></span></span></div>
+<p>In each <a class="term" href="#def-reachable">reachable</a> state of the <a class="term" href="protocol-and-model.html#def-untimed-model">untimed model</a>, no two correct processes decide different values.</p></div></div>
+
+<p class="spec">The Lean proof is at <span class="src-ref">[<a class="src-row" href="#src-31" title="agreementFromInv, Spec/Proofs.lean:90">lean:31</a>]</span>.</p>
+
+<div class="paper"><p>This claim is Theorem 3 of the paper. The proof follows the proof of the paper.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a1">A1</a> (f): a value that a correct process decides has <span class="m"><var>n</var> − <var>f</var></span> precommits in some round. <a class="back" href="#a1" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#a2">A2</a> (a): a non-nil value with <span class="m"><var>n</var> − <var>f</var></span> precommits in round <span class="m"><var>r</var></span> <a class="term" href="#def-can-commit">can commit</a> in round <span class="m"><var>r</var></span>. <a class="back" href="#a2" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#a3">A3</a> (a): if <span class="m"><var>v</var></span> can commit in round <span class="m"><var>r</var></span>, then no other non-nil value has <span class="m">2<var>f</var> + 1</span> precommits in round <span class="m"><var>r</var></span> or in a later round. <a class="back" href="#a3" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#a4">A4</a>: each reachable state satisfies the <a class="term" href="#def-escape-bound">escape bound</a> for each round and each non-nil value. <a class="back" href="#a4" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="a6-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">Pick</span> rounds <span class="m"><var>r</var><sub>1</sub></span> and <span class="m"><var>r</var><sub>2</sub></span> such that <span class="m"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span></span> has <span class="m"><var>n</var> − <var>f</var></span> precommits in round <span class="m"><var>r</var><sub>1</sub></span>, and <span class="m"><span class="k-state"><var>decision</var><sub><var>q</var></sub></span></span> has <span class="m"><var>n</var> − <var>f</var></span> precommits in round <span class="m"><var>r</var><sub>2</sub></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a1">A1</a> (f).</div>
+</div></div>
+<div class="step" id="a6-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="kw">It suffices</span> to assume <span class="m"><var>r</var><sub>1</sub> ≤ <var>r</var><sub>2</sub></span>.</div><div class="pf"><span class="pf-label">Proof:</span> The claim does not change when <span class="m"><var>p</var></span> and <span class="m"><var>q</var></span> change places.</div>
+</div></div>
+<div class="step" id="a6-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim"><span class="m"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span></span> can commit in round <span class="m"><var>r</var><sub>1</sub></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a6-1">1</a> and <a class="sr" href="#a2">A2</a> (a).</div>
+</div></div>
+<div class="step" id="a6-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim"><span class="m"><span class="k-state"><var>decision</var><sub><var>q</var></sub></span></span> has <span class="m">2<var>f</var> + 1</span> precommits in round <span class="m"><var>r</var><sub>2</sub></span>.</div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a6-1">1</a>, and by <span class="m"><var>n</var> − <var>f</var> ≥ 2<var>f</var> + 1</span>, fact 3 of <a class="sr" href="protocol-and-model.html">the model document</a>.</div>
+</div></div>
+<div class="step" id="a6-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a4">A4</a>, the state satisfies the escape bound. By <a class="sr" href="#a6-2">2</a>, <span class="m"><var>r</var><sub>2</sub> ≥ <var>r</var><sub>1</sub></span>. Then <a class="sr" href="#a6-3">3</a>, <a class="sr" href="#a6-4">4</a>, and <a class="sr" href="#a3">A3</a> (a) give <span class="m"><span class="k-state"><var>decision</var><sub><var>q</var></sub></span> = <span class="k-state"><var>decision</var><sub><var>p</var></sub></span></span>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The <a class="term" href="protocol-and-model.html#def-decision-rule">decision rule</a> also needs a proposal with the valid round −1, but the proof of agreement does not use this condition. Only the <span class="m"><var>n</var> − <var>f</var></span> precommits are necessary.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="a7">A7. Validity</h3>
+
+<div class="stmt"><div class="stmt-label">Claim</div><div class="stmt-body"><div class="mb"><span class="mb-label">(a)</span><span class="mbody"><span class="mpart"><var>c</var> ∈ CP</span> <span class="mpart">∧</span> <span class="mpart"><var>c</var> ∈ senders(<var>r</var>, <var>v</var>)</span> <span class="mpart">⇒</span> <span class="mpart">validate(<var>v</var>)</span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-32" title="PrecommitValid, Spec/Inv.lean:120">lean:32</a>]</span></span></div>
+<p>A correct process precommits a non-nil value only if the value is valid.</p>
+<div class="stmt-and">and</div><div class="mb"><span class="mb-label">(b)</span><span class="mbody"><span class="mpart"><var>c</var> ∈ CP</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>c</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart">validate(<span class="k-state"><var>decision</var><sub><var>c</var></sub></span>)</span></span><span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-33" title="validityThm, Spec/SafetyProofs.lean:90">lean:33</a>]</span></span></div>
+<p>Each value that a correct process decides is valid.</p></div></div>
+
+<p class="spec">The two parts are one <a class="term" href="#def-invariant">invariant</a> in the Lean files <span class="src-ref">[<a class="src-row" href="#src-34" title="ValidityInv, Spec/Inv.lean:124">lean:34</a>]</span>, and one induction on the steps proves it <span class="src-ref">[<a class="src-row" href="#src-35" title="validityInvThm, Spec/SafetyProofs.lean:83">lean:35</a>]</span>.</p>
+
+<div class="paper"><p>Part (b) is Theorem 4 of the paper. The paper argues about the earliest round in which a correct process precommits <span class="m"><var>v</var></span>. The machine-checked proof uses the invariant (a) in its place.</p></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>A set of <span class="m">2<var>f</var> + 1</span> processes has at least <span class="m"><var>f</var> + 1</span> correct processes, and <span class="m"><var>n</var> − <var>f</var> ≥ 2<var>f</var> + 1</span>. <a class="back" href="protocol-and-model.html#faults" aria-label="Go to the definition">↩</a></li><li>Among the rules that send a precommit, only the <a class="term" href="protocol-and-model.html#def-fresh-proposal-rule">fresh-proposal rule</a> calls <span class="m">validate</span>. The <a class="term" href="protocol-and-model.html#def-re-proposal-rule">re-proposal rule</a> needs <span class="m">2<var>f</var> + 1</span> precommits for its value, and the <a class="term" href="protocol-and-model.html#def-decision-rule">decision rule</a> needs <span class="m"><var>n</var> − <var>f</var></span> precommits for its value. <a class="back" href="protocol-and-model.html#pseudocode" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><div class="step" id="a7-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">Parts (a) and (b) are true in each initial state.</div><div class="pf"><span class="pf-label">Proof:</span> At the start, no message was sent and no process decided.</div>
+</div></div>
+<div class="step" id="a7-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">A step of the fresh-proposal rule keeps (a).</div><div class="pf"><span class="pf-label">Proof:</span> The rule precommits <span class="m"><var>v</var></span> only if <span class="m">validate(<var>v</var>)</span> is true (<a class="pl" href="protocol-and-model.html#L19">line 19</a>). Otherwise it precommits <span class="m">nil</span>.</div>
+</div></div>
+<div class="step" id="a7-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">A step of the re-proposal rule keeps (a).</div><div class="pf"><span class="pf-label">Proof:</span> The rule precommits <span class="m"><var>v</var></span> only with <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>v</var></span> in an earlier round. By fact 2 of <a class="sr" href="protocol-and-model.html">the model document</a>, a correct process sent one of them. Then (a) before the step gives <span class="m">validate(<var>v</var>)</span>.</div>
+</div></div>
+<div class="step" id="a7-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim">A step of the decision rule keeps (b).</div><div class="pf"><span class="pf-label">Proof:</span> The rule needs <span class="m"><var>n</var> − <var>f</var></span> precommits for its value, and <span class="m"><var>n</var> − <var>f</var> ≥ 2<var>f</var> + 1</span>. As in <a class="sr" href="#a7-3">3</a>, a correct process sent one of them, and (a) gives the step.</div>
+</div></div>
+<div class="step" id="a7-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim">The other steps keep (a) and (b).</div><div class="pf"><span class="pf-label">Proof:</span> They send no precommit of a correct process for a non-nil value, and they write no decision.</div>
+</div></div>
+<div class="step" id="a7-6"><span class="step-num">6.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> By <a class="sr" href="#a7-1">1</a>, <a class="sr" href="#a7-2">2</a>, <a class="sr" href="#a7-3">3</a>, <a class="sr" href="#a7-4">4</a>, and <a class="sr" href="#a7-5">5</a>, the two parts together are an <a class="term" href="#def-inductive-invariant">inductive invariant</a>.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The re-proposal rule and the decision rule do not call <span class="m">validate</span>. They are safe because their counts include a precommit of a correct process, and part (a) holds for this precommit.</li><li>Validity is proved only for the <a class="term" href="protocol-and-model.html#def-untimed-model">untimed model</a>, because the <a class="term" href="protocol-and-model.html#def-asynchronous-model">asynchronous model</a> does not refine it. Agreement has its own proof for the asynchronous model.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="partB">Part B. Agreement in the asynchronous model</h2>
+
+<p>The <a class="term" href="protocol-and-model.html#def-asynchronous-model">asynchronous model</a> splits two rules of the <a class="term" href="protocol-and-model.html#def-untimed-model">untimed model</a>. The <a class="term" href="protocol-and-model.html#def-wait-rule">wait rule</a> is a rule of its own. The <a class="term" href="protocol-and-model.html#def-precommit-timeout-rule">precommit-timeout rule</a> of the untimed model gives two rules: the <a class="term" href="protocol-and-model.html#def-quorum-any-rule">quorum-any rule</a> and the precommit-timeout rule. The new precommit-timeout rule reads a set <span class="m"><var>E</var></span> of precommits that stands for the received precommits. Thus a step of this rule is not a step of the untimed model, and this part has its own induction.</p>
+
+<h3 id="a8">A8. Agreement in the asynchronous model</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-2" title="asyncAgreementThm, Async/Proofs.lean:140">lean:2</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>p</var>, <var>q</var> ∈ CP</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ≠ nil</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>q</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = <span class="k-state"><var>decision</var><sub><var>q</var></sub></span></span></span></div>
+<p>In each <a class="term" href="#def-reachable">reachable</a> state of the <a class="term" href="protocol-and-model.html#def-asynchronous-model">asynchronous model</a>, no two correct processes decide different values.</p></div></div>
+
+<p class="spec">The third fact of the <a class="term" href="#def-invariant">invariant</a> below is at <span class="src-ref">[<a class="src-row" href="#src-36" title="ScheduledHasQuorum, Async/Inv.lean:14">lean:36</a>]</span>, and the induction is at <span class="src-ref">[<a class="src-row" href="#src-37" title="asyncInvThm, Async/Proofs.lean:132">lean:37</a>]</span>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>The precommit timer of round <span class="m"><var>r</var></span> of a process is off, on, or expired. The <a class="term" href="protocol-and-model.html#def-quorum-any-rule">quorum-any rule</a> sets it to on, and the <a class="term" href="protocol-and-model.html#def-precommit-timeout-rule">precommit-timeout rule</a> sets it to expired. <a class="back" href="protocol-and-model.html#models" aria-label="Go to the definition">↩</a></li><li>If <span class="m"><var>r</var> ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> and <span class="m"><var>p</var></span> did not decide, then the precommit-timeout rule reads a set <span class="m"><var>E</var></span> of sent precommits of round <span class="m"><var>r</var></span>, with <span class="m"><var>n</var> − <var>f</var></span> senders. Otherwise it changes only the timer. <a class="back" href="protocol-and-model.html#models" aria-label="Go to the definition">↩</a></li><li><a class="sr" href="#a4">A4</a>: each reachable state satisfies the <a class="term" href="#def-escape-bound">escape bound</a> for each round and each non-nil value. <a class="back" href="#a4" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof is by induction on the steps, with the invariant of <a class="sr" href="#partA">Part A</a> and one more fact about the timers. Each case uses a case of the proofs of <a class="sr" href="#a1">A1</a> and <a class="sr" href="#a4">A4</a>.</p>
+<div class="step" id="a8-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim"><span class="kw">Let</span> <span class="m">Inv</span> be the conjunction of <a class="sr" href="#a1">A1</a>, the escape bound, and this fact: if a correct process <span class="m"><var>c</var></span> has <span class="m"><span class="k-model"><var>pc</var><sub><var>c</var></sub></span>(<var>r</var>) ≠ off</span>, then <span class="m">|senders(<var>r</var>, ∗)| ≥ <var>n</var> − <var>f</var></span>.</div></div></div>
+<div class="step" id="a8-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim"><span class="m">Inv</span> is true in each initial state.</div><div class="pf"><span class="pf-label">Proof:</span> As in the proofs of <a class="sr" href="#a1">A1</a> and <a class="sr" href="#a4">A4</a>. At the start, each timer is off.</div>
+</div></div>
+<div class="step" id="a8-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">A step of one of these kinds keeps <span class="m">Inv</span>:</div><ul>
+<li>the <a class="term" href="protocol-and-model.html#def-proposal-rule">proposal rule</a>, the <a class="term" href="protocol-and-model.html#def-fresh-proposal-rule">fresh-proposal rule</a>, and the <a class="term" href="protocol-and-model.html#def-re-proposal-rule">re-proposal rule</a>,</li>
+<li>the <a class="term" href="protocol-and-model.html#def-observation-rule">observation rule</a>, the <a class="term" href="protocol-and-model.html#def-propose-timeout-rule">propose-timeout rule</a>, and the <a class="term" href="protocol-and-model.html#def-decision-rule">decision rule</a>,</li>
+<li>a step of a faulty process.</li>
+</ul>
+<div class="pf"><span class="pf-label">Proof:</span> Such a step is a step of the <a class="term" href="protocol-and-model.html#def-untimed-model">untimed model</a>, and it does not change a timer. The proposal rule of the asynchronous model is the proposal rule of the untimed model without the update of the valid pair. Thus the proofs of <a class="sr" href="#a1">A1</a> and <a class="sr" href="#a4">A4</a> for this step apply. The timer fact stays true, because no step removes a sent message and the step does not change a timer.</div>
+</div></div>
+<div class="step" id="a8-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim">A step of the <a class="term" href="protocol-and-model.html#def-wait-rule">wait rule</a> keeps <span class="m">Inv</span>.</div><div class="pf"><span class="pf-label">Proof:</span> The step sets the valid pair of <span class="m"><var>p</var></span> to <span class="m">(<var>r</var>, <var>v</var>)</span>, with <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span> and <span class="m"><var>r</var> &gt; <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round</span>. It keeps <a class="sr" href="#a1">A1</a> and the escape bound as a step of the observation rule does in the proofs of <a class="sr" href="#a1">A1</a> and <a class="sr" href="#a4">A4</a>. The timer fact stays true, because no step removes a sent message and the step does not change a timer.</div>
+</div></div>
+<div class="step" id="a8-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim">A step of the quorum-any rule keeps <span class="m">Inv</span>.</div><div class="pf"><span class="pf-label">Proof:</span> The step changes only <span class="m"><span class="k-model"><var>pc</var><sub><var>p</var></sub></span>(<var>r</var>)</span>, from off to on. Its condition gives <span class="m"><var>n</var> − <var>f</var></span> precommits of round <span class="m"><var>r</var></span> in a set <span class="m"><var>E</var></span> of sent precommits.</div>
+</div></div>
+<div class="step" id="a8-6"><span class="step-num">6.</span><div class="step-body"><div class="step-claim">A step of the precommit-timeout rule keeps <span class="m">Inv</span>.</div><div class="pf"><span class="pf-label">Proof:</span> The timer was on, and it becomes expired, so the fact about the timers stays true. If <span class="m"><var>r</var> &lt; <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> or <span class="m"><var>p</var></span> decided, the step changes only the timer. Otherwise it is a step of the precommit-timeout rule of the untimed model, with <a class="pl" href="protocol-and-model.html#L48">line 48</a> read in <span class="m"><var>E</var></span>. The set <span class="m"><var>E</var></span> holds sent precommits of round <span class="m"><var>r</var></span> with <span class="m"><var>n</var> − <var>f</var></span> senders. A value that <a class="term" href="#def-can-commit">can commit</a> for all sent messages can also commit for <span class="m"><var>E</var></span>. Thus the proof of <a class="sr" href="#a1">A1</a> and <a class="sr" href="#a4-8">8</a> of the proof of <a class="sr" href="#a4">A4</a> apply with <span class="m"><var>S</var> = <var>E</var></span>.</div>
+</div></div>
+<div class="step" id="a8-7"><span class="step-num">7.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> Steps <a class="sr" href="#a8-3">3</a>, <a class="sr" href="#a8-4">4</a>, <a class="sr" href="#a8-5">5</a>, and <a class="sr" href="#a8-6">6</a> cover the ten kinds of steps of the asynchronous model. With <a class="sr" href="#a8-2">2</a>, <span class="m">Inv</span> is an <a class="term" href="#def-inductive-invariant">inductive invariant</a>. The proof of <a class="sr" href="#a6">A6</a> uses only <a class="sr" href="#a1">A1</a> and the escape bound, so it gives the claim.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The set <span class="m"><var>E</var></span> can be smaller than the set of sent precommits. The proof of <a class="sr" href="#a4">A4</a> still applies with <span class="m"><var>E</var></span>. A value that can commit for all sent messages can commit for <span class="m"><var>E</var></span>, and the <span class="m"><var>n</var> − <var>f</var></span> precommits of <span class="m"><var>E</var></span> were sent.</li><li>The asynchronous model connects the untimed model with the timed model. In the timed model, the set <span class="m"><var>E</var></span> is the set of the precommits that the process received.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="partC">Part C. Agreement in the timed model</h2>
+
+<h3 id="r1">R1. The timed model refines the asynchronous model</h3>
+
+<div class="stmt"><div class="stmt-label">Claim</div><div class="stmt-body">Each <a class="term" href="#def-reachable">reachable</a> state of the timed model, without the variables that the <a class="term" href="protocol-and-model.html#def-asynchronous-model">asynchronous model</a> does not have, is a reachable state of the asynchronous model.<span class="src-ref">[<a class="src-row" href="#src-38" title="refinementThm, PartialSync/Refinement.lean:263">lean:38</a>]</span></div></div>
+
+<p>The map keeps the sent messages and the state of each precommit timer. It also keeps the round, the step, the valid pair, and the decision of each process. It drops the clock, the <a class="term" href="protocol-and-model.html#def-send-time">send times</a>, and the received messages. It also drops the propose timers, the wait timers, the deadlines of the precommit timers, and the times of the round entries.</p>
+
+<p class="spec">The case of each kind of step is at <span class="src-ref">[<a class="src-row" href="#src-39" title="refinementStep, PartialSync/Refinement.lean:210">lean:39</a>]</span>.</p>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li>When a correct process sends a message, it receives the message at once. A delivery step gives a process the messages that are available to it. <a class="back" href="protocol-and-model.html#delivery" aria-label="Go to the definition">↩</a></li><li>The asynchronous model reads all the messages that were sent. Its <a class="term" href="protocol-and-model.html#def-quorum-any-rule">quorum-any rule</a> and its <a class="term" href="protocol-and-model.html#def-precommit-timeout-rule">precommit-timeout rule</a> read a set <span class="m"><var>E</var></span> of sent precommits. <a class="back" href="protocol-and-model.html#models" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div><p class="sketch"><span class="sketch-label">Sketch:</span> The proof shows that each step of the timed model maps to a step of the asynchronous model or to no change. The rules of the timed model read the received messages, and an <a class="term" href="#def-invariant">invariant</a> gives that each received message was sent.</p>
+<div class="step" id="r1-1"><span class="step-num">1.</span><div class="step-body"><div class="step-claim">These four facts are invariants of the timed model <span class="src-ref">[<a class="src-row" href="#src-40" title="RefinementInv, PartialSync/Inv.lean:254">lean:40</a>]</span>.</div><ol>
+<li>Each message that a correct process received was sent.</li>
+<li>A correct process received each message that it sent.</li>
+<li>If the propose timer of a correct process runs, then the process is not the proposer of its round. The timer expires <span class="m"><span class="k-time">timeoutPropose</span></span> after the entry into the round.</li>
+<li>If a correct process <span class="m"><var>c</var></span> has <span class="m"><span class="k-model"><var>pc</var><sub><var>c</var></sub></span>(<var>r</var>) ≠ off</span>, then <span class="m"><var>c</var></span> received <span class="m"><var>n</var> − <var>f</var></span> precommits of round <span class="m"><var>r</var></span>.</li>
+</ol>
+<div class="pf"><span class="pf-label">Proof:</span> Each fact is inductive. A process receives only messages that were sent, and a process receives its own message in the step that sends it. StartRound starts the propose timer, with this deadline, only when the process is not the proposer. The quorum-any rule needs <span class="m"><var>n</var> − <var>f</var></span> received precommits, and no step removes a received message.</div>
+</div></div>
+<div class="step" id="r1-2"><span class="step-num">2.</span><div class="step-body"><div class="step-claim">A delivery step and a step of the clock map to no change.</div><div class="pf"><span class="pf-label">Proof:</span> These steps change only variables that the map drops.</div>
+</div></div>
+<div class="step" id="r1-3"><span class="step-num">3.</span><div class="step-body"><div class="step-claim">A step of one of these six rules maps to a step of the same rule in the asynchronous model:</div><ul>
+<li>the <a class="term" href="protocol-and-model.html#def-proposal-rule">proposal rule</a> and the <a class="term" href="protocol-and-model.html#def-wait-rule">wait rule</a>,</li>
+<li>the <a class="term" href="protocol-and-model.html#def-fresh-proposal-rule">fresh-proposal rule</a> and the <a class="term" href="protocol-and-model.html#def-re-proposal-rule">re-proposal rule</a>,</li>
+<li>the <a class="term" href="protocol-and-model.html#def-observation-rule">observation rule</a> and the <a class="term" href="protocol-and-model.html#def-decision-rule">decision rule</a>.</li>
+</ul>
+<div class="pf"><span class="pf-label">Proof:</span> By fact 1 of <a class="sr" href="#r1-1">1</a>, the received messages of the process are a subset of the sent messages. A count of senders in a subset is at most the count in the set. Thus each condition on messages is also true for the sent messages. The proposal rule and the wait rule need that the process sent no proposal in its round. By fact 2 of <a class="sr" href="#r1-1">1</a>, a proposal that it sent is in its received set.</div>
+</div></div>
+<div class="step" id="r1-4"><span class="step-num">4.</span><div class="step-body"><div class="step-claim">A step of the <a class="term" href="protocol-and-model.html#def-propose-timeout-rule">propose-timeout rule</a> maps to a step of this rule in the asynchronous model, or to no change.</div><div class="pf"><span class="pf-label">Proof:</span> If the process is in the <span class="m"><span class="math-word">propose</span></span> step, then fact 3 of <a class="sr" href="#r1-1">1</a> gives the condition of the asynchronous rule. Otherwise the step only stops the propose timer, which the map drops.</div>
+</div></div>
+<div class="step" id="r1-5"><span class="step-num">5.</span><div class="step-body"><div class="step-claim">A step of the quorum-any rule or of the precommit-timeout rule for round <span class="m"><var>r</var></span> maps to a step of the same rule. Its set <span class="m"><var>E</var></span> is the set of the precommits of round <span class="m"><var>r</var></span> that the process received.</div><div class="pf"><span class="pf-label">Proof:</span> By fact 1 of <a class="sr" href="#r1-1">1</a>, the precommits in <span class="m"><var>E</var></span> were sent. The quorum-any rule needs <span class="m"><var>n</var> − <var>f</var></span> precommits in <span class="m"><var>E</var></span>. For the precommit-timeout rule, fact 4 of <a class="sr" href="#r1-1">1</a> gives them. <a class="pl" href="protocol-and-model.html#L48">Line 48</a> reads the same set <span class="m"><var>E</var></span> in both models.</div>
+</div></div>
+<div class="step" id="r1-6"><span class="step-num">6.</span><div class="step-body"><div class="step-claim">A step of a faulty process maps to a step of a faulty process.</div><div class="pf"><span class="pf-label">Proof:</span> The step sends the same well-formed message in both models.</div>
+</div></div>
+<div class="step" id="r1-7"><span class="step-num">7.</span><div class="step-body"><div class="step-claim"><span class="kw">Q.E.D.</span></div><div class="pf"><span class="pf-label">Proof:</span> Each initial state of the timed model maps to an initial state of the asynchronous model. By <a class="sr" href="#r1-2">2</a>, <a class="sr" href="#r1-3">3</a>, <a class="sr" href="#r1-4">4</a>, <a class="sr" href="#r1-5">5</a>, and <a class="sr" href="#r1-6">6</a>, each step from a reachable state maps to a step or to no change. By induction on the steps, the claim is true.</div>
+</div></div><div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The refinement uses no fact about time. The clock, the timers, and the delivery deadline are variables or conditions that the map drops.</li><li>Fact 4 of the invariant is necessary for the precommit-timeout rule of the timed model. This rule does not count its <span class="m"><var>n</var> − <var>f</var></span> precommits again, so the invariant must record them.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="r2">R2. Agreement in the timed model</h3>
+
+<div class="stmt"><div class="stmt-label">Claim<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-3" title="timedAgreementThm, PartialSync/Refinement.lean:273">lean:3</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><var>p</var>, <var>q</var> ∈ CP</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ≠ nil</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>q</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = <span class="k-state"><var>decision</var><sub><var>q</var></sub></span></span></span></div>
+<p>In each <a class="term" href="#def-reachable">reachable</a> state of the timed model, no two correct processes decide different values.</p></div></div>
+
+<aside class="blk reminder"><div class="blk-head">↺ Reminder</div><ul><li><a class="sr" href="#a8">A8</a>: in each reachable state of the <a class="term" href="protocol-and-model.html#def-asynchronous-model">asynchronous model</a>, no two correct processes decide different values. <a class="back" href="#a8" aria-label="Go to the definition">↩</a></li></ul><div class="blk-end"></div></aside>
+
+<div class="proof"><div class="proof-label">Proof</div>By <a class="sr" href="#r1">R1</a>, the image of a reachable state of the timed model is a reachable state of the asynchronous model. The map keeps the decisions, so <a class="sr" href="#a8">A8</a> gives the claim.<div class="qed" aria-hidden="true">∎</div></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>Agreement in the timed model holds in all <a class="term" href="protocol-and-model.html#def-execution">executions</a>, also before GST and in executions that are not fair.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="paper">The claims and the paper</h2>
+
+<div class="paper"><p>This table gives the claims of this document that correspond to the lemmas and theorems of the paper.</p></div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Paper</th><th>This document</th></tr></thead>
+<tbody>
+<tr><td>Lemma 1</td><td>Fact 1 of <a href="protocol-and-model.html#faults">Processes and faults</a></td></tr>
+<tr><td>Lemma 2, statement</td><td><a class="sr" href="#a3">A3</a> (b)</td></tr>
+<tr><td>Lemma 2, proof</td><td><a class="sr" href="#a4">A4</a> and <a class="sr" href="#a5">A5</a></td></tr>
+<tr><td>Theorem 3</td><td><a class="sr" href="#a6">A6</a>, <a class="sr" href="#a8">A8</a>, and <a class="sr" href="#r2">R2</a></td></tr>
+<tr><td>Theorem 4</td><td><a class="sr" href="#a7">A7</a></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="appendix">Appendix: names in the Lean files</h2>
+
+<div class="table-wrap"><table class="appx"><thead><tr><th>Reference</th><th>Part of this document</th><th>Lean name</th><th>Definition</th></tr></thead><tbody><tr id="src-1"><td class="src-n">lean:1</td><td class="grp" rowspan="3"><a href="#plan">The theorem and the plan of the proof</a></td><td><code>agreementThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Proofs.lean#L334">Spec/Proofs.lean:334</a>]</span></td></tr><tr id="src-2"><td class="src-n">lean:2</td><td><code>asyncAgreementThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Async/Proofs.lean#L140">Async/Proofs.lean:140</a>]</span></td></tr><tr id="src-3"><td class="src-n">lean:3</td><td><code>timedAgreementThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/PartialSync/Refinement.lean#L273">PartialSync/Refinement.lean:273</a>]</span></td></tr><tr id="src-4"><td class="src-n">lean:4</td><td class="grp" rowspan="8"><a href="#a1">A1. Six facts about correct processes</a></td><td><code>LocalTypeOK</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L68">Spec/Inv.lean:68</a>]</span></td></tr><tr id="src-5"><td class="src-n">lean:5</td><td><code>CorrectPrecommitRound</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L72">Spec/Inv.lean:72</a>]</span></td></tr><tr id="src-6"><td class="src-n">lean:6</td><td><code>ProposeStepFresh</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L76">Spec/Inv.lean:76</a>]</span></td></tr><tr id="src-7"><td class="src-n">lean:7</td><td><code>VoteUnique</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L80">Spec/Inv.lean:80</a>]</span></td></tr><tr id="src-8"><td class="src-n">lean:8</td><td><code>ValidHasQuorum</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L86">Spec/Inv.lean:86</a>]</span></td></tr><tr id="src-9"><td class="src-n">lean:9</td><td><code>DecisionHasQuorum</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L91">Spec/Inv.lean:91</a>]</span></td></tr><tr id="src-10"><td class="src-n">lean:10</td><td><code>Helpers</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L95">Spec/Inv.lean:95</a>]</span></td></tr><tr id="src-11"><td class="src-n">lean:11</td><td><code>helpersInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Helpers.lean#L291">Spec/Helpers.lean:291</a>]</span></td></tr><tr id="src-12"><td class="src-n">lean:12</td><td class="grp" rowspan="8"><a href="#escape">The escape bound</a></td><td><code>OtherVoters</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L20">Spec/Inv.lean:20</a>]</span></td></tr><tr id="src-13"><td class="src-n">lean:13</td><td><code>CanCommit</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L25">Spec/Inv.lean:25</a>]</span></td></tr><tr id="src-14"><td class="src-n">lean:14</td><td><code>Below</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L29">Spec/Inv.lean:29</a>]</span></td></tr><tr id="src-15"><td class="src-n">lean:15</td><td><code>Escaped</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L36">Spec/Inv.lean:36</a>]</span></td></tr><tr id="src-16"><td class="src-n">lean:16</td><td><code>OtherAbove</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L41">Spec/Inv.lean:41</a>]</span></td></tr><tr id="src-17"><td class="src-n">lean:17</td><td><code>Tainted</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L45">Spec/Inv.lean:45</a>]</span></td></tr><tr id="src-18"><td class="src-n">lean:18</td><td><code>EscapeBound</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L54">Spec/Inv.lean:54</a>]</span></td></tr><tr id="src-19"><td class="src-n">lean:19</td><td><code>EscapeInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L61">Spec/Inv.lean:61</a>]</span></td></tr><tr id="src-20"><td class="src-n">lean:20</td><td class="grp" rowspan="3"><a href="#a2">A2. Counts of precommits</a></td><td><code>largeImpliesCanCommit</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Proofs.lean#L56">Spec/Proofs.lean:56</a>]</span></td></tr><tr id="src-21"><td class="src-n">lean:21</td><td><code>canCommitLearns</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Proofs.lean#L32">Spec/Proofs.lean:32</a>]</span></td></tr><tr id="src-22"><td class="src-n">lean:22</td><td><code>skipBelowBound</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Proofs.lean#L44">Spec/Proofs.lean:44</a>]</span></td></tr><tr id="src-23"><td class="src-n">lean:23</td><td class="grp" rowspan="2"><a href="#a3">A3. No conflict while a value can commit</a></td><td><code>noSmallConflict</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Proofs.lean#L82">Spec/Proofs.lean:82</a>]</span></td></tr><tr id="src-24"><td class="src-n">lean:24</td><td><code>validConflict</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Proofs.lean#L128">Spec/Proofs.lean:128</a>]</span></td></tr><tr id="src-25"><td class="src-n">lean:25</td><td class="grp" rowspan="4"><a href="#a4">A4. The escape bound is an invariant</a></td><td><code>escapeInvThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Proofs.lean#L327">Spec/Proofs.lean:327</a>]</span></td></tr><tr id="src-26"><td class="src-n">lean:26</td><td><code>escapeStep</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Proofs.lean#L224">Spec/Proofs.lean:224</a>]</span></td></tr><tr id="src-27"><td class="src-n">lean:27</td><td><code>timeoutAtEscape</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Proofs.lean#L166">Spec/Proofs.lean:166</a>]</span></td></tr><tr id="src-28"><td class="src-n">lean:28</td><td><code>validBoundedThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/SafetyProofs.lean#L96">Spec/SafetyProofs.lean:96</a>]</span></td></tr><tr id="src-29"><td class="src-n">lean:29</td><td class="grp" rowspan="2"><a href="#a5">A5. No conflicting precommits</a></td><td><code>noConflictingPolkaThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Proofs.lean#L339">Spec/Proofs.lean:339</a>]</span></td></tr><tr id="src-30"><td class="src-n">lean:30</td><td><code>NoConflictingPolka</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L106">Spec/Inv.lean:106</a>]</span></td></tr><tr id="src-31"><td class="src-n">lean:31</td><td class="grp" rowspan="1"><a href="#a6">A6. Agreement in the untimed model</a></td><td><code>agreementFromInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Proofs.lean#L90">Spec/Proofs.lean:90</a>]</span></td></tr><tr id="src-32"><td class="src-n">lean:32</td><td class="grp" rowspan="4"><a href="#a7">A7. Validity</a></td><td><code>PrecommitValid</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L120">Spec/Inv.lean:120</a>]</span></td></tr><tr id="src-33"><td class="src-n">lean:33</td><td><code>validityThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/SafetyProofs.lean#L90">Spec/SafetyProofs.lean:90</a>]</span></td></tr><tr id="src-34"><td class="src-n">lean:34</td><td><code>ValidityInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/Inv.lean#L124">Spec/Inv.lean:124</a>]</span></td></tr><tr id="src-35"><td class="src-n">lean:35</td><td><code>validityInvThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Spec/SafetyProofs.lean#L83">Spec/SafetyProofs.lean:83</a>]</span></td></tr><tr id="src-36"><td class="src-n">lean:36</td><td class="grp" rowspan="2"><a href="#a8">A8. Agreement in the asynchronous model</a></td><td><code>ScheduledHasQuorum</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Async/Inv.lean#L14">Async/Inv.lean:14</a>]</span></td></tr><tr id="src-37"><td class="src-n">lean:37</td><td><code>asyncInvThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/Async/Proofs.lean#L132">Async/Proofs.lean:132</a>]</span></td></tr><tr id="src-38"><td class="src-n">lean:38</td><td class="grp" rowspan="4"><a href="#r1">R1. The timed model refines the asynchronous model</a></td><td><code>refinementThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/PartialSync/Refinement.lean#L263">PartialSync/Refinement.lean:263</a>]</span></td></tr><tr id="src-39"><td class="src-n">lean:39</td><td><code>refinementStep</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/PartialSync/Refinement.lean#L210">PartialSync/Refinement.lean:210</a>]</span></td></tr><tr id="src-40"><td class="src-n">lean:40</td><td><code>RefinementInv</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/PartialSync/Inv.lean#L254">PartialSync/Inv.lean:254</a>]</span></td></tr><tr id="src-41"><td class="src-n">lean:41</td><td><code>refinementInvThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/lean/PartialSync/Refinement.lean#L194">PartialSync/Refinement.lean:194</a>]</span></td></tr></tbody></table></div>
+
+</main>
+<footer>The links go to the Lean files in <a href="https://github.com/hvanz/consensus-proofs/tree/main/fast-tendermint/lean">fast-tendermint/lean</a> on the branch main. A script made this document from its source file in <code>gen/src/</code>.</footer>
+</body>
+</html>

@@ -1,0 +1,354 @@
+<p class="lead">This document describes Fast Tendermint consensus for one height and the models that the machine-checked proofs use. Two more documents explain the proof of agreement and the proof of termination.</p>
+
+<toc/>
+
+<h2 id="what">What the documents prove</h2>
+
+<p>Fast Tendermint is a consensus protocol for a fixed set of <m>n</m> processes. At most <m>f</m> processes are faulty, with <m>n &gt; 5f</m>, and a faulty process can act arbitrarily. A round has two steps, not three as in Tendermint, so a good round decides after two message delays. The repository has machine-checked proofs of three properties of Fast Tendermint, in TLA+ and in Lean 4. These documents explain the Lean proofs in math, not in Lean code. The Lean proof checker checked each step of these proofs.</p>
+
+<ul>
+<li><b>Agreement.</b> No two correct processes decide different values. The proof is in the agreement document.</li>
+<li><b>Validity.</b> In the untimed model, each value that a correct process decides is valid for the application. The proof is in the agreement document.</li>
+<li><b>Termination.</b> Assume that each correct process is the proposer of an infinite number of rounds, and that the propose timeout grows faster than the precommit timeout. Then in each fair execution of the timed model, each correct process eventually decides. The proof is in the termination document.</li>
+</ul>
+
+<p>The proofs cover one height, that is, one instance of consensus that decides one value. The timed model has partial synchrony. Before an unknown time GST, a message can wait for an unknown time. A message that is sent after GST arrives within a known bound <m>Δ</m>. A message that is sent before GST arrives at most <m>Δ</m> after GST.</p>
+
+<p>The proofs use three models of the protocol. The untimed model has no clock, and each rule reads all the messages that were sent. The asynchronous model adds the state of each precommit timer. Two of its rules read a set of precommits that stands for the received precommits. The timed model adds a clock, timers, received messages, and partial synchrony. Agreement is proved for the untimed model and for the asynchronous model. The timed model <dfn>refines</dfn> the asynchronous model: each reachable state of the timed model, without the variables that the asynchronous model does not have, is a reachable state of the asynchronous model <src name="refinementThm"/>. Thus agreement is also true in the timed model. Termination is proved for the timed model. <a href="#models">The untimed and the asynchronous models</a> gives the differences between the three models.</p>
+
+<h2 id="notation">Notation</h2>
+
+<ul class="defs colored">
+<li><m>Π</m> is the finite set of processes, and <m>n</m> is the number of processes <src name="Model"/>. <m>CP</m> and <m>FP</m> are the correct and the faulty processes. They divide <m>Π</m>, and <m>|FP| ≤ f</m> <src name="Model.faultBound"/>. The model has <m>n &gt; 5f</m> <src name="Model.resilience"/>. No process knows which processes are faulty.</li>
+<li><m>p</m>, <m>q</m>, <m>c</m>, and <m>d</m> are processes. <m>v</m>, <m>u</m>, and <m>w</m> are values. <m>r</m>, <m>s</m>, and <m>b</m> are rounds, which are natural numbers. <m>t</m> and <m>e</m> are times.</li>
+<li><m>V</m> is the set of non-nil values, so <m>nil ∉ V</m>. <m>validate(v)</m> is the validity predicate of the application. At least one value is valid <src name="Model.validNonEmpty"/>.</li>
+<li><m>proposer(r)</m> is the proposer of round <m>r</m> <src name="Model.proposer"/>. It can be faulty.</li>
+<li><m>⟨PROPOSAL, r, v, vr⟩</m> is a proposal of the non-nil value <m>v</m> in round <m>r</m>, with the valid round <m>vr</m> <src name="Msg"/>, defined below. If the proposal has no valid round, then <m>vr = −1</m>.</li>
+<li><m>⟨PRECOMMIT, r, x⟩</m> is a precommit in round <m>r</m>, with <m>x ∈ V ∪ {nil}</m>. Each message also has a sender <src name="sender"/>.</li>
+<li>For a set <m>S</m> of messages, <m>senders_S(r, x)</m> is the set of the senders of <m>⟨PRECOMMIT, r, x⟩</m> in <m>S</m> <src name="SendersIn"/>. <m>senders_S(r, ∗)</m> is the set of the senders of a precommit of round <m>r</m> with any payload <src name="AnySendersIn"/>. "<m>2f + 1</m> precommits for <m>v</m> in round <m>r</m>" means <m>|senders_S(r, v)| ≥ 2f + 1</m> <src name="SmallIn"/>. "<m>n − f</m> precommits" has the same meaning with <m>n − f</m> <src name="LargeIn"/>. A claim applies these counts to all the messages that were sent. A rule of the timed model applies them to the messages that its process received.</li>
+<li><m>round_p</m> and <m>step_p</m> are the round and the step of process <m>p</m>. The steps are <m>propose</m> and <m>precommit</m> <src name="Step"/>.</li>
+<li><m>valid_p</m> is the valid pair of <m>p</m>, with a round <m>valid_p.round</m> and a value <m>valid_p.value</m> <src name="ValidPair"/>. <m>decision_p</m> is the decision of <m>p</m>. At the start, <m>valid_p = (−1, nil)</m> and <m>decision_p = nil</m>.</li>
+<li><m>now</m> is the global clock <src name="State.now"/>. GST is the global stabilization time. <m>Δ</m> is the bound on message delays after GST <src name="Timing"/>.</li>
+<li><m>timeoutPropose(r)</m> and <m>timeoutPrecommit(r)</m> are the timeouts of round <m>r</m> <src name="Timing.TimeoutPropose"/>. They are <m>T_{propose} + r · T_{Δpropose}</m> and <m>T_{precommit} + r · T_{Δprecommit}</m> <src name="Timing.TimeoutPrecommit"/>. The four constants are positive.</li>
+</ul>
+
+<p class="spec">The Lean files write <code>none</code> for nil, and <code>-1</code> for the valid round −1. A message carries the value <m>v</m>, not its identifier <m>id(v)</m>.</p>
+
+<h3 id="executions">Executions and temporal operators</h3>
+
+<p>An <dfn>execution</dfn> is an infinite sequence of states <m>σ_0, σ_1, σ_2, …</m> The first state is an initial state. Each next state comes from one step of the model, or it is equal to the state before. In the timed model, a step is one of four kinds: a step of a correct process or of a faulty process, a delivery, or a tick of the clock <src name="Spec" file="Termination/Spec.lean"/>.</p>
+
+<p>Let <m>φ</m> and <m>ψ</m> be properties of states:</p>
+<ul>
+<li><m>□ φ</m>, read "always <m>φ</m>", is true at a state if <m>φ</m> is true at that state and at each later state.</li>
+<li><m>◇ φ</m>, read "eventually <m>φ</m>", is true at a state if <m>φ</m> is true at that state or at a later state.</li>
+<li><m>φ ↝ ψ</m>, read "<m>φ</m> leads to <m>ψ</m>", means <m>□ (φ ⇒ ◇ ψ)</m> <src name="LeadsTo"/>. If <m>φ</m> is true at a state, then <m>ψ</m> is true at that state or at a later state.</li>
+</ul>
+<p>An execution satisfies a formula if the formula is true at the first state of the execution. Each liveness claim in these documents has a formula with these symbols. Just below the formula, the same claim is in words. A claim with a time bound has explicit times.</p>
+
+<p class="spec">In the Lean files, an execution is a function from the natural numbers to the states. Each temporal operator is a quantifier over the positions of the execution. A safety claim is about the reachable states, that is, the states at the end of a finite sequence of steps from an initial state <src name="Reachable" file="Spec/Spec.lean"/>. A claim <m>□ φ</m> about each execution of a model is the claim that <m>φ</m> is true in each reachable state of the model.</p>
+
+<h2 id="protocol">The protocol for one height</h2>
+
+<p>Fast Tendermint decides one value in a sequence of rounds 0, 1, 2, and so on. Each round <m>r</m> has one proposer, <m>proposer(r)</m>. The paper divides a round into two steps, <m>propose</m> and <m>precommit</m>, and <m>step_p</m> records the step of <m>p</m>:</p>
+<ol>
+<li>The proposer of the round sends a proposal for a value.</li>
+<li>Each process then sends one precommit, for the proposed value or for <m>nil</m>, and moves to the <m>precommit</m> step.</li>
+</ol>
+<p>In the model, a step is one use of a transition rule, as <a href="#pseudocode">Pseudo-code</a> says. Thus "the <m>propose</m> step" names a value of <m>step_p</m>, and "a step" alone names one use of a rule.</p>
+<p>A process decides a non-nil value <m>v</m> when it has two things: a proposal of <m>v</m> with the valid round −1, and <m>n − f</m> precommits for <m>v</m> in one round. If a round does not decide, a timeout moves the processes to the next round.</p>
+
+<fig name="good_round">This figure shows one round in the good case, with six processes and <m>f = 1</m>. The faulty process <m>p_6</m> sends nothing. The proposer <m>p_1</m> proposes <m>v</m>, and each correct process precommits <m>v</m>. Each correct process then receives <m>5 = n − f</m> precommits for <m>v</m> and decides <m>v</m>.</fig>
+
+<h3 id="pseudocode">Pseudo-code</h3>
+
+<p>This pseudo-code gives the <dfn>transition rules</dfn>, or <em>rules</em> for short, of a correct process <m>p</m> in the timed model. A transition rule has a condition and an effect, and each step of the process applies one rule. A rule that starts with <b>upon</b> runs when its condition is true. A condition on messages uses the messages that <m>p</m> received, and it counts their distinct senders. The sections about <a href="#delivery">delivery</a> and about <a href="#time">the clock</a> define the received messages and the timers.</p>
+
+<div class="paper"><p>The left column gives the lines of Algorithm 1 in version 2 of the paper by Vander Vos and Cason, <a href="https://arxiv.org/abs/2608.13434v2">Fast Tendermint: Speeding Up a Foundational Consensus Protocol</a>. The note "Differences from the paper" after the table of rules gives the differences from the paper.</p></div>
+
+<pseudo>
+1–4, 17 | Initialization:
+    |   round_p ← 0,  step_p ← propose,  decision_p ← nil,  valid_p ← (−1, nil)
+    |   if proposer(0) ≠ p then schedule OnTimeoutPropose(0) after timeoutPropose(0)
+    |
+5–10, 16–17 | function StartRound(r):
+    |   round_p ← r,  step_p ← propose
+    |   if proposer(r) = p then start the wait timer timeoutPrecommit(r)
+    |   else schedule OnTimeoutPropose(r) after timeoutPropose(r)
+    |
+8, 11–15 | upon proposer(round_p) = p, once in each round,
+    |       while round_p = 0 ∨ valid_p.round ≥ round_p − 1 ∨ the wait timer expired:
+    |   if valid_p.value = nil then v ← some value with validate(v)
+    |   else v ← valid_p.value
+    |   broadcast ⟨PROPOSAL, round_p, v, valid_p.round⟩
+    |
+39–41 | upon 2f + 1 ⟨PRECOMMIT, r, v⟩ with round_p &gt; r &gt; valid_p.round
+    |       while proposer(round_p) = p ∧ round_p &gt; 0 ∧ no proposal yet
+    |       ∧ valid_p.round &lt; round_p − 1 ∧ the wait timer runs:
+    |   valid_p ← (r, v)
+    |
+18–23 | upon ⟨PROPOSAL, round_p, v, −1⟩ from proposer(round_p) while step_p = propose:
+    |   if validate(v) ∧ (valid_p.round = −1 ∨ valid_p.value = v) then
+    |     broadcast ⟨PRECOMMIT, round_p, v⟩
+    |   else
+    |     broadcast ⟨PRECOMMIT, round_p, nil⟩
+    |   step_p ← precommit
+    |
+24–31 | upon ⟨PROPOSAL, round_p, v, vr⟩ from proposer(round_p) and 2f + 1 ⟨PRECOMMIT, vr, v⟩
+    |       with 0 ≤ vr &lt; round_p while step_p = propose:
+    |   if valid_p.round ≤ vr ∨ valid_p.value = v then
+    |     if valid_p.round ≤ vr then valid_p ← (vr, v)
+    |     broadcast ⟨PRECOMMIT, round_p, v⟩
+    |   else
+    |     broadcast ⟨PRECOMMIT, round_p, nil⟩
+    |   step_p ← precommit
+    |
+32–33 | upon 2f + 1 ⟨PRECOMMIT, round_p, v⟩ with round_p &gt; valid_p.round:
+    |   valid_p ← (round_p, v)
+    |
+34–35 | upon n − f ⟨PRECOMMIT, r, ∗⟩ with r ≥ round_p, for the first time for r:
+    |   schedule OnTimeoutPrecommit(r) after timeoutPrecommit(r)
+    |
+36–37 | upon ⟨PROPOSAL, r, v, −1⟩ from proposer(r) and n − f ⟨PRECOMMIT, r′, v⟩:
+    |   decision_p ← v
+    |
+42–45 | function OnTimeoutPropose(r):
+    |   if step_p = propose then
+    |     broadcast ⟨PRECOMMIT, round_p, nil⟩,  step_p ← precommit
+    |
+46–50 | function OnTimeoutPrecommit(r):
+    |   if r ≥ round_p ∧ decision_p = nil then
+    |     if 2f + 1 ⟨PRECOMMIT, r, v⟩ with r &gt; valid_p.round then valid_p ← (r, v)
+    |     StartRound(r + 1)
+</pseudo>
+
+
+<p>This table gives the name and the Lean definition of each rule, and of the other three kinds of steps.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Lines</th><th>Name</th><th>Lean</th></tr></thead>
+<tbody>
+<tr><td><pl>1 to 4 and 17</pl></td><td>the initial state</td><td><src name="Init" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>8 and 11 to 15</pl></td><td>the <dfn>proposal rule</dfn></td><td><src name="Action.tPropose" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>39 to 41</pl></td><td>the <dfn>wait rule</dfn></td><td><src name="Action.tWaitForValidStep" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>18 to 23</pl></td><td>the <dfn>fresh-proposal rule</dfn></td><td><src name="Action.tFreshProposal" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>24 to 31</pl></td><td>the <dfn>re-proposal rule</dfn></td><td><src name="Action.tReProposal" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>32 and 33</pl></td><td>the <dfn>observation rule</dfn></td><td><src name="Action.tObservation" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>34 and 35</pl></td><td>the <dfn>quorum-any rule</dfn></td><td><src name="Action.tQuorumAny" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>36 and 37</pl></td><td>the <dfn>decision rule</dfn></td><td><src name="Action.tDecision" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>42 to 45</pl></td><td>the <dfn>propose-timeout rule</dfn></td><td><src name="Action.tOnTimeoutPropose" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td><pl>46 to 50</pl></td><td>the <dfn>precommit-timeout rule</dfn></td><td><src name="Action.tOnTimeoutPrecommit" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td></td><td>a step of a faulty process</td><td><src name="Action.tFaultyStep" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td></td><td>a delivery of messages</td><td><src name="Action.deliver" file="PartialSync/Spec.lean"/></td></tr>
+<tr><td></td><td>a tick of the clock</td><td><src name="Action.tick" file="PartialSync/Spec.lean"/></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="paper"><p>The paper names the fresh-proposal rule, the re-proposal rule, the observation rule, the quorum-any rule, and the decision rule. The other names of the table are names of these documents.</p></div>
+
+<p class="spec">The conditions of the rules are at <src name="enabled" file="PartialSync/Spec.lean"/>, and their effects are at <src name="effect" file="PartialSync/Spec.lean"/>. StartRound is at <src name="startRound" file="PartialSync/Spec.lean"/>.</p>
+
+<p>The quorum-any rule starts a precommit timer when the process received <m>n − f</m> precommits of a round <m>r</m>, for any payloads. When this timer expires, the precommit-timeout rule moves the process to round <m>r + 1</m>, if <m>r ≥ round_p</m> and the process did not decide. This is the only way to change the round, and it can skip rounds when <m>r &gt; round_p</m>.</p>
+
+<note title="Differences from the paper">
+<ul>
+<li>The model covers one height. <m>proposer(r)</m> is a fixed function from rounds to processes. The termination theorem has a premise on this function, see <a href="#proposers">Proposers and timeouts</a>.</li>
+<li>The wait rule (<pl>lines 39 to 41</pl>) is a rule of its own, and it is not a loop inside StartRound. The other rules and timers of the proposer can run during the wait. The wait ends when the wait timer expires, or when <m>valid_p.round ≥ round_p − 1</m>. A round change also ends it.</li>
+<li>The proposal rule (<pl>lines 11 to 15</pl>) is a separate rule, and it runs once in each round. The proposer takes any valid value, in place of the function getValue of the paper.</li>
+<li>A message carries the value <m>v</m> and not an identifier <m>id(v)</m>.</li>
+<li>Each process has one propose timer, and StartRound replaces it. Thus the propose timer always belongs to the current round, and the model has no test <m>r = round_p</m> (<pl>line 43</pl>). Each process has one precommit timer for each round, because the quorum-any rule can schedule the timer of each round <m>r ≥ round_p</m>.</li>
+<li>The decision rule (<pl>lines 36 and 37</pl>) can run again after a decision. The agreement theorem shows that it then writes the same value.</li>
+</ul>
+</note>
+
+<h3 id="valid">The valid pair</h3>
+
+<p>The valid pair is the state of a process that protects agreement, and it also helps termination. Its purpose is to keep a value that a round can decide. A value <m>v</m> can be decided in round <m>r</m> only if <m>n − f</m> processes precommit <m>v</m> in round <m>r</m>. Then each set of <m>n − f</m> precommits of round <m>r</m> has <m>2f + 1</m> precommits for <m>v</m>, by fact 4 of <a href="#faults">Processes and faults</a>. Thus a process that received <m>2f + 1</m> precommits for <m>v</m> in round <m>r</m> can set <m>valid_p ← (r, v)</m>, if its valid round is not higher than <m>r</m>. Four rules do this, each with its own condition on the valid round:</p>
+<ul>
+<li>The observation rule (<pl>lines 32 and 33</pl>) does it for the current round.</li>
+<li>The precommit-timeout rule (<pl>lines 46 to 50</pl>) does it for the round <m>r</m> of the expired timer, before the process leaves round <m>r</m>.</li>
+<li>The re-proposal rule (<pl>line 27</pl>) does it for the valid round of the proposal, which is an earlier round.</li>
+<li>The wait rule (<pl>lines 39 to 41</pl>) does it for an earlier round, while the proposer waits.</li>
+</ul>
+<p>Assume that a process has a valid pair. It precommits a different value only on a proposal with a valid round that is at least its own (<pl>line 25</pl>). The <m>2f + 1</m> precommits of round <m>vr</m> are then evidence that is not older than the evidence of the process. A proposer with a valid pair proposes its valid value with its valid round (<pl>line 15</pl>). In a round <m>r &gt; 0</m>, the proposer first waits for the valid pair of round <m>r − 1</m>, at most <m>timeoutPrecommit(r)</m>.</p>
+
+<div class="paper"><p>The paper describes the valid pair as a merge of two pairs of Tendermint: the locked value, which is a safety mechanism, and the valid value, which is a liveness mechanism.</p></div>
+
+<p class="spec">The TLA+ README of the repository shows that version 1 of Algorithm 1, without <pl>lines 48 and 49</pl>, does not satisfy agreement. In version 1, a process can leave round <m>r</m> through the quorum-any rule with a valid round below <m>r</m>. The README describes a run with <m>n = 6</m> and no faulty process, in which two correct processes decide different values.</p>
+
+
+<insight>
+<li>A round has no prevote step. The <m>2f + 1</m> precommits that a valid pair needs take the place of the prevote quorum of Tendermint. Because <m>n &gt; 5f</m>, a value that can be decided in round <m>r</m> has <m>2f + 1</m> precommits in each set of <m>n − f</m> precommits of round <m>r</m>.</li>
+<li>A process changes its round only when a precommit timer expires, and only the quorum-any rule starts this timer. The <m>n − f</m> precommits of the quorum-any rule include the <m>2f + 1</m> precommits for a value that round <m>r</m> can decide. Thus <pl>lines 48 and 49</pl> give the process the valid pair of round <m>r</m> before it leaves round <m>r</m>.</li>
+</insight>
+
+<h2 id="model">The system model</h2>
+
+<h3 id="faults">Processes and faults</h3>
+
+<p>The set <m>FP</m> of faulty processes is fixed, but the processes do not know it. A faulty process can send any well-formed message with its own name as the sender. In a well-formed proposal, the valid round is −1 or more <src name="Action.tFaultyStep" file="PartialSync/Spec.lean"/>. Thus it can send two different precommits in one round, propose two values, or send nothing. It cannot send a message in the name of another process. No rule and no claim reads the state of a faulty process.</p>
+
+<p>The proofs use these facts about sets of processes. Each count is a count of distinct processes.</p>
+<ol>
+<li>A set of <m>n − f</m> processes and a set of <m>2f + 1</m> processes have a correct process in common <src name="lemma1"/>.</li>
+<li>A set of <m>2f + 1</m> processes has at least <m>f + 1</m> correct processes, so it has a correct process <src name="smallHasCorrect"/>.</li>
+<li><m>n − f ≥ 2f + 1</m> <src name="largeIsSmall"/>. Also, the correct processes are at least <m>n − f</m> <src name="processesFacts"/>.</li>
+<li>Divide a set of <m>n − f</m> processes into two parts. If the second part has at most <m>f</m> correct processes, then the first part has at least <m>2f + 1</m> processes <src name="splitCount"/>.</li>
+</ol>
+<p>The facts follow from <m>|FP| ≤ f</m> and <m>n &gt; 5f</m> by arithmetic. For example, in fact 4, the second part has at most <m>f</m> correct and <m>f</m> faulty processes. Thus the first part has at least <m>n − f − 2f = n − 3f</m> processes. Because <m>n ≥ 5f + 1</m>, this count is at least <m>2f + 1</m>.</p>
+
+<div class="paper"><p>Fact 1 is Lemma 1 of the paper.</p></div>
+
+<h3 id="delivery">Messages and delivery</h3>
+
+<p>Each correct process has a set of received messages, and its rules read only this set. When a correct process sends a message, it receives the message at once, and the message becomes available to all correct processes <src name="broadcast"/>. A delivery step gives a process all the messages that are available to it <src name="Action.deliver" file="PartialSync/Spec.lean"/>.</p>
+
+<p>A message of a faulty process becomes available when a correct process receives it for the first time. From then on, it is available to all correct processes, as the message of a correct process is.</p>
+
+<p>The <dfn>send time</dfn> of a message is the time when it becomes available <src name="State.sentTime"/>. Delivery satisfies this condition <src name="DeliveryDeadline"/>:</p>
+
+<p class="rule">A message with the send time <m>t</m> reaches each correct process at or before <m>max(t, GST) + Δ</m>.</p>
+
+<p>Thus a message that was sent before GST can wait until GST, a time that no process knows. After GST, a message arrives within <m>Δ</m>.</p>
+
+<div class="paper"><p>The paper calls this property Gossip communication.</p></div>
+
+<fig name="delivery">This figure shows the delivery deadline. The message <m>m_1</m> has a send time <m>t_1</m> before GST, so it reaches each correct process by <m>GST + Δ</m>. The message <m>m_2</m> has a send time <m>t_2</m> after GST, so it reaches each correct process by <m>t_2 + Δ</m>.</fig>
+
+<h3 id="time">The clock, timers, and maximal progress</h3>
+
+<p>The global clock <m>now</m> is a natural number. It starts at 0, and only the tick changes it, by 1. A process uses the clock only through timers. A timer for the timeout <m>T</m> that a process starts at time <m>t</m> expires at time <m>t + T</m>. A timeout rule can run when its timer has expired. Each process has three kinds of timers: the propose timer, the wait timer of the proposer, and one precommit timer for each round <src name="State" file="PartialSync/Spec.lean"/>.</p>
+
+<p>The tick <src name="Action.tick" file="PartialSync/Spec.lean"/> has three conditions:</p>
+<ol>
+<li>Something waits for the clock: a correct process did not receive a sent message, or a correct process has a timer that has not expired <src name="TickUseful"/>. Thus the clock does not advance when nothing waits for it.</li>
+<li>No correct process can apply a rule that changes the state. The model calls this condition <dfn>maximal progress</dfn> <src name="CanCompute"/>.</li>
+<li>The clock is before the delivery deadline of each message that a correct process did not receive. Thus the clock can reach a deadline, but it cannot pass it.</li>
+</ol>
+
+<p>Because of maximal progress, the clock does not move while a correct process can act on its received messages. For example, assume that a process received a proposal before its propose timer expires. Then the clock does not reach the time of the expiry while the process can act on the proposal.</p>
+
+<p>The constant <m>Δ</m> must be positive <src name="Timing.deltaPos"/>. Figure 3 shows why.</p>
+
+<fig name="delta_zero">This figure shows why <m>Δ</m> must be positive. With <m>Δ = 0</m>, a message with the send time <m>t ≥ GST</m> has its deadline at <m>t</m>. A faulty process sends a new message after each delivery. Each new message stops the tick until all correct processes receive it. Faulty processes have no fairness, and nothing forces the clock to move first. Thus the clock stays at <m>t</m>, and no timer expires. This figure shows an argument, not a run that a machine checked.</fig>
+
+<insight>
+<li>Maximal progress changes a time bound into a property of states. For example, the claim that a process acts on a proposal before its timer expires becomes a claim about each state. Induction over the steps can prove such a claim.</li>
+<li>The model gives no fairness to faulty processes. But with <m>Δ = 0</m>, a faulty process can still stop the clock.</li>
+</insight>
+
+<h3 id="fairness">Fairness</h3>
+
+<p>The termination theorem is about fair executions <src name="Fairness"/>. <dfn>Weak fairness</dfn> for a kind of step means this: if a step of this kind is possible in each state from some state on, then such steps occur an infinite number of times <src name="WeakFair"/>. A <dfn>fair execution</dfn> satisfies weak fairness for each <a class="term" href="#def-transition-rules">rule</a> of each correct process, for the delivery to each correct process, and for the tick. Faulty processes get no fairness.</p>
+
+<p>Thus if a rule of a correct process can run and stays able to run, then it eventually runs. Also, if the tick stays possible, then the clock eventually advances.</p>
+
+<p class="spec">In the Lean files, weak fairness applies to families of steps <src name="Family"/>. A family holds the steps of one rule and one process. The quorum-any rule and the precommit-timeout rule have one family for each round. The decision rule has one family for each value. A step of a family is possible only if it changes the state <src name="FamEnabled"/>.</p>
+
+<h3 id="proposers">Proposers and timeouts</h3>
+
+<p>The function <m>proposer</m> is fixed. It can choose faulty processes, and a faulty proposer can stay silent. The termination theorem has two premises <src name="TerminationConditions"/>. The first premise is on <m>proposer</m> <src name="EveryCorrectProposesAgain"/>:</p>
+
+<mb>∀ p ∈ CP : ∀ b ∈ ℕ :   ∃ r &gt; b : proposer(r) = p</mb>
+
+<p>In words, each correct process is the proposer of an infinite number of rounds. A round-robin choice of proposers satisfies the premise. The second premise is <m>T_{Δpropose} &gt; T_{Δprecommit}</m>: the propose timeout grows faster from round to round than the precommit timeout.</p>
+
+<div class="paper"><p>The paper assumes that the proposers rotate, and Theorem 7 of the paper assumes <m>timeoutPropose(r) &gt; 2 · timeoutPrecommit(r)</m>. This assumption at each round gives the second premise.</p></div>
+
+<insight>
+<li>A faulty proposer can stop the progress of its own round. GST is not known, so the rounds after GST are not known. The first premise gives a round with a correct proposer after each bound.</li>
+<li>In a good round, the processes wait for the proposal. This wait must be longer than the wait of the proposer for the valid pairs, plus <m>2Δ</m>. With <m>T_{Δpropose} &gt; T_{Δprecommit}</m>, the difference <m>timeoutPropose(r) − timeoutPrecommit(r)</m> has no upper limit. With equal increments, the difference is the same at each round, and it can be too short at each round.</li>
+</insight>
+
+<h3 id="models">The untimed and the asynchronous models</h3>
+
+<p>Agreement is proved for two more models without a clock. They have the same processes, messages, and rules as the timed model, with these differences.</p>
+
+<p>The <dfn>untimed model</dfn> <src name="Action" file="Spec/Spec.lean"/> has no clock, no timers, and no received messages:</p>
+<ol>
+<li>Each rule reads all the messages that were sent. A message of a faulty process is sent as soon as the faulty process sends it.</li>
+<li>The quorum-any rule and the precommit-timeout rule are one rule <src name="Action.onTimeoutPrecommit" file="Spec/Spec.lean"/>. It can run in each state where its other conditions are true.</li>
+<li>The propose-timeout rule can run in each state where a process that is not the proposer is in the <m>propose</m> step.</li>
+<li>The wait rule is a part of the proposal rule, and its update of the valid pair is optional <src name="Action.propose" file="Spec/Spec.lean"/>.</li>
+</ol>
+
+<p>The <dfn>asynchronous model</dfn> <src name="Action" file="Async/Spec.lean"/> adds to the untimed model the state of each precommit timer: off, on, or expired <src name="PcState"/>. The quorum-any rule and the precommit-timeout rule are two rules, as in the timed model. Each of the two rules reads a set <m>E</m> of precommits that were sent, which stands for the precommits that the process received. The quorum-any rule of round <m>r</m> sets the timer of round <m>r</m> to on. When this timer is on, the precommit-timeout rule sets it to expired. If also <m>r ≥ round_p</m> and <m>p</m> did not decide, this rule moves <m>p</m> to round <m>r + 1</m>. Otherwise it changes only the timer. The wait rule is a rule of its own.</p>
+
+<p>The timed model refines the asynchronous model, as claim <a href="agreement-proof.html#r1">R1</a> of the agreement document shows. Thus agreement is also true in the timed model, by claim <a href="agreement-proof.html#r2">R2</a>. The asynchronous model does not refine the untimed model, because it splits some steps into two steps. Thus the asynchronous model has its own proof of agreement, and validity is proved only for the untimed model.</p>
+
+<insight>
+<li>In the two models without a clock, each delay and each timeout is arbitrary. Thus a proof in these models uses no timing assumption.</li>
+<li>The models without a clock have no fairness condition, so the Lean files state no termination claim for them. Each claim of the termination document is about the timed model only.</li>
+</insight>
+
+<h2 id="theorems">The three theorems</h2>
+
+<h3 id="agreement">Agreement</h3>
+
+<stmt label="Theorem">
+<mb>□ (∀ p, q ∈ CP :   decision_p ≠ nil   ∧ decision_q ≠ nil   ⇒   decision_p = decision_q)</mb><src name="agreementThm"/><src name="asyncAgreementThm"/><src name="timedAgreementThm"/>
+<p>In each execution of the untimed model, of the asynchronous model, and of the timed model, no two correct processes decide different values.</p>
+</stmt>
+
+<p class="spec">The property is at <src name="Agreement" file="Spec/Spec.lean"/>. Each Lean theorem has the premise that the state is reachable, in place of <m>□</m>. The three references are the theorems for the untimed model, for the asynchronous model, and for the timed model.</p>
+
+<p>Agreement holds in all executions, also in executions that are not fair. The proof of agreement does not use the clock, the delivery deadline, fairness, or the premises on proposers and timeouts.</p>
+
+<insight>
+<li>A value <m>v</m> that is decided in round <m>r</m> has <m>n − f</m> precommits in round <m>r</m>. Assume that another value has <m>2f + 1</m> precommits in round <m>r</m>. By fact 1, a correct process sent a precommit for each of the two values in round <m>r</m>. A correct process sends one precommit in a round, so no other value has <m>2f + 1</m> precommits in round <m>r</m>.</li>
+<li>In a later round, the correct processes keep valid pairs that protect <m>v</m>. The agreement document proves that no other value gets <m>2f + 1</m> precommits in round <m>r</m> or later.</li>
+</insight>
+
+<h3 id="validity">Validity</h3>
+
+<stmt label="Theorem">
+<mb>□ (∀ p ∈ CP :   decision_p ≠ nil   ⇒   validate(decision_p))</mb><src name="validityThm"/>
+<p>In each execution of the untimed model, each value that a correct process decides is valid.</p>
+</stmt>
+
+<p class="spec">The property is at <src name="Validity" file="Spec/Spec.lean"/>.</p>
+
+<div class="paper"><p>This theorem is Theorem 4 of the paper.</p></div>
+
+<h3 id="termination">Termination</h3>
+
+<stmt label="Theorem">
+<mb>(∀ p ∈ CP : ∀ b ∈ ℕ :   ∃ r &gt; b : proposer(r) = p)   ∧   T_{Δpropose} &gt; T_{Δprecommit}   ⇒   ∀ p ∈ CP : ◇ (decision_p ≠ nil)</mb><src name="terminationThm"/>
+<p>Assume that each correct process is the proposer of an infinite number of rounds, and that the propose timeout grows faster than the precommit timeout. Then in each fair execution of the timed model, each correct process eventually decides.</p>
+</stmt>
+
+<p class="spec">The property is at <src name="Termination" file="Termination/Spec.lean"/>. The Lean theorem has one hypothesis: the execution satisfies the specification, that is, an initial state, steps of the model, and fairness.</p>
+
+<fig name="termination_timeline">This figure shows termination on a timeline, with six processes and the faulty process <m>p_6</m>. Before GST, messages can wait for an unknown time, and rounds can end without a decision. The timeouts grow with the round, so a later round is long enough for the messages of the round. After GST, messages arrive within <m>Δ</m>. Eventually, a round with a correct proposer decides, and each correct process decides. The theorem does not give a time bound. Each round is drawn as one interval for all processes, but the processes can enter a round at different times.</fig>
+
+<p>The termination document explains the proof.</p>
+
+<h2 id="checked">What the machine checked, and what the proof assumes</h2>
+
+<p>Lean 4, version 4.36.0, checked each step of the proofs. No proof has a step that the checker did not check, that is, the Lean files contain no <code>sorry</code>. The files declare no axioms. The command <code>make check</code> checks the axioms of nine theorems, which include the theorems of this document. Each uses only the three standard axioms of Lean: propositional extensionality, the axiom of choice, and the soundness of quotients.</p>
+
+<p>The proofs use these assumptions of the model:</p>
+<ul>
+<li>The set of processes is finite, at most <m>f</m> processes are faulty, and <m>n &gt; 5f</m>.</li>
+<li>A faulty process cannot send a message in the name of another process.</li>
+<li>At least one value is valid.</li>
+<li><m>Δ &gt; 0</m>, GST is a natural number, and the four timeout constants are positive.</li>
+<li>Termination also uses the fairness conditions and the two premises on proposers and timeouts.</li>
+</ul>
+
+<p>The untimed, the asynchronous, and the timed model have 8, 10, and 12 kinds of steps. The Lean files have finite sequences of steps that use each of these kinds. Lean checks each sequence. A text check of <code>make check</code> makes sure that each kind of step still occurs in a sequence. A fair execution of the timed model satisfies all the premises of the termination theorem <src name="termination_not_vacuous"/>. This execution has one process and <m>f = 0</m>. The process decides in round 0 after 7 steps. Thus the premises of the theorem can hold together.</p>
+
+<p>The Lean files have no runs of a model checker. The file <code>docs/tla-correspondence.md</code> in the folder of the Lean files gives the TLA+ counterpart of each Lean name. The counterexamples of the documents come from runs of the model checker TLC on the TLA+ model.</p>
+
+<p>The model covers one height with a fixed set of processes. It does not cover changes of the set of processes or accountability. It does not cover what an application does with the decided values.</p>
+
+<insight>
+<li>A hypothesis of a theorem is not an axiom, so the check of the axioms does not show it. The statement of each theorem gives its hypotheses.</li>
+<li>A theorem with false premises is true but says nothing. The fair execution with one process, in the paragraph about the finite sequences, shows that the premises of termination are not contradictory.</li>
+</insight>
+
+<h2 id="appendix">Appendix: names in the Lean files</h2>
+
+<appendix/>
