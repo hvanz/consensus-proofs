@@ -55,8 +55,8 @@ theorem lemma6_snap {h t j2 : Nat} {q : Process} (hq : C.Honest q) (hgst : T.gst
         · exact absurd ⟨q0, hq0, hh⟩ hcase
         · omega
       omega
-    have hr1 := Refinement.PartialSyncToAsync.reachable_toState (ρ.reachable j1)
-    have hr2 := Refinement.PartialSyncToAsync.reachable_toState (ρ.reachable j2)
+    have hr1 := Refinement.PartialSyncToAsync.reachable_toStateNF (ρ.reachable j1)
+    have hr2 := Refinement.PartialSyncToAsync.reachable_toStateNF (ρ.reachable j2)
     -- The timer of each honest process fired, and it voted for ⊥ₕ.
     have hdummy : ∀ q0, C.Honest q0 →
         Message.vote ⟨q0, h, .dummy h⟩ ∈ (ρ j1).sent := by

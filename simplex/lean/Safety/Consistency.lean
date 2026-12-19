@@ -70,7 +70,7 @@ variable [DecidableEq Process] {C : Config Process} {s : State Process Tx}
 /-- Let c be a finalized blockchain of height h ≥ 1 in the view of the honest
 process p, and let c′ be a notarized blockchain of height h or more in the view of
 the honest process q. Then c is a prefix of c′. -/
-theorem finalized_prefix (hr : Reachable C s) {p q : Process} (hp : C.Honest p)
+theorem finalized_prefix (hr : ReachableNF C s) {p q : Process} (hp : C.Honest p)
     (hq : C.Honest q) {c c' : List (Block Tx)}
     (hc : NotarizedChain C (s.view p) c) (h2 : 2 ≤ c.length)
     (hfin : HasFinalization C (s.view p) (c.length - 1))
@@ -86,19 +86,19 @@ theorem finalized_prefix (hr : Reachable C s) {p q : Process} (hp : C.Honest p)
     (hc'.2 _ hlt' h1).mono (view_subset_honestView hq)
   -- Lemma 3: neither block is the dummy block.
   have hf := hfin.mono (view_subset_honestView hp)
-  have l3 := lemma3_noDummyNotarization hr hf
+  have l3 := lemma3_noDummyNotarizationNF hr hf
   have hnd : c[c.length - 1]'hlt ≠ .dummy (c.length - 1) := fun e => l3 (e ▸ n1)
   have hnd' : c'[c.length - 1]'hlt' ≠ .dummy (c.length - 1) := fun e => l3 (e ▸ n2)
   -- Lemma 2: the two blocks are equal.
   have heq : c[c.length - 1]'hlt = c'[c.length - 1]'hlt' := by
     refine Classical.byContradiction fun hne => ?_
-    exact lemma2_notarizedUnique hr _ hne hnd hnd' ⟨n1, n2⟩
+    exact lemma2_notarizedUniqueNF hr _ hne hnd hnd' ⟨n1, n2⟩
   exact chain_prefix hc.1 hc'.1 h1 (by omega) hlt' heq hnd
 
 /-- Theorem 2, consistency: let LOG be an output of the honest process p, and let
 LOG′ be an output of the honest process q. Then LOG is a prefix of LOG′, or LOG′ is
 a prefix of LOG. -/
-theorem theorem2_consistency (hr : Reachable C s) {p q : Process} (hp : C.Honest p)
+theorem theorem2_consistencyNF (hr : ReachableNF C s) {p q : Process} (hp : C.Honest p)
     (hq : C.Honest q) {l l' : List Tx} (hl : l ∈ Outputs C (s.view p))
     (hl' : l' ∈ Outputs C (s.view q)) : l <+: l' ∨ l' <+: l := by
   obtain ⟨c, hc, rfl⟩ := hl
@@ -110,6 +110,16 @@ theorem theorem2_consistency (hr : Reachable C s) {p q : Process} (hp : C.Honest
   rcases Nat.le_total c.length c'.length with hle | hle
   · exact Or.inl (linearize_prefix (finalized_prefix hr hp hq hn h2 hf hn' hle))
   · exact Or.inr (linearize_prefix (finalized_prefix hr hq hp hn' h2' hf' hn hle))
+
+/-- Theorem 2, consistency, for each reachable state of the model in which no
+forgery occurred: let LOG be an output of the honest process p, and let LOG′ be an
+output of the honest process q. Then LOG is a prefix of LOG′, or LOG′ is a prefix
+of LOG. -/
+theorem theorem2_consistency (hr : Reachable C s) (hnf : s.forged = false)
+    {p q : Process} (hp : C.Honest p) (hq : C.Honest q) {l l' : List Tx}
+    (hl : l ∈ Outputs C (s.view p)) (hl' : l' ∈ Outputs C (s.view q)) :
+    l <+: l' ∨ l' <+: l :=
+  theorem2_consistencyNF (Reachable.toNF C hr hnf) hp hq hl hl'
 
 end Async
 

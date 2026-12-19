@@ -85,7 +85,7 @@ theorem theorem3_optimistic {tx : Tx} {t : Nat} (hf : C.faulty = []) (hgst : T.g
   intro i hi
   -- The state at the end of the time t, and the highest iteration of this state.
   obtain ⟨jt, hjt, hst⟩ := ρ.snap_exists (τ := t) (i := i) (by omega)
-  have hrt := Refinement.PartialSyncToAsync.reachable_toState (ρ.reachable jt)
+  have hrt := Refinement.PartialSyncToAsync.reachable_toStateNF (ρ.reachable jt)
   have hTt := ρ.timeInv jt
   obtain ⟨H, hH⟩ := Async.iteration_bounded_of_reachable hrt
   obtain ⟨p0, hp0⟩ := Config.exists_honest C

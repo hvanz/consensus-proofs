@@ -190,7 +190,7 @@ theorem sentTime_effect_step {s : PartialSync.State Process Tx} (a : Async.Actio
 
 /-- Each step of `Async` keeps the invariant. -/
 theorem TimeInv.step {s : PartialSync.State Process Tx} (hI : TimeInv T C s)
-    {a : Async.Action Process Tx} (he : Async.enabled C a s.toState)
+    {a : Async.Action Process Tx} (he : Async.enabledNF C a s.toState)
     (ht : timeGuard s a) : TimeInv T C (effect T C (.step a) s) := by
   by_cases hn : ∃ p c c', a = .nextIteration p c c'
   · obtain ⟨p, c0, c0', rfl⟩ := hn
@@ -376,7 +376,7 @@ theorem TimeInv.step {s : PartialSync.State Process Tx} (hI : TimeInv T C s)
 
 /-- Each reachable state satisfies the invariant. -/
 theorem timeInv_of_reachable {s : PartialSync.State Process Tx}
-    (hr : PartialSync.Reachable T C s) : TimeInv T C s := by
+    (hr : PartialSync.ReachableNF T C s) : TimeInv T C s := by
   induction hr with
   | init hi => exact TimeInv.init hi
   | @step s0 a _ _ he ih =>

@@ -1,8 +1,8 @@
 /-
 The effects of the steps of `Async` in a closed form.
 
-A multicast step of an honest process `p` adds a set `M` of messages to the pool
-and `expand M` to the view of `p`. It also changes the local flags of `p`. The
+A multicast step of an honest process `p` adds a set `M` of messages to the pool.
+It does not change the view of `p`. It also changes the local flags of `p`. The
 lemmas below give this form for the three steps that multicast. The safety
 invariants of `Safety/Pool.lean` and `Safety/Votes.lean` read these forms, and
 they need no case split on the `if` of the effects.
@@ -71,13 +71,6 @@ theorem union_assoc {α : Type} (a b c : Set α) : a ∪ b ∪ c = a ∪ (b ∪ 
     · exact Or.inl (Or.inr h)
     · exact Or.inr h
 
-/-- Two updates of the same argument are one update. -/
-theorem update_update_same {α β : Type} [DecidableEq α] (f : α → β) (a : α)
-    (v w : β) :
-    Function.update (Function.update f a v) a w = Function.update f a w := by
-  funext x
-  by_cases h : x = a <;> simp [h]
-
 end Sets
 
 /-! ## The messages of a step -/
@@ -114,8 +107,7 @@ def nextMsgs (s : State Process Tx) (p : Process) (c c' : List (Block Tx)) :
 theorem effect_checkProposal (s : State Process Tx) (p : Process)
     (m0 : Message Process Tx) :
     effect C (.checkProposal p m0) s =
-      { s with checkedProposal := Function.update s.checkedProposal p true,
-               view := Function.update s.view p (s.view p ∪ expand (checkMsgs C p m0)),
+      { s with checkedProposal := checkFlags s p m0,
                sent := s.sent ∪ checkMsgs C p m0 } := by
   cases m0 with
   | propose sdr h chain S =>
@@ -129,27 +121,26 @@ theorem effect_checkProposal (s : State Process Tx) (p : Process)
     · have hM : checkMsgs C p (.propose sdr h chain S) = ∅ := by
         apply Set.ext; intro x
         simp [checkMsgs, hp]
-      rw [hM, expand_empty, union_empty, union_empty, Function.update_eq_self]
+      rw [hM, union_empty]
       simp [effect, checkProposalEffect, hp]
   | vote v =>
     have hM : checkMsgs C p (Message.vote v : Message Process Tx) = ∅ := rfl
-    rw [hM, expand_empty, union_empty, union_empty, Function.update_eq_self]
+    rw [hM, union_empty]
     rfl
   | finalize q h =>
     have hM : checkMsgs C p (Message.finalize q h : Message Process Tx) = ∅ := rfl
-    rw [hM, expand_empty, union_empty, union_empty, Function.update_eq_self]
+    rw [hM, union_empty]
     rfl
   | notarized q chain S =>
     have hM : checkMsgs C p (Message.notarized q chain S : Message Process Tx) = ∅ :=
       rfl
-    rw [hM, expand_empty, union_empty, union_empty, Function.update_eq_self]
+    rw [hM, union_empty]
     rfl
 
 /-- The effect of step 2, when the timer fires. -/
 theorem effect_fireTimer (s : State Process Tx) (p : Process) :
     effect C (.fireTimer p) s =
       { s with timerFired := Function.update s.timerFired p true,
-               view := Function.update s.view p (s.view p ∪ expand {timerMsg s p}),
                sent := s.sent ∪ {timerMsg s p} } := rfl
 
 /-- The effect of step 4, followed by steps 1 and 2 for the next iteration. -/
@@ -158,8 +149,6 @@ theorem effect_nextIteration (s : State Process Tx) (p : Process)
     effect C (.nextIteration p c c') s =
       { s with iteration := Function.update s.iteration p (s.iteration p + 1),
                timerFired := Function.update s.timerFired p false,
-               checkedProposal := Function.update s.checkedProposal p false,
-               view := Function.update s.view p (s.view p ∪ expand (nextMsgs C s p c c')),
                sent := s.sent ∪ nextMsgs C s p c c' } := by
   by_cases ht : s.timerFired p = true <;> by_cases hl : p = C.Leader (s.iteration p + 1)
   · have hM : nextMsgs C s p c c'
@@ -170,16 +159,14 @@ theorem effect_nextIteration (s : State Process Tx) (p : Process)
       simp
     rw [hM]
     simp only [effect, nextIterationEffect, ht, eq_true hl, ite_true, State.multicast,
-      State.enterNext, expand_union, update_update_same, Function.update_self,
-      union_assoc]
+      State.enterNext, union_assoc]
   · have hM : nextMsgs C s p c c' = {Message.notarized p c (votesFor (s.view p) c)} := by
       apply Set.ext; intro x
       simp only [nextMsgs, Set.mem_ofPred_eq, Set.mem_singleton_iff, ht, eq_false hl]
       simp
     rw [hM]
     simp only [effect, nextIterationEffect, ht, eq_false hl, ite_true, ite_false,
-      State.multicast, State.enterNext, update_update_same, Function.update_self,
-      union_assoc]
+      State.multicast, State.enterNext, union_assoc]
   · have ht' : s.timerFired p = false := by simpa using ht
     have hM : nextMsgs C s p c c'
         = {Message.notarized p c (votesFor (s.view p) c)}
@@ -190,8 +177,7 @@ theorem effect_nextIteration (s : State Process Tx) (p : Process)
       simp [or_assoc]
     rw [hM]
     simp only [effect, nextIterationEffect, ht', eq_true hl, ite_true, Bool.false_eq_true,
-      ite_false, State.multicast, State.enterNext, expand_union, update_update_same,
-      Function.update_self, union_assoc]
+      ite_false, State.multicast, State.enterNext, union_assoc]
   · have ht' : s.timerFired p = false := by simpa using ht
     have hM : nextMsgs C s p c c'
         = {Message.notarized p c (votesFor (s.view p) c)}
@@ -201,8 +187,7 @@ theorem effect_nextIteration (s : State Process Tx) (p : Process)
       simp
     rw [hM]
     simp only [effect, nextIterationEffect, ht', eq_false hl, Bool.false_eq_true, ite_false,
-      State.multicast, State.enterNext, expand_union, update_update_same,
-      Function.update_self, union_assoc]
+      State.multicast, State.enterNext, union_assoc]
 
 end Messages
 

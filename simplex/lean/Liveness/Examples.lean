@@ -148,13 +148,12 @@ theorem inv_fire {n m : Nat} {s : Async.State P Tx} (p : P) (hnm : n ≤ m)
     (hit : s.iteration p ≤ m) (h : Inv n s) : Inv m (Async.effect C (.fireTimer p) s) := by
   rw [Async.effect_fireTimer]
   refine inv_step (X := {Async.timerMsg s p}) (h.mono hnm) (fun x hx => ?_) (fun x hx => hx)
-    (fun q x hx => ?_)
-  · obtain rfl := Set.mem_singleton_iff.1 hx
-    exact hit
-  · exact (Async.mem_update_union hx).elim Or.inl (fun hx => Or.inr hx.2)
+    (fun q x hx => Or.inl hx)
+  obtain rfl := Set.mem_singleton_iff.1 hx
+  exact hit
 
 theorem inv_deliver {n : Nat} {s : Async.State P Tx} (p : P) (h : Inv n s) :
-    Inv n (Async.effect C (.deliver p) s) :=
+    Inv n (Async.effect C (.deliver p s.sent) s) :=
   inv_step (X := s.sent) h h.sent (fun _ hm => Or.inl hm)
     fun _ _ hx => (Async.mem_update_union (M := expand s.sent) hx).elim Or.inl
       (fun hx => Or.inr hx.2)
@@ -164,7 +163,7 @@ theorem inv_next {n : Nat} {s : Async.State P Tx} {p : P} (hp : p.val < 3)
     Inv n (Async.effect C (.nextIteration p c c') s) := by
   rw [Async.effect_nextIteration]
   refine inv_step (X := Async.nextMsgs C s p c c') h ?_ (fun x hx => hx) fun q x hx =>
-    (Async.mem_update_union hx).elim Or.inl (fun hx => Or.inr hx.2)
+    Or.inl hx
   rintro x (rfl | ⟨-, rfl⟩ | ⟨hl, -⟩)
   · exact fun v hv => h.view p _ hv.1
   · trivial
@@ -177,10 +176,11 @@ views are empty. -/
 def a0 : Async.State P Tx where
   iteration := fun _ => 1
   timerFired := fun _ => false
-  checkedProposal := fun _ => false
+  checkedProposal := fun _ _ => false
   pending := fun _ => []
-  view := fun p => {m | p = C.Leader 1 ∧ C.Honest p ∧ m = initProposal C}
+  view := fun _ => ∅
   sent := {m | C.Honest (C.Leader 1) ∧ m = initProposal C}
+  forged := false
 
 /-- This definition is the initial state. -/
 def s0 : PartialSync.State P Tx where
@@ -191,7 +191,7 @@ def s0 : PartialSync.State P Tx where
   enteredAt := fun _ h => if h = 1 then some 0 else none
 
 theorem init_s0 : PartialSync.Init Tm C s0 :=
-  ⟨⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, rfl⟩,
+  ⟨⟨fun _ => rfl, fun _ => rfl, fun _ _ => rfl, fun _ => rfl, fun _ => rfl, rfl, rfl⟩,
     rfl, fun _ _ => rfl, fun _ => rfl, fun _ _ => rfl⟩
 
 /-- The invariant of the state with the index i. Let c = i / 18 and r = i % 18. -/
@@ -221,18 +221,17 @@ theorem good_init : Good 0 s0 where
   fired := fun _ _ _ => rfl
   expiry := fun _ _ => rfl
   low := ⟨fun _ hm => absurd hm.1 (by simp [Config.Honest]),
-    fun _ _ hm => by obtain ⟨rfl, hh, -⟩ := hm; exact absurd hh (by simp [Config.Honest])⟩
+    fun _ _ hm => hm.elim⟩
   pool := fun _ _ _ h1 h2 => by omega
   del := fun _ _ _ _ hm => absurd hm.1 (by simp [Config.Honest])
 
 theorem tick_step {i : Nat} {s : PartialSync.State P Tx} (hr : i % 18 < 6) (h : Good i s) :
     TickGuard Tm C s ∧ Good (i + 1) (effect Tm C .tick s) := by
-  refine ⟨⟨Or.inr ⟨0, (honest_iff _).2 (by decide), h.fired 0 (by decide)
-    (Or.inl (by simp; omega))⟩, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp hcs
     have hp3 := (honest_iff p).1 hp
     have hi1 := h.iter p hp3
-    rcases hcs with ⟨m, -, hm, chain, S, rfl⟩ | ⟨-, he⟩ | ⟨c', c'', ⟨⟨-, hn⟩, hlen, -⟩⟩
+    rcases hcs with ⟨chain, S, hm, -⟩ | ⟨-, he⟩ | ⟨c', c'', ⟨⟨-, hn⟩, hlen, -⟩⟩
     · exact h.low.view p _ hm
     · have := h.expiry p hp3
       have := h.now
@@ -261,7 +260,7 @@ theorem tick_step {i : Nat} {s : PartialSync.State P Tx} (hr : i % 18 < 6) (h : 
 
 theorem fire_step {i : Nat} {s : PartialSync.State P Tx} {p : P} (hp : p.val < 3)
     (hr : i % 18 = 6 + p.val) (h : Good i s) :
-    enabled Tm C (.step (.fireTimer p)) s
+    enabledNF Tm C (.step (.fireTimer p)) s
     ∧ Good (i + 1) (effect Tm C (.step (.fireTimer p)) s) := by
   have hit := h.iter p hp
   refine ⟨⟨h.fired p hp (Or.inl (by omega)), ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -298,7 +297,7 @@ theorem fire_step {i : Nat} {s : PartialSync.State P Tx} {p : P} (hp : p.val < 3
 
 theorem deliver_step {i : Nat} {s : PartialSync.State P Tx} {p : P} (hp : p.val < 3)
     (hr : i % 18 = 9 + 2 * p.val ∨ i % 18 = 15 + p.val) (h : Good i s) :
-    Good (i + 1) (effect Tm C (.step (.deliver p)) s) := by
+    Good (i + 1) (effect Tm C (.step (.deliver p s.sent)) s) := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · show s.now = 6 * ((i + 1) / 18) + min ((i + 1) % 18) 6
     have := h.now
@@ -329,7 +328,7 @@ theorem deliver_step {i : Nat} {s : PartialSync.State P Tx} {p : P} (hp : p.val 
 
 theorem next_step {i : Nat} {s : PartialSync.State P Tx} {p : P} (hp : p.val < 3)
     (hr : i % 18 = 10 + 2 * p.val) (h : Good i s) :
-    enabled Tm C (.step (.nextIteration p (dchain (i / 18 + 1)) (dchain (i / 18 + 1)))) s
+    enabledNF Tm C (.step (.nextIteration p (dchain (i / 18 + 1)) (dchain (i / 18 + 1)))) s
     ∧ Good (i + 1)
         (effect Tm C (.step (.nextIteration p (dchain (i / 18 + 1)) (dchain (i / 18 + 1)))) s) := by
   have hit := h.iter p hp
@@ -384,60 +383,70 @@ theorem next_step {i : Nat} {s : PartialSync.State P Tx} {p : P} (hp : p.val < 3
     exfalso
     omega
 
-/-- The step with the index i. The cycle has 18 steps. The steps 0 to 5 are `tick`.
+/-- The step with the index i from the state s. The cycle has 18 steps. The steps 0 to 5 are `tick`.
 The steps 6 to 8 fire the timers of the processes 0 to 2. The steps 9 to 14 alternate
 `deliver` and `nextIteration` for the processes 0 to 2. The steps 15 to 17 are
-`deliver` for the processes 0 to 2. -/
-def act (i : Nat) : PartialSync.Action P Tx :=
+`deliver` for the processes 0 to 2. Each `deliver` step gives the whole pool of s. -/
+def act (i : Nat) (s : PartialSync.State P Tx) : PartialSync.Action P Tx :=
   if i % 18 < 6 then .tick
   else if i % 18 < 9 then .step (.fireTimer (proc (i % 18 - 6)))
   else if i % 18 < 15 then
-    (if i % 2 = 1 then .step (.deliver (proc ((i % 18 - 9) / 2)))
+    (if i % 2 = 1 then .step (.deliver (proc ((i % 18 - 9) / 2)) s.sent)
      else .step (.nextIteration (proc ((i % 18 - 10) / 2)) (dchain (i / 18 + 1))
        (dchain (i / 18 + 1))))
-  else .step (.deliver (proc (i % 18 - 15)))
+  else .step (.deliver (proc (i % 18 - 15)) s.sent)
 
 theorem step_ok {i : Nat} {s : PartialSync.State P Tx} (h : Good i s) :
-    legal C (act i) ∧ enabled Tm C (act i) s ∧ Good (i + 1) (effect Tm C (act i) s) := by
+    legal C (act i s) ∧ enabledNF Tm C (act i s) s ∧ Good (i + 1) (effect Tm C (act i s) s) := by
   by_cases h1 : i % 18 < 6
-  · rw [show act i = .tick by simp [act, h1]]
+  · rw [show act i s = .tick by simp [act, h1]]
     exact ⟨trivial, tick_step h1 h⟩
   by_cases h2 : i % 18 < 9
-  · rw [show act i = .step (.fireTimer (proc (i % 18 - 6))) by simp [act, h1, h2]]
+  · rw [show act i s = .step (.fireTimer (proc (i % 18 - 6))) by simp [act, h1, h2]]
     have := proc_val (n := i % 18 - 6) (by omega)
     obtain ⟨he, hg⟩ := fire_step (p := proc (i % 18 - 6)) (by omega) (by omega) h
     exact ⟨(honest_iff _).2 (by omega), he, hg⟩
   by_cases h3 : i % 18 < 15
   · by_cases h4 : i % 2 = 1
-    · rw [show act i = .step (.deliver (proc ((i % 18 - 9) / 2))) by simp [act, h1, h2, h3, h4]]
+    · rw [show act i s = .step (.deliver (proc ((i % 18 - 9) / 2)) s.sent) by simp [act, h1, h2, h3, h4]]
       have := proc_val (n := (i % 18 - 9) / 2) (by omega)
-      exact ⟨(honest_iff _).2 (by omega), ⟨trivial, trivial⟩,
+      exact ⟨(honest_iff _).2 (by omega), ⟨Set.subset.refl _, trivial⟩,
         deliver_step (p := proc ((i % 18 - 9) / 2)) (by omega) (Or.inl (by omega)) h⟩
-    · rw [show act i = .step (.nextIteration (proc ((i % 18 - 10) / 2)) (dchain (i / 18 + 1))
+    · rw [show act i s = .step (.nextIteration (proc ((i % 18 - 10) / 2)) (dchain (i / 18 + 1))
         (dchain (i / 18 + 1))) by simp [act, h1, h2, h3, h4]]
       have := proc_val (n := (i % 18 - 10) / 2) (by omega)
       obtain ⟨he, hg⟩ := next_step (p := proc ((i % 18 - 10) / 2)) (by omega) (by omega) h
       exact ⟨(honest_iff _).2 (by omega), he, hg⟩
-  · rw [show act i = .step (.deliver (proc (i % 18 - 15))) by simp [act, h1, h2, h3]]
+  · rw [show act i s = .step (.deliver (proc (i % 18 - 15)) s.sent) by simp [act, h1, h2, h3]]
     have := proc_val (n := i % 18 - 15) (by omega)
-    exact ⟨(honest_iff _).2 (by omega), ⟨trivial, trivial⟩,
+    exact ⟨(honest_iff _).2 (by omega), ⟨Set.subset.refl _, trivial⟩,
       deliver_step (p := proc (i % 18 - 15)) (by omega) (Or.inr (by omega)) h⟩
 
 /-- The state with the index i + 1 is the effect of the step with the index i. -/
 noncomputable def st : Nat → PartialSync.State P Tx
   | 0 => s0
-  | i + 1 => effect Tm C (act i) (st i)
+  | i + 1 => effect Tm C (act i (st i)) (st i)
 
 theorem good_st (i : Nat) : Good i (st i) := by
   induction i with
   | zero => exact good_init
   | succ i ih => exact (step_ok ih).2.2
 
+/-- No forgery occurs in the run. -/
+theorem forged_st (i : Nat) : (st i).forged = false := by
+  induction i with
+  | zero => rfl
+  | succ i ih =>
+    obtain ⟨hl, he, -⟩ := step_ok (good_st i)
+    show (effect Tm C (act i (st i)) (st i)).forged = false
+    rw [PartialSync.forged_effect_of_enabledNF Tm C hl he]
+    exact ih
+
 /-- For n = 4 and δ = 1, the model has a run in which the clock passes each time. -/
 theorem nonZeno_run : ∃ ρ : Run P Tx Tm C, ρ.NonZeno := by
-  refine ⟨⟨st, init_s0, fun i => ?_⟩, fun τ => ⟨18 * (τ + 1), ?_⟩⟩
+  refine ⟨⟨st, init_s0, fun i => ?_, forged_st⟩, fun τ => ⟨18 * (τ + 1), ?_⟩⟩
   · obtain ⟨hl, he, -⟩ := step_ok (good_st i)
-    exact ⟨act i, hl, he, rfl⟩
+    exact ⟨act i (st i), hl, PartialSync.enabled_of_enabledNF Tm C he, rfl⟩
   · have := (good_st (18 * (τ + 1))).now
     show τ < (st (18 * (τ + 1))).now
     omega

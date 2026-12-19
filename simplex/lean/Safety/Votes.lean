@@ -5,12 +5,13 @@ process p and height h:
 * p sends at most one vote for a block other than ⊥ₕ;
 * p does not send both ⟨finalize, h⟩ and ⟨vote, h, ⊥ₕ⟩.
 
-The two flags `checkedProposal` and `timerFired`, and readings 2 and 3 of Section
-3 of the design, give these facts. A vote for a block other than ⊥ₕ is sent only
-by a step 3 in the current iteration, and this step sets `checkedProposal`. A vote
-for ⊥ₕ is sent only when the timer fires, and this step sets `timerFired`. A
-finalize vote is sent only when the timer did not fire. The flags become false
-again only when the iteration increases.
+The two flags `checkedProposal` and `timerFired`, and reading 3 of Section 3 of
+the design, give these facts. A vote for a block other than ⊥ₕ is sent only
+by a step 3 for h, and this step sets the flag `checkedProposal` of h. This flag
+never becomes false again. A vote for ⊥ₕ is sent only when the timer fires, and
+this step sets `timerFired`. A finalize vote is sent only when the timer did not
+fire. The flag `timerFired` becomes false again only when the iteration
+increases.
 -/
 import Safety.Effects
 
@@ -19,8 +20,8 @@ namespace SimplexLean.Async
 variable {Process Tx : Type}
 
 /-- The invariant of the votes. Let p be a process, and let h be a height.
-1. A vote of p for a block other than ⊥ₕ is from an iteration before the current
-   one, or from the current one with `checkedProposal p` true.
+1. If p sent a vote for a block other than ⊥ₕ, the flag `checkedProposal` of p
+   for h is true.
 2. A vote of p for ⊥ₕ is from an iteration before the current one, or from the
    current one with `timerFired p` true.
 3. A finalize vote of p is from an iteration before the current one.
@@ -28,7 +29,7 @@ variable {Process Tx : Type}
 5. p did not send both ⟨finalize, h⟩ and ⟨vote, h, ⊥ₕ⟩. -/
 def VoteInv (s : State Process Tx) : Prop :=
   (∀ p h b, Message.vote ⟨p, h, b⟩ ∈ s.sent → b ≠ .dummy h →
-      h < s.iteration p ∨ (h = s.iteration p ∧ s.checkedProposal p = true))
+      s.checkedProposal p h = true)
   ∧ (∀ p h, Message.vote ⟨p, h, .dummy h⟩ ∈ s.sent →
       h < s.iteration p ∨ (h = s.iteration p ∧ s.timerFired p = true))
   ∧ (∀ p h, Message.finalize p h ∈ s.sent → h < s.iteration p)
@@ -89,7 +90,7 @@ omit [DecidableEq Process] [DecidableEq Tx] in
 /-- The initial state satisfies the invariant: its pool holds only the proposal of
 L₁. -/
 theorem VoteInv.init (hi : Init C s) : VoteInv s := by
-  have hsent := hi.2.2.2.2.2
+  have hsent := hi.2.2.2.2.2.1
   have hmem : ∀ m, m ∈ s.sent → m = initProposal C := by
     intro m hm
     rw [hsent] at hm
@@ -113,40 +114,42 @@ theorem VoteInv.init (hi : Init C s) : VoteInv s := by
   · intro p h hm; exact absurd hm (hf p h)
 
 /-- Step 3 keeps the invariant. -/
-theorem VoteInv.checkProposal (hI : VoteInv s) {p : Process}
+theorem VoteInv.checkProposal (hI : VoteInv s) {p : Process} {k : Nat}
     {chain : List (Block Tx)} {S : Set (Vote Process Tx)}
-    (hchk : s.checkedProposal p = false) :
-    VoteInv (effect C (.checkProposal p
-      (.propose (C.Leader (s.iteration p)) (s.iteration p) chain S)) s) := by
+    (hchk : s.checkedProposal p k = false) :
+    VoteInv (effect C (.checkProposal p (.propose (C.Leader k) k chain S)) s) := by
   rw [effect_checkProposal]
   obtain ⟨h1, h2, h3, h4, h5⟩ := hI
   -- A vote of the new multicast is the vote of p for the last block.
-  have hnew : ∀ m, m ∈ checkMsgs C p
-      (.propose (C.Leader (s.iteration p)) (s.iteration p) chain S) →
-      ProposalPasses C (s.iteration p) chain S
-      ∧ m = .vote ⟨p, s.iteration p, chain.getLastD .genesis⟩ := fun m hm => hm
+  have hnew : ∀ m, m ∈ checkMsgs C p (.propose (C.Leader k) k chain S) →
+      ProposalPasses C k chain S
+      ∧ m = .vote ⟨p, k, chain.getLastD .genesis⟩ := fun m hm => hm
   -- The block of such a vote is not the dummy block.
-  have hnd : ProposalPasses C (s.iteration p) chain S →
-      chain.getLastD .genesis ≠ .dummy (s.iteration p) := fun hp => hp.2.2.1
+  have hnd : ProposalPasses C k chain S →
+      chain.getLastD .genesis ≠ .dummy k := fun hp => hp.2.2.1
   -- The new flags.
-  have hflag : ∀ q, s.checkedProposal q = true →
-      Function.update s.checkedProposal p true q = true := by
-    intro q hq
+  have hflag : ∀ q h, s.checkedProposal q h = true →
+      checkFlags s p (.propose (C.Leader k) k chain S) q h = true := by
+    intro q h hq
+    show Function.update s.checkedProposal p
+      (Function.update (s.checkedProposal p) k true) q h = true
     by_cases hqp : q = p
-    · rw [hqp, Function.update_self]
+    · subst hqp
+      rw [Function.update_self]
+      by_cases hk : h = k
+      · rw [hk, Function.update_self]
+      · rw [Function.update_of_ne hk]; exact hq
     · rw [Function.update_of_ne hqp]; exact hq
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · intro q h b hm hb
     rcases hm with hm | hm
-    · rcases h1 q h b hm hb with hlt | ⟨he, hc⟩
-      · exact Or.inl hlt
-      · exact Or.inr ⟨he, hflag q hc⟩
+    · exact hflag q h (h1 q h b hm hb)
     · obtain ⟨_, he⟩ := hnew _ hm
       simp only [Message.vote.injEq, Vote.mk.injEq] at he
       obtain ⟨rfl, rfl, _⟩ := he
-      refine Or.inr ⟨rfl, ?_⟩
-      show Function.update s.checkedProposal q true q = true
-      rw [Function.update_self]
+      show Function.update s.checkedProposal q
+        (Function.update (s.checkedProposal q) h true) q h = true
+      rw [Function.update_self, Function.update_self]
   · intro q h hm
     rcases hm with hm | hm
     · exact h2 q h hm
@@ -166,15 +169,13 @@ theorem VoteInv.checkProposal (hI : VoteInv s) {p : Process}
       obtain ⟨_, he⟩ := hnew _ hm'
       simp only [Message.vote.injEq, Vote.mk.injEq] at he
       obtain ⟨rfl, rfl, rfl⟩ := he
-      rcases h1 q _ b hm hb with hlt | ⟨_, hc⟩
-      · exact absurd hlt (Nat.lt_irrefl _)
-      · rw [hchk] at hc; cases hc
+      have hc := h1 q _ b hm hb
+      rw [hchk] at hc; cases hc
     · obtain ⟨_, he⟩ := hnew _ hm
       simp only [Message.vote.injEq, Vote.mk.injEq] at he
       obtain ⟨rfl, rfl, rfl⟩ := he
-      rcases h1 q _ b' hm' hb' with hlt | ⟨_, hc⟩
-      · exact absurd hlt (Nat.lt_irrefl _)
-      · rw [hchk] at hc; cases hc
+      have hc := h1 q _ b' hm' hb'
+      rw [hchk] at hc; cases hc
     · obtain ⟨_, he⟩ := hnew _ hm
       obtain ⟨_, he'⟩ := hnew _ hm'
       simp only [Message.vote.injEq, Vote.mk.injEq] at he he'
@@ -282,21 +283,7 @@ theorem VoteInv.nextIteration (hI : VoteInv s) {p : Process}
       exact absurd hm (vote_not_mem_nextMsgs C s p c c' v)
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · intro q h b hm hb
-    have hm' : Message.vote ⟨q, h, b⟩ ∈ s.sent := hold _ hm _ rfl
-    by_cases hqp : q = p
-    · refine Or.inl (hit q h ?_ hqp)
-      rcases h1 q h b hm' hb with hlt | ⟨he, _⟩
-      · omega
-      · omega
-    · rcases h1 q h b hm' hb with hlt | ⟨he, hc⟩
-      · left
-        show h < Function.update s.iteration p (s.iteration p + 1) q
-        rw [Function.update_of_ne hqp]; exact hlt
-      · right
-        show h = Function.update s.iteration p (s.iteration p + 1) q
-          ∧ Function.update s.checkedProposal p false q = true
-        rw [Function.update_of_ne hqp, Function.update_of_ne hqp]
-        exact ⟨he, hc⟩
+    exact h1 q h b (hold _ hm _ rfl) hb
   · intro q h hm
     have hm' : Message.vote ⟨q, h, .dummy h⟩ ∈ s.sent := hold _ hm _ rfl
     by_cases hqp : q = p
@@ -334,12 +321,13 @@ theorem VoteInv.nextIteration (hI : VoteInv s) {p : Process}
       · exact absurd hlt (Nat.lt_irrefl _)
       · rw [hft] at hc; cases hc
 
-/-- Each legal, enabled step keeps the invariant. -/
+/-- Each enabled step keeps the invariant. A `faultyStep` does not change the
+pool, so the invariant also holds with forgery. -/
 theorem VoteInv.step (hI : VoteInv s) {a : Action Process Tx}
     (he : enabled C a s) : VoteInv (effect C a s) := by
   cases a with
   | checkProposal p m0 =>
-    obtain ⟨hchk, _, chain, S, rfl⟩ := he
+    obtain ⟨_, k, chain, S, _, _, hchk, rfl⟩ := he
     exact hI.checkProposal hchk
   | fireTimer p => exact hI.fireTimer he
   | nextIteration p c c' => exact hI.nextIteration
@@ -357,13 +345,29 @@ theorem voteInv_of_reachable (hr : Reachable C s) : VoteInv s := by
 
 /-- A process sends at most one vote for a block other than ⊥ₕ at the height h.
 A faulty process sends no vote to the pool, so the fact is also true for it. -/
-theorem vote_unique (hr : Reachable C s) {p : Process} {h : Nat} {b b' : Block Tx}
+theorem vote_uniqueNF (hr : ReachableNF C s) {p : Process} {h : Nat} {b b' : Block Tx}
+    (hb : Message.vote ⟨p, h, b⟩ ∈ s.sent) (hb' : Message.vote ⟨p, h, b'⟩ ∈ s.sent)
+    (hnb : b ≠ .dummy h) (hnb' : b' ≠ .dummy h) : b = b' :=
+  (voteInv_of_reachable (ReachableNF.toReachable C hr).1).2.2.2.1 p h b b' hb hb' hnb hnb'
+
+/-- A process does not send both ⟨finalize, h⟩ and ⟨vote, h, ⊥ₕ⟩. -/
+theorem finalize_dummy_exclNF (hr : ReachableNF C s) {p : Process} {h : Nat}
+    (hf : Message.finalize p h ∈ s.sent)
+    (hd : Message.vote ⟨p, h, (.dummy h : Block Tx)⟩ ∈ s.sent) : False :=
+  (voteInv_of_reachable (ReachableNF.toReachable C hr).1).2.2.2.2 p h hf hd
+
+/-- A process sends at most one vote for a block other than ⊥ₕ at the height h,
+in each reachable state of the model, also with forgery. -/
+theorem vote_unique {s : State Process Tx} (hr : Reachable C s)
+    {p : Process} {h : Nat} {b b' : Block Tx}
     (hb : Message.vote ⟨p, h, b⟩ ∈ s.sent) (hb' : Message.vote ⟨p, h, b'⟩ ∈ s.sent)
     (hnb : b ≠ .dummy h) (hnb' : b' ≠ .dummy h) : b = b' :=
   (voteInv_of_reachable hr).2.2.2.1 p h b b' hb hb' hnb hnb'
 
-/-- A process does not send both ⟨finalize, h⟩ and ⟨vote, h, ⊥ₕ⟩. -/
-theorem finalize_dummy_excl (hr : Reachable C s) {p : Process} {h : Nat}
+/-- A process does not send both ⟨finalize, h⟩ and ⟨vote, h, ⊥ₕ⟩, in each
+reachable state of the model, also with forgery. -/
+theorem finalize_dummy_excl {s : State Process Tx} (hr : Reachable C s)
+    {p : Process} {h : Nat}
     (hf : Message.finalize p h ∈ s.sent)
     (hd : Message.vote ⟨p, h, (.dummy h : Block Tx)⟩ ∈ s.sent) : False :=
   (voteInv_of_reachable hr).2.2.2.2 p h hf hd

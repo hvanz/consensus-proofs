@@ -11,7 +11,7 @@ import PartialSync.Spec
 namespace SimplexLean.PartialSync.Examples
 
 open SimplexLean.Async (CheckProposalGuard FireTimerGuard NextIterationGuard NoForgery
-  checkProposalEffect nextIterationEffect newProposal newBlock)
+  checkFlags checkProposalEffect nextIterationEffect newProposal newBlock)
 
 /-- The instance has four processes. -/
 abbrev P := Fin 4
@@ -47,10 +47,11 @@ views are empty. -/
 def a0 : Async.State P T where
   iteration := fun _ => 1
   timerFired := fun _ => false
-  checkedProposal := fun _ => false
+  checkedProposal := fun _ _ => false
   pending := fun _ => []
-  view := fun p => {m | p = C.Leader 1 ∧ C.Honest p ∧ m = initProposal C}
+  view := fun _ => ∅
   sent := {m | C.Honest (C.Leader 1) ∧ m = initProposal C}
+  forged := false
 
 /-- This definition is the initial state. -/
 def s0 : State P T where
@@ -61,7 +62,7 @@ def s0 : State P T where
   enteredAt := fun _ h => if h = 1 then some 0 else none
 
 theorem reachable_s0 : Reachable Tm C s0 :=
-  .init ⟨⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, rfl⟩,
+  .init ⟨⟨fun _ => rfl, fun _ => rfl, fun _ _ => rfl, fun _ => rfl, fun _ => rfl, rfl, rfl⟩,
     rfl, fun _ _ => rfl, fun _ => rfl, fun _ _ => rfl⟩
 
 /-- The three honest processes are a quorum. -/
@@ -77,13 +78,12 @@ theorem quorum_ne_nil {Q : List P} (hQ : C.IsQuorum Q) : Q ≠ [] := by
 theorem tickGuard_quiet (s : State P T) (hb : s.toState = a0)
     (hexp : ∀ p, s.timerExpiry p = 6) (hnow : s.now < 6) : TickGuard Tm C s := by
   have hview : ∀ p, C.Honest p → ∀ m, m ∉ s.view p := by
-    intro p hp m hm
+    intro p _ m hm
     rw [hb] at hm
-    obtain ⟨rfl, hh, -⟩ := hm
-    exact hh (by decide)
-  refine ⟨.inr ⟨0, by simp [Config.Honest], by rw [hb]; rfl⟩, ?_, ?_⟩
-  · rintro p hp (⟨m, -, hm, -⟩ | ⟨-, he⟩ | ⟨c, c', ⟨⟨-, hn⟩, hlen, -⟩⟩)
-    · exact hview p hp m hm
+    exact hm
+  refine ⟨?_, ?_⟩
+  · rintro p hp (⟨chain, S, hm, -⟩ | ⟨-, he⟩ | ⟨c, c', ⟨⟨-, hn⟩, hlen, -⟩⟩)
+    · exact hview p hp _ hm
     · rw [hexp] at he; omega
     · rw [hb] at hlen
       obtain ⟨Q, hQ, hv⟩ := hn 1 (by simp [a0] at hlen; omega) (by omega)
@@ -102,6 +102,10 @@ abbrev prop1 : Message P T := .propose 3 1 [.genesis, b1] ∅
 /-- The notarized blockchain b₀, ⊥₁. -/
 abbrev d1 : List (Block T) := [.genesis, .dummy 1]
 
+/-- The votes of the honest processes for ⊥₁. -/
+abbrev dvotes1 : Set (Message P T) :=
+  {.vote ⟨0, 1, .dummy 1⟩, .vote ⟨1, 1, .dummy 1⟩, .vote ⟨2, 1, .dummy 1⟩}
+
 /-- The proposal of the faulty L₁ passes the checks of step 3. -/
 theorem passes1 : ProposalPasses C 1 [.genesis, b1] (∅ : Set (Vote P T)) := by
   refine ⟨by unfold IsBlockchain; decide, rfl, by decide, ?_⟩
@@ -119,15 +123,21 @@ theorem notarized_d1 (M : Set (Message P T))
   subst hi1
   exact ⟨[0, 1, 2], quorum012, h⟩
 
+/-- This lemma finds the iteration in the guard of a step 3. -/
+theorem exists_and_and_and_eq {α : Type} {p q r : α → Prop} {a : α} :
+    (∃ h, p h ∧ q h ∧ r h ∧ a = h) ↔ p a ∧ q a ∧ r a :=
+  ⟨fun ⟨_, hp, hq, hr, e⟩ => e ▸ ⟨hp, hq, hr⟩, fun ⟨hp, hq, hr⟩ => ⟨a, hp, hq, hr, rfl⟩⟩
+
 /-- Discharge a guard, a legality condition or a fact about a state of the
 run. -/
 macro "discharge" : tactic => `(tactic| simp +decide
   [legal, enabled, timeGuard, effect, stamp, Async.legal, Async.enabled, Async.effect,
-   CheckProposalGuard, FireTimerGuard, NextIterationGuard, NoForgery,
-   checkProposalEffect, nextIterationEffect, newProposal, newBlock,
+   CheckProposalGuard, FireTimerGuard, NextIterationGuard, NoForgery, Async.Forges,
+   checkFlags, checkProposalEffect, nextIterationEffect, newProposal, newBlock,
    Async.State.multicast, Async.State.enterNext, Config.Honest, s0, a0, passes1,
    initProposal, expand, Message.inner, Message.sender, Function.update_apply,
-   Set.mem_union, Set.mem_singleton_iff, Set.mem_ofPred_eq])
+   Set.mem_union, Set.mem_singleton_iff, Set.mem_ofPred_eq, Set.mem_insert_notation,
+   Set.subset_def, exists_and_and_and_eq])
 
 /-- Prove the guard of `tick` in a quiet state of the run. -/
 macro "quiet" : tactic => `(tactic| exact tickGuard_quiet _ rfl (fun _ => rfl) (by
@@ -164,9 +174,9 @@ theorem run_nextIteration :
   have h11 := h10.step (a := .step (.fireTimer (1 : P))) (by discharge) (by discharge)
   have h12 := h11.step (a := .step (.fireTimer (2 : P))) (by discharge) (by discharge)
   -- Each honest process receives the votes for ⊥₁.
-  have h13 := h12.step (a := .step (.deliver (0 : P))) (by discharge) (by discharge)
-  have h14 := h13.step (a := .step (.deliver (1 : P))) (by discharge) (by discharge)
-  have h15 := h14.step (a := .step (.deliver (2 : P))) (by discharge) (by discharge)
+  have h13 := h12.step (a := .step (.deliver (0 : P) dvotes1)) (by discharge) (by discharge)
+  have h14 := h13.step (a := .step (.deliver (1 : P) dvotes1)) (by discharge) (by discharge)
+  have h15 := h14.step (a := .step (.deliver (2 : P) dvotes1)) (by discharge) (by discharge)
   -- Each honest process enters iteration 2. L₂ = 0 also proposes.
   have h16 := h15.step (a := .step (.nextIteration (0 : P) d1 d1)) (by discharge) (by
     unfold enabled Async.enabled NextIterationGuard

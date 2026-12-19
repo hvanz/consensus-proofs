@@ -54,27 +54,27 @@ variable [DecidableEq Process] [DecidableEq Tx] {C : Config Process}
 
 /-- Lemma 1 for the honest view: a message with an honest sender in the honest
 view is in the pool. -/
-theorem lemma1_honestView (hr : Reachable C s) {m : Message Process Tx}
+theorem lemma1_honestView (hr : ReachableNF C s) {m : Message Process Tx}
     (hm : m ∈ honestView C s) (hh : C.Honest m.sender) : m ∈ s.sent := by
   obtain ⟨p, hp, hm⟩ := hm
-  exact lemma1_noForgery hr hp hm hh
+  exact lemma1_noForgeryNF hr hp hm hh
 
 /-! ## Lemmas 2 and 3 -/
 
 /-- Lemma 2: let b and b′ be two distinct blocks, and let neither be ⊥ₕ. The honest
 view does not have a notarization for b and also a notarization for b′. -/
-theorem lemma2_notarizedUnique (hr : Reachable C s) (h : Nat) {b b' : Block Tx}
+theorem lemma2_notarizedUniqueNF (hr : ReachableNF C s) (h : Nat) {b b' : Block Tx}
     (hne : b ≠ b') (hb : b ≠ .dummy h) (hb' : b' ≠ .dummy h) :
     ¬ (HasNotarization C (honestView C s) h b ∧ HasNotarization C (honestView C s) h b') := by
   rintro ⟨⟨Q, hQ, hv⟩, ⟨Q', hQ', hv'⟩⟩
   obtain ⟨r, hrQ, hrQ', hrh⟩ := Config.quorum_inter_honest C hQ hQ'
   have h1 := lemma1_honestView hr (hv r hrQ) hrh
   have h2 := lemma1_honestView hr (hv' r hrQ') hrh
-  exact hne (vote_unique hr h1 h2 hb hb')
+  exact hne (vote_uniqueNF hr h1 h2 hb hb')
 
 /-- Lemma 3: if the honest view has a finalization for h, it has no notarization
 for ⊥ₕ. -/
-theorem lemma3_noDummyNotarization (hr : Reachable C s) {h : Nat}
+theorem lemma3_noDummyNotarizationNF (hr : ReachableNF C s) {h : Nat}
     (hf : HasFinalization C (honestView C s) h) :
     ¬ HasNotarization C (honestView C s) h (.dummy h) := by
   rintro ⟨Q', hQ', hv'⟩
@@ -82,7 +82,23 @@ theorem lemma3_noDummyNotarization (hr : Reachable C s) {h : Nat}
   obtain ⟨r, hrQ, hrQ', hrh⟩ := Config.quorum_inter_honest C hQ hQ'
   have h1 := lemma1_honestView hr (hv r hrQ) hrh
   have h2 := lemma1_honestView hr (hv' r hrQ') hrh
-  exact finalize_dummy_excl hr h1 h2
+  exact finalize_dummy_exclNF hr h1 h2
+
+/-- Lemma 2, for each reachable state of the model in which no forgery occurred:
+let b and b′ be two distinct blocks, and let neither be ⊥ₕ. The honest view does
+not have a notarization for b and also a notarization for b′. -/
+theorem lemma2_notarizedUnique {s : State Process Tx} (hr : Reachable C s)
+    (hnf : s.forged = false) (h : Nat) {b b' : Block Tx}
+    (hne : b ≠ b') (hb : b ≠ .dummy h) (hb' : b' ≠ .dummy h) :
+    ¬ (HasNotarization C (honestView C s) h b ∧ HasNotarization C (honestView C s) h b') :=
+  lemma2_notarizedUniqueNF (Reachable.toNF C hr hnf) h hne hb hb'
+
+/-- Lemma 3, for each reachable state of the model in which no forgery occurred:
+if the honest view has a finalization for h, it has no notarization for ⊥ₕ. -/
+theorem lemma3_noDummyNotarization {s : State Process Tx} (hr : Reachable C s)
+    (hnf : s.forged = false) {h : Nat} (hf : HasFinalization C (honestView C s) h) :
+    ¬ HasNotarization C (honestView C s) h (.dummy h) :=
+  lemma3_noDummyNotarizationNF (Reachable.toNF C hr hnf) hf
 
 end Async
 

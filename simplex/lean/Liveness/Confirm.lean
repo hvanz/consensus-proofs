@@ -95,7 +95,7 @@ theorem propTx {tx : Tx} (Q : Nat → Nat → Prop) (hQ0 : ¬ Q 1 0)
     intro p h chain S hm hq
     obtain ⟨ha, _, hst, _⟩ := ρ.init
     have hm' : Message.propose p h chain S ∈ (ρ 0).sent := hm
-    rw [ha.2.2.2.2.2] at hm'
+    rw [ha.2.2.2.2.2.1] at hm'
     obtain ⟨_, hmi⟩ := hm'
     unfold initProposal at hmi
     injection hmi with h1 h2 h3 h4

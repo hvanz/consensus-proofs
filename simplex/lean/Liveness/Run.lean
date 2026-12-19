@@ -2,10 +2,11 @@
 Runs of `PartialSync` and the end of a time value (design, Sections 2.8 and 5.2,
 item 1).
 
-A run is an infinite sequence of states. It starts in an initial state, and each
-state is the next state of the previous one. Each reachable state has a next
-state, because the step `deliver p` of an honest process is always enabled. Thus
-each finite sequence of steps is a part of a run.
+A run is an infinite sequence of states of the model with no forgery. It starts
+in an initial state, and each state is the next state of the previous one. The
+liveness claims are about these runs. Each reachable state has a next state,
+because the step `deliver p ∅` of an honest process is always enabled. Thus each
+finite sequence of steps with no forgery is a part of a run.
 
 The clock `now` grows by 1 at most in each step, and only the step `tick` changes
 it. For a time τ below the clock of a state, the run has a last state of the clock
@@ -25,13 +26,15 @@ open PartialSync
 
 /-! ## Runs -/
 
-/-- A run of `PartialSync`: an initial state, and a next state for each state. -/
+/-- A run of `PartialSync` with no forgery: an initial state, a next state for
+each state, and no state in which a forgery occurred. -/
 structure Run (Process Tx : Type) [DecidableEq Process] [DecidableEq Tx] (T : Timing)
     (C : Config Process) where
   /-- The state with the index `i`. -/
   state : Nat → PartialSync.State Process Tx
   init : PartialSync.Init T C (state 0)
   step : ∀ i, PartialSync.Next T C (state i) (state (i + 1))
+  noForgery : ∀ i, (state i).forged = false
 
 variable {Process Tx : Type} [DecidableEq Process] [DecidableEq Tx] {T : Timing}
   {C : Config Process}
@@ -130,7 +133,7 @@ theorem Mono.trans {s s' s'' : PartialSync.State Process Tx} (h1 : Mono s s') (h
 
 /-- A step of `PartialSync` from a state with the invariant `TimeInv` is `Mono`. -/
 theorem Mono.next {s s' : PartialSync.State Process Tx} (hT : TimeInv T C s)
-    (hn : PartialSync.Next T C s s') : Mono s s' := by
+    (hn : PartialSync.NextNF T C s s') : Mono s s' := by
   obtain ⟨a, _, _, rfl⟩ := hn
   cases a with
   | tick =>
@@ -182,15 +185,19 @@ namespace Run
 
 variable (ρ : Run Process Tx T C)
 
+/-- Each step of a run is a step with no forgery. -/
+theorem stepNF (i : Nat) : PartialSync.NextNF T C (ρ i) (ρ (i + 1)) :=
+  (PartialSync.nextNF_of_next T C (ρ.step i) (ρ.noForgery (i + 1))).1
+
 /-- Each state of a run is reachable. -/
-theorem reachable (i : Nat) : PartialSync.Reachable T C (ρ i) := by
+theorem reachable (i : Nat) : PartialSync.ReachableNF T C (ρ i) := by
   induction i with
-  | zero => exact PartialSync.Reachable.init ρ.init
+  | zero => exact PartialSync.ReachableNF.init ρ.init
   | succ i ih =>
-    obtain ⟨a, hl, he, hs⟩ := ρ.step i
-    show PartialSync.Reachable T C (ρ.state (i + 1))
+    obtain ⟨a, hl, he, hs⟩ := ρ.stepNF i
+    show PartialSync.ReachableNF T C (ρ.state (i + 1))
     rw [hs]
-    exact PartialSync.Reachable.step ih hl he
+    exact PartialSync.ReachableNF.step ih hl he
 
 /-- Each state of a run has the invariant `TimeInv`. -/
 theorem timeInv (i : Nat) : TimeInv T C (ρ i) := timeInv_of_reachable (ρ.reachable i)
@@ -200,16 +207,16 @@ theorem entryInv (i : Nat) : EntryInv T C (ρ i) := entryInv_of_reachable (ρ.re
 
 /-- Each step of a run is a step of `Async`, or a `tick`. -/
 theorem step_cases (i : Nat) :
-    (∃ a, Async.legal C a ∧ Async.enabled C a (ρ i).toState ∧ timeGuard (ρ i) a
+    (∃ a, Async.legal C a ∧ Async.enabledNF C a (ρ i).toState ∧ timeGuard (ρ i) a
       ∧ ρ (i + 1) = effect T C (.step a) (ρ i))
     ∨ (TickGuard T C (ρ i) ∧ ρ (i + 1) = effect T C .tick (ρ i)) := by
-  obtain ⟨a, hl, he, hs⟩ := ρ.step i
+  obtain ⟨a, hl, he, hs⟩ := ρ.stepNF i
   cases a with
   | step a' => exact Or.inl ⟨a', hl, he.1, he.2, hs⟩
   | tick => exact Or.inr ⟨he, hs⟩
 
 /-- The next state of a run is `Mono` of its state. -/
-theorem mono_succ (i : Nat) : Mono (ρ i) (ρ (i + 1)) := Mono.next (ρ.timeInv i) (ρ.step i)
+theorem mono_succ (i : Nat) : Mono (ρ i) (ρ (i + 1)) := Mono.next (ρ.timeInv i) (ρ.stepNF i)
 
 /-- A later state of a run is `Mono` of an earlier one. -/
 theorem mono {i j : Nat} (h : i ≤ j) : Mono (ρ i) (ρ j) := by
@@ -312,20 +319,23 @@ theorem IsSnap.delivered {τ j : Nat} (hs : ρ.IsSnap τ j) {q : Process} {m : M
     (hd : max T.gst ((ρ j).sentTime m + T.delta) ≤ τ) : m ∈ (ρ j).view q := by
   by_cases hv : m ∈ (ρ j).view q
   · exact hv
-  · have := hs.tick.1.2.2 q hq m hm hv
+  · have := hs.tick.1.2 q hq m hm hv
     have h1 := hs.1
     unfold deadline at this
     omega
 
-/-- No honest process can check a proposal at the end of a time. -/
+/-- No honest process can check a proposal of its iteration at the end of a
+time. -/
 theorem IsSnap.noCheck {τ j : Nat} (hs : ρ.IsSnap τ j) {p : Process} (hp : C.Honest p)
-    (m : Message Process Tx) : ¬ Async.CheckProposalGuard C (ρ j).toState p m :=
-  fun h => hs.tick.1.2.1 p hp (Or.inl ⟨m, h⟩)
+    (chain : List (Block Tx)) (S : Set (Vote Process Tx)) :
+    ¬ Async.CheckProposalGuard C (ρ j).toState p
+      (.propose (C.Leader ((ρ j).iteration p)) ((ρ j).iteration p) chain S) :=
+  fun h => hs.tick.1.1 p hp (Or.inl ⟨chain, S, h⟩)
 
 /-- No honest process can enter the next iteration at the end of a time. -/
 theorem IsSnap.noNext {τ j : Nat} (hs : ρ.IsSnap τ j) {p : Process} (hp : C.Honest p)
     (c c' : List (Block Tx)) : ¬ Async.NextIterationGuard C (ρ j).toState p c c' :=
-  fun h => hs.tick.1.2.1 p hp (Or.inr (Or.inr ⟨c, c', h⟩))
+  fun h => hs.tick.1.1 p hp (Or.inr (Or.inr ⟨c, c', h⟩))
 
 /-- The timer of an honest process fired at the end of a time, if its expiry time
 is at most this time. -/
@@ -336,7 +346,7 @@ theorem IsSnap.timerFired {τ j : Nat} (hs : ρ.IsSnap τ j) {p : Process} (hp :
   | false =>
     exfalso
     have := hs.1
-    exact hs.tick.1.2.1 p hp (Or.inr (Or.inl ⟨hf, by omega⟩))
+    exact hs.tick.1.1 p hp (Or.inr (Or.inl ⟨hf, by omega⟩))
 
 variable (ρ)
 

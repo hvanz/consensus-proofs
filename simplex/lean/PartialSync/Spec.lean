@@ -79,21 +79,23 @@ def timeGuard : Async.Action Process Tx → Prop
   | _ => True
 
 /-- The honest process `p` can do a step of Section 2.6 of the design. The
-guard of `tick` reads this definition. -/
+guard of `tick` reads this definition. Only a proposal of the iteration of `p`
+counts. A proposal of an earlier iteration does not stop the clock, so `p` can
+vote for it later or never. -/
 def CanStep (p : Process) : Prop :=
-  (∃ m, Async.CheckProposalGuard C s.toState p m)
+  (∃ chain S, Async.CheckProposalGuard C s.toState p
+      (.propose (C.Leader (s.iteration p)) (s.iteration p) chain S))
   ∨ (Async.FireTimerGuard s.toState p ∧ s.timerExpiry p ≤ s.now)
   ∨ (∃ c c', Async.NextIterationGuard C s.toState p c c')
 
-/-- The guard of `tick` has three parts:
-1. a delivery is pending, or the timer of an honest process did not fire;
-2. no honest process can do a step of Section 2.6 of the design;
-3. `now` is less than the deadline of each pending delivery of an honest
-   message to an honest process. -/
+/-- The guard of `tick` has two parts:
+1. no honest process can do a step of Section 2.6 of the design;
+2. `now` is less than the deadline of each pending delivery of an honest
+   message to an honest process.
+The guard does not need a pending delivery or a timer: as in the paper, the
+clock can advance when no honest process waits. -/
 def TickGuard : Prop :=
-  ((∃ q, C.Honest q ∧ ∃ m, m ∈ s.sent ∧ m ∉ s.view q)
-    ∨ ∃ p, C.Honest p ∧ s.timerFired p = false)
-  ∧ (∀ p, C.Honest p → ¬ CanStep C s p)
+  (∀ p, C.Honest p → ¬ CanStep C s p)
   ∧ (∀ q, C.Honest q → ∀ m, m ∈ s.sent → m ∉ s.view q → s.now < deadline T s m)
 
 end Guards
@@ -102,6 +104,13 @@ end Guards
 def enabled [DecidableEq Tx] (T : Timing) (C : Config Process) :
     Action Process Tx → State Process Tx → Prop
   | .step a, s => Async.enabled C a s.toState ∧ timeGuard s a
+  | .tick, s => TickGuard T C s
+
+/-- This function gives the guard of each step with no forgery: the guard of
+`Async.enabledNF` for a step of `Async`. -/
+def enabledNF [DecidableEq Tx] (T : Timing) (C : Config Process) :
+    Action Process Tx → State Process Tx → Prop
+  | .step a, s => Async.enabledNF C a s.toState ∧ timeGuard s a
   | .tick, s => TickGuard T C s
 
 /-! ## Effects -/
@@ -150,6 +159,91 @@ inductive Reachable : State Process Tx → Prop where
   | step {s : State Process Tx} {a : Action Process Tx}
       (hs : Reachable s) (hl : legal C a) (he : enabled T C a s) :
       Reachable (effect T C a s)
+
+/-- This definition is the next-state relation with no forgery. -/
+def NextNF (s s' : State Process Tx) : Prop :=
+  ∃ a, legal C a ∧ enabledNF T C a s ∧ s' = effect T C a s
+
+/-- This type gives the states that the steps with no forgery reach. -/
+inductive ReachableNF : State Process Tx → Prop where
+  | init {s : State Process Tx} (h : Init T C s) : ReachableNF s
+  | step {s : State Process Tx} {a : Action Process Tx}
+      (hs : ReachableNF s) (hl : legal C a) (he : enabledNF T C a s) :
+      ReachableNF (effect T C a s)
+
+/-- The flag `forged` after a step is the flag of the `Async` step. The step
+`tick` does not change it. -/
+theorem forged_effect_step (a : Async.Action Process Tx) (s : State Process Tx) :
+    (effect T C (.step a) s).forged = (Async.effect C a s.toState).forged := by
+  cases a <;> rfl
+
+/-- A step of `Async` other than `nextIteration` changes the `Async` part and the
+send times only. -/
+theorem effect_step_of_ne {a : Async.Action Process Tx} (s : State Process Tx)
+    (ha : ∀ p c c', a ≠ .nextIteration p c c') :
+    effect T C (.step a) s = { s with toState := Async.effect C a s.toState, sentTime := stamp s } := by
+  cases a with
+  | nextIteration p c c' => exact absurd rfl (ha p c c')
+  | _ => rfl
+
+/-- A step whose next state has no forgery has the effect of a step with no
+forgery. -/
+theorem nextNF_of_next {s s' : State Process Tx} (hn : Next T C s s')
+    (hf : s'.forged = false) : NextNF T C s s' ∧ s.forged = false := by
+  obtain ⟨a, hl, he, rfl⟩ := hn
+  cases a with
+  | tick => exact ⟨⟨.tick, hl, he, rfl⟩, hf⟩
+  | step a =>
+    rw [forged_effect_step] at hf
+    obtain ⟨hf0, a', hl', he', heq, hcase⟩ := Async.stepNF_of_step C hl he.1 hf
+    refine ⟨⟨.step a', hl', ⟨he', ?_⟩, ?_⟩, hf0⟩
+    · rcases hcase with rfl | ⟨p, m, c, rfl, rfl | rfl⟩
+      · exact he.2
+      · trivial
+      · trivial
+    · rcases hcase with rfl | ⟨p, m, c, rfl, rfl | rfl⟩
+      · rfl
+      all_goals
+        rw [effect_step_of_ne T C s (fun _ _ _ e => by cases e),
+          effect_step_of_ne T C s (fun _ _ _ e => by cases e), heq]
+
+omit [DecidableEq Process] in
+/-- The guard with no forgery implies the guard of the model. -/
+theorem enabled_of_enabledNF {a : Action Process Tx} {s : State Process Tx}
+    (he : enabledNF T C a s) : enabled T C a s := by
+  cases a with
+  | step a => exact ⟨Async.enabled_of_enabledNF C he.1, he.2⟩
+  | tick => exact he
+
+/-- A legal step with no forgery does not change the flag `forged`. -/
+theorem forged_effect_of_enabledNF {a : Action Process Tx} {s : State Process Tx}
+    (hl : legal C a) (he : enabledNF T C a s) : (effect T C a s).forged = s.forged := by
+  cases a with
+  | step a =>
+    rw [forged_effect_step]
+    exact Async.forged_effect_of_enabledNF C hl he.1
+  | tick => rfl
+
+/-- A state that the steps with no forgery reach is reachable, and no forgery
+occurred in it. -/
+theorem ReachableNF.toReachable {s : State Process Tx} (hr : ReachableNF T C s) :
+    Reachable T C s ∧ s.forged = false := by
+  induction hr with
+  | init h => exact ⟨.init h, h.1.2.2.2.2.2.2⟩
+  | step _ hl he ih =>
+    exact ⟨.step ih.1 hl (enabled_of_enabledNF T C he),
+      (forged_effect_of_enabledNF T C hl he).trans ih.2⟩
+
+/-- A reachable state in which no forgery occurred is reachable by the steps with
+no forgery. -/
+theorem Reachable.toNF {s : State Process Tx} (hr : Reachable T C s)
+    (hf : s.forged = false) : ReachableNF T C s := by
+  induction hr with
+  | init h => exact .init h
+  | @step s a _ hl he ih =>
+    obtain ⟨⟨a', hl', he', he⟩, hf0⟩ := nextNF_of_next T C ⟨a, hl, he, rfl⟩ hf
+    rw [he]
+    exact .step (ih hf0) hl' he'
 
 end Dynamics
 

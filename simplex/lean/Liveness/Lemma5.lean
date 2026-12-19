@@ -64,8 +64,8 @@ theorem lemma5a_snap {h t j2 : Nat} {q : Process} (hL : C.Honest (C.Leader h))
       by_cases hh : h + 1 ≤ (ρ j1).iteration q0
       · exact absurd ⟨q0, hq0, hh⟩ hcase
       · omega
-    have hr1 := Refinement.PartialSyncToAsync.reachable_toState (ρ.reachable j1)
-    have hr2 := Refinement.PartialSyncToAsync.reachable_toState (ρ.reachable j2)
+    have hr1 := Refinement.PartialSyncToAsync.reachable_toStateNF (ρ.reachable j1)
+    have hr2 := Refinement.PartialSyncToAsync.reachable_toStateNF (ρ.reachable j2)
     have hall : ∀ q0, C.Honest q0 → (ρ j1).iteration q0 = h := by
       intro q0 hq0
       obtain ⟨e0, he0, _⟩ := lemma4_snap hL1 (by omega) hs1 hq0
@@ -82,17 +82,17 @@ theorem lemma5a_snap {h t j2 : Nat} {q : Process} (hL : C.Honest (C.Leader h))
       intro q0 hq0
       have hv0 : Message.propose (C.Leader h) h chain0 S0 ∈ (ρ j1).view q0 :=
         hs1.delivered hq0 hm0 (by omega)
-      have hchk : (ρ j1).checkedProposal q0 = true := by
-        cases hc : (ρ j1).checkedProposal q0 with
+      have hchk : (ρ j1).checkedProposal q0 h = true := by
+        cases hc : (ρ j1).checkedProposal q0 h with
         | true => rfl
         | false =>
           exfalso
-          exact hs1.noCheck hq0 (Message.propose (C.Leader h) h chain0 S0)
-            ⟨hc, hv0, chain0, S0, by rw [hall q0 hq0]⟩
-      obtain ⟨chain1, S1, hv1, hvt⟩ := Async.checkedInv_of_reachable hr1 q0 hchk
-      rw [hall q0 hq0] at hv1 hvt
+          have hg := hs1.noCheck hq0 chain0 S0
+          rw [hall q0 hq0] at hg
+          exact hg ⟨hv0, h, chain0, S0, by omega, Nat.le_of_eq (hall q0 hq0).symm, hc, rfl⟩
+      obtain ⟨chain1, S1, hv1, hvt⟩ := Async.checkedInv_of_reachable hr1 q0 h hchk
       have hm1 : Message.propose (C.Leader h) h chain1 S1 ∈ (ρ j1).sent :=
-        Async.lemma1_noForgery hr1 hq0 hv1 hL
+        Async.lemma1_noForgeryNF hr1 hq0 hv1 hL
       obtain ⟨rfl, rfl⟩ := Async.propUnique_of_reachable hr1 hm0 hm1
       exact hvt hpp
     -- At the end of the time t+2δ, each honest process has a notarization for it.
@@ -176,8 +176,8 @@ theorem lemma5b_snap {h e j3 : Nat} (hL : C.Honest (C.Leader h)) (hgst : T.gst �
     ρ.snap_exists (τ := e + 2 * T.delta) (i := j3 + 1) (by have := hs3.2; omega)
   have hj23 : j2 ≤ j3 := by omega
   have hm23 := ρ.mono hj23
-  have hr2 := Refinement.PartialSyncToAsync.reachable_toState (ρ.reachable j2)
-  have hr3 := Refinement.PartialSyncToAsync.reachable_toState (ρ.reachable j3)
+  have hr2 := Refinement.PartialSyncToAsync.reachable_toStateNF (ρ.reachable j2)
+  have hr3 := Refinement.PartialSyncToAsync.reachable_toStateNF (ρ.reachable j3)
   have hT2 := ρ.timeInv j2
   -- Lemma 5a: each honest process entered h+1 by the time e+2δ.
   have h5a : ∀ q, C.Honest q → EnteredBy (ρ j2) q (h + 1) (e + 2 * T.delta) :=
@@ -231,7 +231,7 @@ theorem lemma5b_snap {h e j3 : Nat} (hL : C.Honest (C.Leader h)) (hgst : T.gst �
       intro hd
       have hf := HasFinalization.mono (view_subset_honestView (s := (ρ j3).toState) hq1)
         (hfinal q1 hq1)
-      refine Async.lemma3_noDummyNotarization hr3 hf ?_
+      refine Async.lemma3_noDummyNotarizationNF hr3 hf ?_
       rw [hd] at hn
       exact HasNotarization.mono (view_subset_honestView (s := (ρ j3).toState) hq1) hn
     obtain ⟨Q', hQ', hv'⟩ := hn
@@ -241,7 +241,7 @@ theorem lemma5b_snap {h e j3 : Nat} (hL : C.Honest (C.Leader h)) (hgst : T.gst �
         (hv' r hrQ)) hrh
     obtain ⟨chain2, S2, hv2, _, hb2⟩ := Async.voteSrc_of_reachable hr3 r h _ hvr hnd
     have hm2 : Message.propose (C.Leader h) h chain2 S2 ∈ (ρ j3).sent :=
-      Async.lemma1_noForgery hr3 hrh hv2 hL
+      Async.lemma1_noForgeryNF hr3 hrh hv2 hL
     obtain ⟨rfl, rfl⟩ := Async.propUnique_of_reachable hr3 (hm23.sent_sub hm0) hm2
     exact hb2
   obtain ⟨n, par, txs, hbl⟩ := last_is_block hpp.1 hpp.2.1 hp1 hpp.2.2.1

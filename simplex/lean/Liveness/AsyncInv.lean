@@ -13,7 +13,7 @@ a state invariant of `Async`, and it holds in `PartialSync` by refinement.
 4. `PropInv` and `PropUnique`: a proposal in the pool is a proposal of the
    leader for an iteration that the leader entered, it passes the checks of
    step 3, and the pool has at most one such proposal for each iteration.
-5. `CheckedInv`: a process that checked a proposal in its iteration has this
+5. `CheckedInv`: a process that checked a proposal of the iteration h has this
    proposal in its view, and it voted for it if the proposal passes the checks.
 6. `TimerVote`: a process whose timer fired voted for ⊥ₕ in its iteration h.
 7. `VoteSrc`: a vote for a block other than ⊥ₕ comes from a proposal of the
@@ -29,7 +29,7 @@ variable {Process Tx : Type}
 
 section Updates
 
-/-- Each element of a view stays in it after a multicast. -/
+/-- Each element of a view stays in it after a process receives messages. -/
 theorem subset_update_union {α : Type} [DecidableEq Process] (view : Process → Set α)
     (p q : Process) (M : Set α) : view q ⊆ Function.update view p (view p ∪ M) q := by
   by_cases hq : q = p
@@ -38,8 +38,8 @@ theorem subset_update_union {α : Type} [DecidableEq Process] (view : Process �
     exact Set.subset_union_left
   · rw [Function.update_of_ne hq]
 
-/-- An element of a view after a multicast was in the view, or the multicast adds
-it to the view of the sender. -/
+/-- An element of a view after a process receives messages was in the view, or
+it is one of the new messages and the view is the view of this process. -/
 theorem mem_update_union {α : Type} [DecidableEq Process] {view : Process → Set α}
     {p q : Process} {M : Set α} {x : α}
     (hx : x ∈ Function.update view p (view p ∪ M) q) :
@@ -53,14 +53,13 @@ theorem mem_update_union {α : Type} [DecidableEq Process] {view : Process → S
   · rw [Function.update_of_ne hq] at hx
     exact Or.inl hx
 
-/-- The new view after a multicast, as a union of views. -/
+/-- The new view after a process receives messages, as a union of views. -/
 theorem mem_update_union_of {α : Type} [DecidableEq Process] {view : Process → Set α}
     {p q : Process} {M : Set α} {x : α} (hx : x ∈ view q) :
     x ∈ Function.update view p (view p ∪ M) q :=
   subset_update_union view p q M hx
 
-/-- The new view of the sender after a multicast holds the messages of the
-multicast. -/
+/-- The new view of a process that receives messages holds these messages. -/
 theorem mem_update_union_self {α : Type} [DecidableEq Process] {view : Process → Set α}
     {p : Process} {M : Set α} {x : α} (hx : x ∈ M) :
     x ∈ Function.update view p (view p ∪ M) p := by
@@ -85,15 +84,9 @@ variable [DecidableEq Process] [DecidableEq Tx] {C : Config Process}
 theorem view_subset_effect (a : Action Process Tx) (s : State Process Tx) (q : Process) :
     s.view q ⊆ (effect C a s).view q := by
   cases a with
-  | checkProposal p m0 =>
-    rw [effect_checkProposal]
-    exact subset_update_union s.view p q _
-  | fireTimer p =>
-    rw [effect_fireTimer]
-    exact subset_update_union s.view p q _
-  | nextIteration p c c' =>
-    rw [effect_nextIteration]
-    exact subset_update_union s.view p q _
+  | checkProposal p m0 => rw [effect_checkProposal]
+  | fireTimer p => exact Set.subset.refl _
+  | nextIteration p c c' => rw [effect_nextIteration]
   | deliver p => exact subset_update_union s.view p q _
   | faultyStep p m c => exact subset_update_union s.view c q _
   | input p tx => exact Set.subset.refl _
@@ -182,7 +175,7 @@ def ViewClosed (s : State Process Tx) : Prop :=
   ∀ q m, m ∈ s.view q → ∀ v ∈ m.inner, Message.vote v ∈ s.view q
 
 omit [DecidableEq Tx] in
-/-- A multicast keeps a closed view. -/
+/-- A process that receives messages keeps a closed view. -/
 theorem viewClosed_update {view : Process → Set (Message Process Tx)}
     (hI : ∀ q m, m ∈ view q → ∀ v ∈ m.inner, Message.vote v ∈ view q) (p : Process)
     (M : Set (Message Process Tx)) :
@@ -197,13 +190,11 @@ theorem viewClosed_update {view : Process → Set (Message Process Tx)}
     · exact absurd hv (Set.notMem_empty v)
 
 omit [DecidableEq Process] [DecidableEq Tx] in
-/-- The initial state has closed views, because the proposal of L₁ holds no vote. -/
+/-- The initial state has closed views, because each view is empty. -/
 theorem ViewClosed.init (hi : Init C s) : ViewClosed s := by
-  intro q m hm v hv
-  have := hi.2.2.2.2.1 q
-  rw [this] at hm
-  obtain ⟨_, _, rfl⟩ := hm
-  exact absurd hv (Set.notMem_empty v)
+  intro q m hm
+  have hm' : m ∈ (∅ : Set (Message Process Tx)) := hi.2.2.2.2.1 q ▸ hm
+  exact hm'.elim
 
 /-- Each step keeps the views closed. -/
 theorem ViewClosed.step (hI : ViewClosed s)
@@ -211,19 +202,17 @@ theorem ViewClosed.step (hI : ViewClosed s)
   cases a with
   | checkProposal p m0 =>
     rw [effect_checkProposal]
-    exact viewClosed_update hI p _
-  | fireTimer p =>
-    rw [effect_fireTimer]
-    exact viewClosed_update hI p _
+    exact hI
+  | fireTimer p => exact hI
   | nextIteration p c c' =>
     rw [effect_nextIteration]
-    exact viewClosed_update hI p _
+    exact hI
   | deliver p => exact viewClosed_update hI p _
   | faultyStep p m c => exact viewClosed_update hI c _
   | input p tx => exact hI
 
 /-- Each reachable state has closed views. -/
-theorem viewClosed_of_reachable (hr : Reachable C s) :
+theorem viewClosed_of_reachable (hr : ReachableNF C s) :
     ViewClosed s := by
   induction hr with
   | init hi => exact ViewClosed.init hi
@@ -248,14 +237,14 @@ omit [DecidableEq Process] in
 /-- The initial pool holds no forwarded blockchain. -/
 theorem NotarizedInv.init (hi : Init C s) : NotarizedInv C s := by
   intro p c S hm
-  rw [hi.2.2.2.2.2] at hm
+  rw [hi.2.2.2.2.2.1] at hm
   obtain ⟨_, h⟩ := hm
   unfold initProposal at h
   cases h
 
 /-- Each step keeps the invariant. -/
 theorem NotarizedInv.step (hI : NotarizedInv C s) {a : Action Process Tx}
-    (he : enabled C a s) : NotarizedInv C (effect C a s) := by
+    (he : enabledNF C a s) : NotarizedInv C (effect C a s) := by
   cases a with
   | checkProposal p m0 =>
     rw [effect_checkProposal]
@@ -289,7 +278,7 @@ theorem NotarizedInv.step (hI : NotarizedInv C s) {a : Action Process Tx}
   | input p tx => exact hI
 
 /-- Each reachable state satisfies the invariant. -/
-theorem notarizedInv_of_reachable (hr : Reachable C s) : NotarizedInv C s := by
+theorem notarizedInv_of_reachable (hr : ReachableNF C s) : NotarizedInv C s := by
   induction hr with
   | init hi => exact NotarizedInv.init hi
   | step _ _ he ih => exact ih.step he
@@ -325,7 +314,7 @@ theorem IterChain.init (hi : Init C s) : IterChain C s := by
 
 /-- Each step keeps the invariant. -/
 theorem IterChain.step (hI : IterChain C s) {a : Action Process Tx}
-    (he : enabled C a s) : IterChain C (effect C a s) := by
+    (he : enabledNF C a s) : IterChain C (effect C a s) := by
   intro q
   have hmono : s.view q ⊆ (effect C a s).view q := view_subset_effect a s q
   cases a with
@@ -358,7 +347,7 @@ theorem IterChain.step (hI : IterChain C s) {a : Action Process Tx}
   | input p tx => exact hI q
 
 /-- Each reachable state satisfies the invariant. -/
-theorem iterChain_of_reachable (hr : Reachable C s) : IterChain C s := by
+theorem iterChain_of_reachable (hr : ReachableNF C s) : IterChain C s := by
   induction hr with
   | init hi => exact IterChain.init hi
   | step _ _ he ih => exact ih.step he
@@ -382,7 +371,7 @@ omit [DecidableEq Process] in
 /-- The proposal of L₁ in the initial pool passes the checks. -/
 theorem PropInv.init (hi : Init C s) : PropInv C s := by
   intro p h chain S hm
-  rw [hi.2.2.2.2.2] at hm
+  rw [hi.2.2.2.2.2.1] at hm
   obtain ⟨_, h0⟩ := hm
   unfold initProposal at h0
   injection h0 with e1 e2 e3 e4
@@ -397,7 +386,7 @@ theorem PropInv.init (hi : Init C s) : PropInv C s := by
 
 /-- Each step keeps the invariant. -/
 theorem PropInv.step (hI : PropInv C s) {a : Action Process Tx}
-    (he : enabled C a s) : PropInv C (effect C a s) := by
+    (he : enabledNF C a s) : PropInv C (effect C a s) := by
   have hit : ∀ q, s.iteration q ≤ (effect C a s).iteration q :=
     fun q => iteration_le_effect a s q
   cases a with
@@ -444,19 +433,19 @@ theorem PropInv.step (hI : PropInv C s) {a : Action Process Tx}
   | input p tx => exact hI
 
 /-- Each reachable state satisfies the invariant. -/
-theorem propInv_of_reachable (hr : Reachable C s) : PropInv C s := by
+theorem propInv_of_reachable (hr : ReachableNF C s) : PropInv C s := by
   induction hr with
   | init hi => exact PropInv.init hi
   | step _ _ he ih => exact ih.step he
 
 /-- The pool has at most one proposal of a process for each iteration. -/
-theorem propUnique_of_reachable (hr : Reachable C s) {p : Process} {h : Nat}
+theorem propUnique_of_reachable (hr : ReachableNF C s) {p : Process} {h : Nat}
     {chain chain' : List (Block Tx)} {S S' : Set (Vote Process Tx)}
     (hm : Message.propose p h chain S ∈ s.sent)
     (hm' : Message.propose p h chain' S' ∈ s.sent) : chain = chain' ∧ S = S' := by
   induction hr with
   | init hi =>
-    rw [hi.2.2.2.2.2] at hm hm'
+    rw [hi.2.2.2.2.2.1] at hm hm'
     obtain ⟨_, h1⟩ := hm
     obtain ⟨_, h2⟩ := hm'
     have := h1.trans h2.symm
@@ -543,79 +532,59 @@ section Votes
 variable [DecidableEq Process] [DecidableEq Tx] {C : Config Process}
   {s : State Process Tx}
 
-/-- A process that checked a proposal in its iteration has a proposal of the leader
-in its view, and it voted for its last block if the proposal passes the checks. -/
+/-- A process that checked a proposal of the iteration h has a proposal of the
+leader of h in its view, and it voted for its last block if the proposal passes
+the checks. -/
 def CheckedInv (C : Config Process) (s : State Process Tx) : Prop :=
-  ∀ q, s.checkedProposal q = true →
-    ∃ chain S, Message.propose (C.Leader (s.iteration q)) (s.iteration q) chain S ∈ s.view q
-      ∧ (ProposalPasses C (s.iteration q) chain S →
-          Message.vote ⟨q, s.iteration q, chain.getLastD .genesis⟩ ∈ s.sent)
+  ∀ q h, s.checkedProposal q h = true →
+    ∃ chain S, Message.propose (C.Leader h) h chain S ∈ s.view q
+      ∧ (ProposalPasses C h chain S →
+          Message.vote ⟨q, h, chain.getLastD .genesis⟩ ∈ s.sent)
 
 omit [DecidableEq Process] in
 /-- No process checked a proposal in the initial state. -/
 theorem CheckedInv.init (hi : Init C s) : CheckedInv C s := by
-  intro q hq
-  rw [hi.2.2.1 q] at hq
+  intro q h hq
+  rw [hi.2.2.1 q h] at hq
   cases hq
 
 /-- Each step keeps the invariant. -/
 theorem CheckedInv.step (hI : CheckedInv C s) {a : Action Process Tx}
-    (he : enabled C a s) : CheckedInv C (effect C a s) := by
+    (he : enabledNF C a s) : CheckedInv C (effect C a s) := by
   have hv : ∀ q, s.view q ⊆ (effect C a s).view q := fun q => view_subset_effect a s q
   have hs : s.sent ⊆ (effect C a s).sent := sent_subset_effect a s
+  -- A step that does not change the flags keeps the invariant.
+  have hkeep : (effect C a s).checkedProposal = s.checkedProposal →
+      CheckedInv C (effect C a s) := by
+    intro hc q h hq
+    rw [hc] at hq
+    obtain ⟨ch, S0, h1, h2⟩ := hI q h hq
+    exact ⟨ch, S0, hv q h1, fun hp => hs (h2 hp)⟩
   cases a with
   | checkProposal p m0 =>
-    obtain ⟨hchk, hmv, chain, S, rfl⟩ := he
+    obtain ⟨hmv, k, chain, S, _, _, _, rfl⟩ := he
     rw [effect_checkProposal] at hv hs ⊢
-    intro q hq
-    by_cases hqp : q = p
-    · subst hqp
-      refine ⟨chain, S, hv q hmv, fun hp => ?_⟩
-      exact Or.inr ⟨hp, rfl⟩
-    · have hq' : s.checkedProposal q = true := by
-        have : Function.update s.checkedProposal p true q = true := hq
-        rwa [Function.update_of_ne hqp] at this
-      obtain ⟨ch, S0, h1, h2⟩ := hI q hq'
+    intro q h hq
+    by_cases hqk : q = p ∧ h = k
+    · obtain ⟨rfl, rfl⟩ := hqk
+      exact ⟨chain, S, hv q hmv, fun hp => Or.inr ⟨hp, rfl⟩⟩
+    · have hq' : s.checkedProposal q h = true := by
+        have : Function.update s.checkedProposal p
+            (Function.update (s.checkedProposal p) k true) q h = true := hq
+        by_cases hqp : q = p
+        · subst hqp
+          rwa [Function.update_self, Function.update_of_ne (fun e => hqk ⟨rfl, e⟩)] at this
+        · rwa [Function.update_of_ne hqp] at this
+      obtain ⟨ch, S0, h1, h2⟩ := hI q h hq'
       exact ⟨ch, S0, hv q h1, fun hp => hs (h2 hp)⟩
-  | fireTimer p =>
-    rw [effect_fireTimer] at hv hs ⊢
-    intro q hq
-    obtain ⟨ch, S0, h1, h2⟩ := hI q hq
-    exact ⟨ch, S0, hv q h1, fun hp => hs (h2 hp)⟩
-  | nextIteration p c0 c0' =>
-    rw [effect_nextIteration] at hv hs ⊢
-    intro q hq
-    have hqp : q ≠ p := by
-      rintro rfl
-      have : Function.update s.checkedProposal q false q = true := hq
-      rw [Function.update_self] at this
-      cases this
-    have hq' : s.checkedProposal q = true := by
-      have : Function.update s.checkedProposal p false q = true := hq
-      rwa [Function.update_of_ne hqp] at this
-    obtain ⟨ch, S0, h1, h2⟩ := hI q hq'
-    have hit : Function.update s.iteration p (s.iteration p + 1) q = s.iteration q :=
-      Function.update_of_ne hqp _ _
-    show ∃ chain S, Message.propose (C.Leader (Function.update s.iteration p (s.iteration p + 1) q))
-        (Function.update s.iteration p (s.iteration p + 1) q) chain S
-          ∈ Function.update s.view p (s.view p ∪ expand (nextMsgs C s p c0 c0')) q
-      ∧ (ProposalPasses C (Function.update s.iteration p (s.iteration p + 1) q) chain S →
-          Message.vote ⟨q, Function.update s.iteration p (s.iteration p + 1) q,
-            chain.getLastD .genesis⟩ ∈ s.sent ∪ nextMsgs C s p c0 c0')
-    rw [hit]
-    exact ⟨ch, S0, hv q h1, fun hp => hs (h2 hp)⟩
-  | deliver p =>
-    intro q hq
-    obtain ⟨ch, S0, h1, h2⟩ := hI q hq
-    exact ⟨ch, S0, hv q h1, h2⟩
-  | faultyStep p m c0 =>
-    intro q hq
-    obtain ⟨ch, S0, h1, h2⟩ := hI q hq
-    exact ⟨ch, S0, hv q h1, h2⟩
-  | input p tx => exact hI
+  | fireTimer p => exact hkeep (by rw [effect_fireTimer])
+  | nextIteration p c0 c0' => exact hkeep (by rw [effect_nextIteration])
+  | deliver p M => exact hkeep rfl
+  | faultyStep p m c0 => exact hkeep rfl
+  | input p tx => exact hkeep rfl
 
 /-- Each reachable state satisfies the invariant. -/
-theorem checkedInv_of_reachable (hr : Reachable C s) : CheckedInv C s := by
+theorem checkedInv_of_reachable (hr : ReachableNF C s) : CheckedInv C s := by
   induction hr with
   | init hi => exact CheckedInv.init hi
   | step _ _ he ih => exact ih.step he
@@ -682,7 +651,7 @@ theorem TimerVote.step (hI : TimerVote s) {a : Action Process Tx} :
   | input p tx => exact hI
 
 /-- Each reachable state satisfies the invariant. -/
-theorem timerVote_of_reachable (hr : Reachable C s) : TimerVote s := by
+theorem timerVote_of_reachable (hr : ReachableNF C s) : TimerVote s := by
   induction hr with
   | init hi => exact TimerVote.init hi
   | step _ _ _ ih => exact ih.step
@@ -699,18 +668,18 @@ omit [DecidableEq Process] in
 /-- The initial pool holds no vote. -/
 theorem VoteSrc.init (hi : Init C s) : VoteSrc C s := by
   intro r h b hm
-  rw [hi.2.2.2.2.2] at hm
+  rw [hi.2.2.2.2.2.1] at hm
   obtain ⟨_, h0⟩ := hm
   unfold initProposal at h0
   cases h0
 
 /-- Each step keeps the invariant. -/
 theorem VoteSrc.step (hI : VoteSrc C s) {a : Action Process Tx}
-    (he : enabled C a s) : VoteSrc C (effect C a s) := by
+    (he : enabledNF C a s) : VoteSrc C (effect C a s) := by
   have hv : ∀ q, s.view q ⊆ (effect C a s).view q := fun q => view_subset_effect a s q
   cases a with
   | checkProposal p m0 =>
-    obtain ⟨hchk, hmv, chain, S, rfl⟩ := he
+    obtain ⟨hmv, k, chain, S, _, _, _, rfl⟩ := he
     rw [effect_checkProposal]
     intro r h b hm hb
     rcases hm with hm | hm
@@ -718,7 +687,7 @@ theorem VoteSrc.step (hI : VoteSrc C s) {a : Action Process Tx}
       have := hv r h1
       rw [effect_checkProposal] at this
       exact ⟨ch, S0, this, h2, h3⟩
-    · obtain ⟨hp, he'⟩ := (hm : ProposalPasses C (s.iteration p) chain S ∧ _)
+    · obtain ⟨hp, he'⟩ := (hm : ProposalPasses C k chain S ∧ _)
       simp only [Message.vote.injEq, Vote.mk.injEq] at he'
       obtain ⟨rfl, rfl, rfl⟩ := he'
       refine ⟨chain, S, ?_, hp, rfl⟩
@@ -758,7 +727,7 @@ theorem VoteSrc.step (hI : VoteSrc C s) {a : Action Process Tx}
   | input p tx => exact hI
 
 /-- Each reachable state satisfies the invariant. -/
-theorem voteSrc_of_reachable (hr : Reachable C s) : VoteSrc C s := by
+theorem voteSrc_of_reachable (hr : ReachableNF C s) : VoteSrc C s := by
   induction hr with
   | init hi => exact VoteSrc.init hi
   | step _ _ he ih => exact ih.step he
@@ -774,7 +743,7 @@ variable [DecidableEq Process] [DecidableEq Tx] {C : Config Process}
 
 /-- A forwarded blockchain of the pool that is in a view is a notarized blockchain
 of this view. -/
-theorem notarizedChain_of_forwarded (hr : Reachable C s) {p q : Process}
+theorem notarizedChain_of_forwarded (hr : ReachableNF C s) {p q : Process}
     {c : List (Block Tx)} {S : Set (Vote Process Tx)}
     (hm : Message.notarized p c S ∈ s.sent) (hv : Message.notarized p c S ∈ s.view q) :
     NotarizedChain C (s.view q) c := by
@@ -786,7 +755,7 @@ theorem notarizedChain_of_forwarded (hr : Reachable C s) {p q : Process}
 
 /-- A proposal that passes the checks and is in a view gives a notarized blockchain of
 this view, if the view has a notarization for the last block of the proposal. -/
-theorem notarizedChain_of_proposal (hr : Reachable C s) {p q : Process} {h : Nat}
+theorem notarizedChain_of_proposal (hr : ReachableNF C s) {p q : Process} {h : Nat}
     {chain : List (Block Tx)} {S : Set (Vote Process Tx)}
     (hpp : ProposalPasses C h chain S) (hv : Message.propose p h chain S ∈ s.view q)
     (hlast : HasNotarization C (s.view q) h (chain.getLastD .genesis)) :
@@ -803,7 +772,7 @@ theorem notarizedChain_of_proposal (hr : Reachable C s) {p q : Process} {h : Nat
     exact hlast
 
 /-- The iterations of the processes have an upper bound. -/
-theorem iteration_bounded_of_reachable (hr : Reachable C s) :
+theorem iteration_bounded_of_reachable (hr : ReachableNF C s) :
     ∃ H, ∀ p, s.iteration p ≤ H := by
   induction hr with
   | init hi => exact ⟨1, fun p => by rw [hi.1 p]; exact Nat.le_refl _⟩

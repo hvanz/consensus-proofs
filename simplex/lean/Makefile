@@ -43,6 +43,9 @@ reachable:
 # nothing else. A theorem that uses fewer of them, or none, passes too.
 MAIN_THEOREMS = \
 	SimplexLean.Async.Examples.run_finalizes \
+	SimplexLean.Async.Examples.run_forgery \
+	SimplexLean.Async.Examples.run_lateVote \
+	SimplexLean.Async.Examples.run_lateOwnCopy \
 	SimplexLean.PartialSync.Examples.run_nextIteration \
 	SimplexLean.Config.quorum_inter_honest \
 	SimplexLean.Async.sent_honest \

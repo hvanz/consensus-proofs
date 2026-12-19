@@ -40,7 +40,7 @@ theorem lemma4_snap {p q : Process} {h t τ j : Nat} (hp : EnteredBy (ρ j) p h 
       have := hT.iter_pos q
       omega
     obtain ⟨c, S, hm, hst, hlen⟩ := (ρ.entryInv j).forwarded p h e he h2
-    have hr := Refinement.PartialSyncToAsync.reachable_toState (ρ.reachable j)
+    have hr := Refinement.PartialSyncToAsync.reachable_toStateNF (ρ.reachable j)
     have hv : Message.notarized p c S ∈ (ρ j).view q := hs.delivered hq hm (by omega)
     have hnc := Async.notarizedChain_of_forwarded hr hm hv
     have hc' : NotarizedChain C ((ρ j).view q) (c.take ((ρ j).iteration q + 1)) :=

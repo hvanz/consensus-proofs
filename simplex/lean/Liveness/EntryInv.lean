@@ -58,7 +58,7 @@ theorem EntryInv.init {s : PartialSync.State Process Tx} (hi : PartialSync.Init 
     obtain ⟨rfl, rfl⟩ := h1 p h e he
     subst hl
     have hmem : initProposal C ∈ s.sent := by
-      rw [ha.2.2.2.2.2]
+      rw [ha.2.2.2.2.2.1]
       exact ⟨hh, rfl⟩
     exact ⟨[.genesis, .block 1 [.genesis] []], ∅, hmem, hst _ hmem⟩
   · intro p h e e' he he' _
@@ -74,7 +74,7 @@ theorem EntryInv.tick {s : PartialSync.State Process Tx} (hI : EntryInv T C s) :
 /-- Each step of `Async` keeps the invariant. -/
 theorem EntryInv.step {s : PartialSync.State Process Tx} (hT : TimeInv T C s)
     (hP : Async.PropInv C s.toState) (hI : EntryInv T C s) {a : Async.Action Process Tx}
-    (he : Async.enabled C a s.toState) : EntryInv T C (effect T C (.step a) s) := by
+    (he : Async.enabledNF C a s.toState) : EntryInv T C (effect T C (.step a) s) := by
   by_cases hn : ∃ p c c', a = .nextIteration p c c'
   · obtain ⟨p, c0, c0', rfl⟩ := hn
     have hE : effect T C (.step (.nextIteration p c0 c0')) s =
@@ -212,7 +212,7 @@ theorem EntryInv.step {s : PartialSync.State Process Tx} (hT : TimeInv T C s)
 
 /-- Each reachable state satisfies the invariant. -/
 theorem entryInv_of_reachable {s : PartialSync.State Process Tx}
-    (hr : PartialSync.Reachable T C s) : EntryInv T C s := by
+    (hr : PartialSync.ReachableNF T C s) : EntryInv T C s := by
   induction hr with
   | init hi => exact EntryInv.init hi
   | @step s0 a hs _ he ih =>
@@ -220,6 +220,6 @@ theorem entryInv_of_reachable {s : PartialSync.State Process Tx}
     | tick => exact ih.tick
     | step a' =>
       exact ih.step (timeInv_of_reachable hs)
-        (Async.propInv_of_reachable (Refinement.PartialSyncToAsync.reachable_toState hs)) he.1
+        (Async.propInv_of_reachable (Refinement.PartialSyncToAsync.reachable_toStateNF hs)) he.1
 
 end SimplexLean.Liveness

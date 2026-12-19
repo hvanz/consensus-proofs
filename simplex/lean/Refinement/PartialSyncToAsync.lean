@@ -12,7 +12,8 @@ timer expiry and the ghost entry times.
 * The step `tick` changes only the clock, so it is a stutter step.
 
 Thus each reachable state of `PartialSync` maps to a reachable state of `Async`.
-The safety invariants of `Async` then hold in `PartialSync`.
+The same is true for the steps with no forgery. The safety invariants of `Async`
+then hold in `PartialSync`.
 -/
 import PartialSync.Spec
 
@@ -40,11 +41,11 @@ omit [DecidableEq Process] [DecidableEq Tx] in
 /-- An initial state of `PartialSync` maps to an initial state of `Async`. -/
 theorem init_toState (h : PartialSync.Init T C s) : Async.Init C s.toState := h.1
 
-/-- Each legal, enabled step of `PartialSync` is the `Async` step with the same
+/-- Each legal step of `PartialSync` with no forgery is the `Async` step with the same
 name, or it is the step `tick`, which is a stutter step. -/
 theorem step_simulation {a : PartialSync.Action Process Tx}
-    (hl : PartialSync.legal C a) (he : PartialSync.enabled T C a s) :
-    (∃ a', a = .step a' ∧ Async.legal C a' ∧ Async.enabled C a' s.toState
+    (hl : PartialSync.legal C a) (he : PartialSync.enabledNF T C a s) :
+    (∃ a', a = .step a' ∧ Async.legal C a' ∧ Async.enabledNF C a' s.toState
       ∧ (PartialSync.effect T C a s).toState = Async.effect C a' s.toState)
     ∨ (a = .tick ∧ (PartialSync.effect T C a s).toState = s.toState) := by
   cases a with
@@ -53,22 +54,35 @@ theorem step_simulation {a : PartialSync.Action Process Tx}
 
 /-- Each step of `PartialSync` takes a state that maps to a reachable state to a
 state that maps to a reachable state. -/
-theorem reachable_step (hs : Async.Reachable C s.toState)
+theorem reachable_step (hs : Async.ReachableNF C s.toState)
     {a : PartialSync.Action Process Tx} (hl : PartialSync.legal C a)
-    (he : PartialSync.enabled T C a s) :
-    Async.Reachable C (PartialSync.effect T C a s).toState := by
+    (he : PartialSync.enabledNF T C a s) :
+    Async.ReachableNF C (PartialSync.effect T C a s).toState := by
   rcases step_simulation hl he with ⟨a', _, hl', he', heq⟩ | ⟨_, heq⟩
   · rw [heq]
-    exact Async.Reachable.step hs hl' he'
+    exact Async.ReachableNF.step hs hl' he'
   · rw [heq]
     exact hs
 
 /-- Each reachable state of `PartialSync` maps to a reachable state of `Async`. -/
+theorem reachable_toStateNF (h : PartialSync.ReachableNF T C s) :
+    Async.ReachableNF C s.toState := by
+  induction h with
+  | init hi => exact Async.ReachableNF.init (init_toState hi)
+  | step _ hl he ih => exact reachable_step ih hl he
+
+/-- Each reachable state of the `PartialSync` model maps to a reachable state of the
+`Async` model. -/
 theorem reachable_toState (h : PartialSync.Reachable T C s) :
     Async.Reachable C s.toState := by
   induction h with
   | init hi => exact Async.Reachable.init (init_toState hi)
-  | step _ hl he ih => exact reachable_step ih hl he
+  | @step s a _ hl he ih =>
+    cases a with
+    | step a' =>
+      rw [effect_step]
+      exact Async.Reachable.step ih hl he.1
+    | tick => exact ih
 
 end Simulation
 

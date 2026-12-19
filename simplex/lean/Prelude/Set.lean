@@ -53,6 +53,10 @@ theorem subset.trans {s t u : Set α} (h1 : s ⊆ t) (h2 : t ⊆ u) : s ⊆ u :=
 @[simp] theorem mem_inter_iff {s t : Set α} {a : α} : a ∈ s ∩ t ↔ a ∈ s ∧ a ∈ t := Iff.rfl
 @[simp] theorem mem_insert_iff {a b : α} {s : Set α} :
     a ∈ Set.insert b s ↔ a = b ∨ a ∈ s := Iff.rfl
+/-- This theorem is `mem_insert_iff` for the notation `{a, b, c}`, which
+elaborates to `Insert.insert`. -/
+@[simp] theorem mem_insert_notation {a b : α} {s : Set α} :
+    a ∈ (Insert.insert b s : Set α) ↔ a = b ∨ a ∈ s := Iff.rfl
 @[simp] theorem mem_univ (a : α) : a ∈ (univ : Set α) := trivial
 theorem notMem_empty (a : α) : a ∉ (∅ : Set α) := fun h => h
 
