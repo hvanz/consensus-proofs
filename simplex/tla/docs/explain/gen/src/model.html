@@ -32,7 +32,7 @@
 <p>A quorum is a set of at least two thirds of the processes.</p>
 </stmt>
 
-<p>Two quorums <m>Q</m> and <m>Q′</m> have an honest process in common, because <m>3|Q ∩ Q′| ≥ 3|Q| + 3|Q′| − 3n ≥ n &gt; 3f</m>.</p>
+<p>Two quorums <m>Q</m> and <m>Q′</m> <tip text="The TLA+ proof counts the honest part of each quorum. Each part has at least <m>2n/3 − f</m> members, so the two parts together have more than <m>n − f</m> members. Both parts are subsets of the <m>n − f</m> honest processes.">have an honest process in common</tip>, because <m>3|Q ∩ Q′| ≥ 3|Q| + 3|Q′| − 3n ≥ n &gt; 3f</m>.</p>
 
 <div class="paper"><p>The paper writes a quorum as "≥ 2n/3 unique processes". The paper picks each leader at random. The model has no random values. The TLA+ proofs have no claim about a probability.</p></div>
 
@@ -90,7 +90,7 @@
 <p>The set <m>M</m> has a <dfn>finalization</dfn> for the height <m>h</m> when a quorum of processes sent a finalize vote for <m>h</m> in <m>M</m>.</p>
 </stmt>
 
-<p>A <dfn>finalized blockchain</dfn> in <m>M</m> is the genesis block alone, or a notarized blockchain in <m>M</m> of height <m>h ≥ 1</m>. In the second case, <m>M</m> also has a finalization for <m>h</m> <src name="FinalizedChain"/>. The <dfn>outputs</dfn> of an honest process <m>p</m> are the lists <m>linearize(c)</m> for each finalized blockchain <m>c</m> in <m>view_p</m> <src name="Outputs"/>.</p>
+<p>A <dfn>finalized blockchain</dfn> in <m>M</m> <tip text="The genesis block alone is finalized in each set <m>M</m>, and it has no transactions. Thus the empty list is an output of each honest process in each state.">is the genesis block alone, or</tip> a notarized blockchain in <m>M</m> of height <m>h ≥ 1</m>. In the second case, <m>M</m> also has a finalization for <m>h</m> <src name="FinalizedChain"/>. The <dfn>outputs</dfn> of an honest process <m>p</m> are the lists <m>linearize(c)</m> for each finalized blockchain <m>c</m> in <m>view_p</m> <src name="Outputs"/>.</p>
 
 <p>The <dfn>honest view</dfn> is the union of the views of the honest processes. A message is "in honest view" when it is in the view of at least one honest process.</p>
 
@@ -148,16 +148,16 @@
 </ul>
 After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the proposal fails the checks, <m>p</m> does not vote for a block of the leader in iteration <m>h</m>.</li>
 <li>The rule FireTimer, at <pl>item 2</pl>, fires the timer of the current iteration of <m>p</m> <src name="FireTimerGuard"/> <src name="FireTimer"/>. Then <m>p</m> votes for the dummy block. In the asynchronous model, this step can occur at any time, but only one time in each iteration.</li>
-<li>The rule NextIteration, at <pl>item 4</pl>, does item 4 for the iteration <m>h</m>, and then items 1 and 2 for <m>h + 1</m>, in one step <src name="NextIterationGuard"/> <src name="NextIteration"/>. In this step, <m>p</m> sends the finalize vote only if the timer of <m>h</m> did not fire. After this step, the timer of <m>h</m> can never fire, because <m>p</m> is no longer in iteration <m>h</m>.</li>
+<li>The rule NextIteration, at <pl>item 4</pl>, does item 4 for the iteration <m>h</m>, and then items 1 and 2 for <m>h + 1</m>, in one step <src name="NextIterationGuard"/> <src name="NextIteration"/>. In this step, <m>p</m> <tip text="In this step, <m>p</m> makes each message from its state before the step. The step sets the flag <m>timerFired_p</m> to false for <m>h + 1</m>, but the finalize vote uses the flag of <m>h</m>.">sends the finalize vote only if the timer</tip> of <m>h</m> did not fire. After this step, the timer of <m>h</m> can never fire, because <m>p</m> is no longer in iteration <m>h</m>.</li>
 </ul>
 
-<p>In the proposal of NextIteration, the leader <m>p = L_{h+1}</m> picks a notarized blockchain <m>c′</m> of height <m>h</m> in its view. The blockchain <m>c′</m> can differ from <m>c</m>. The new block <m>b</m> holds each pending transaction of <m>p</m> that is not in <m>c′</m>, in the order of <m>pending_p</m> <src name="NewBlock"/>. The set <m>S′</m> holds the votes in <m>view_p</m> for the blocks of <m>c′</m> <src name="NewProposal"/> <src name="VotesFor"/>.</p>
+<p>In the proposal of NextIteration, the leader <m>p = L_{h+1}</m> picks a notarized blockchain <m>c′</m> of height <m>h</m> in its view. The blockchain <m>c′</m> <tip text="Only the leader <m>L_{h+1}</m> must pick a second blockchain <m>c′</m>. For another process, the step does not use <m>c′</m>.">can differ from</tip> <m>c</m>. The new block <m>b</m> <tip text="The rule compares each transaction with <m>linearize(c′)</m>, the transactions of all the blocks of <m>c′</m>. Thus a transaction of an earlier block of <m>c′</m> is not in the new block.">holds each pending transaction of</tip> <m>p</m> that is not in <m>c′</m>, in the order of <m>pending_p</m> <src name="NewBlock"/>. The set <m>S′</m> <tip text="The set holds each such vote of the view, not only the votes of one quorum. The votes are for the blocks at the heights from 1 to the height of <m>c′</m>.">holds the votes in</tip> <m>view_p</m> for the blocks of <m>c′</m> <src name="NewProposal"/> <src name="VotesFor"/>.</p>
 
 <p>The other three rules are these:</p>
 
 <ul class="rules">
-<li>The rule Deliver gives the honest process <m>p</m> each message of <m>sent</m> that it did not receive <src name="Deliver"/>. Thus one step delivers all the pending messages of the honest processes to <m>p</m>.</li>
-<li>The rule FaultyStep lets the faulty process <m>p</m> send a message <m>m</m> to one honest process <m>q</m> only <src name="FaultyStep"/>. The sender of <m>m</m> is <m>p</m>, and <m>m</m> does not forge a vote of an honest process.</li>
+<li>The rule Deliver gives the honest process <m>p</m> each message of <m>sent</m> <tip text="The step also adds to the view the votes in the set <m>S</m> of each message.">that it did not receive</tip> <src name="Deliver"/>. Thus one step delivers all the pending messages of the honest processes to <m>p</m>.</li>
+<li>The rule FaultyStep lets the faulty process <m>p</m> send a message <m>m</m> to one honest process <m>q</m> only <src name="FaultyStep"/>. The sender of <m>m</m> is <m>p</m>, and <m>m</m> <tip text="The check reads only the votes in the set <m>S</m> of a proposal or of a notarized blockchain. A vote message has no such set, and its sender is the faulty process.">does not forge a vote of an honest process</tip>.</li>
 <li>The rule Input adds a transaction <m>tx</m> to the end of <m>pending_p</m>, if <m>tx</m> is not in it <src name="Input"/>.</li>
 </ul>
 
@@ -236,7 +236,7 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 
 <ul>
 <li>NextIteration sets <m>timerExpiry_p</m> to <m>now + 3Δ</m> and <m>enteredAt_p(h + 1)</m> to <m>now</m>.</li>
-<li>Each new message of <m>sent</m> gets the send time <m>now</m> <src name="Stamp"/>.</li>
+<li><tip text="A message that is already in <m>sent</m> keeps its first send time. Thus a later step does not change the deadline of a message.">Each new message of</tip> <m>sent</m> gets the send time <m>now</m> <src name="Stamp"/>.</li>
 </ul>
 
 <p>The new rule Tick adds 1 to <m>now</m> <src name="Tick"/>. Its condition makes sure that the clock does not pass a deadline or a step of an honest process.</p>
@@ -245,7 +245,7 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 <p>The clock can advance from <m>now</m> to <m>now + 1</m> when these three conditions are true <src name="TickGuard"/>:</p>
 <ol>
 <li>An honest process did not receive a message of <m>sent</m>, or the timer of an honest process did not fire.</li>
-<li>No honest process can do a CheckProposal, FireTimer, or NextIteration step <src name="CanStep"/>.</li>
+<li><tip text="FireTimer counts here only when the timer did not fire and its expiry time is at most <m>now</m>. Thus a timer that did not expire does not stop the clock.">No honest process can do</tip> a CheckProposal, FireTimer, or NextIteration step <src name="CanStep"/>.</li>
 <li>For each honest process <m>q</m> and each message <m>m</m> of <m>sent</m> that <m>q</m> did not receive, <m>now &lt; deadline(m)</m>.</li>
 </ol>
 </stmt>

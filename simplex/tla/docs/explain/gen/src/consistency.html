@@ -20,7 +20,7 @@
 
 <ul>
 <li>C1 and C2 are invariants. C1 says that a faulty process cannot forge a message of an honest process, and C2 says which votes an honest process sends.</li>
-<li>C3 and C4 use quorum intersection: two notarizations at one height are for the same block, if neither block is the dummy block. A finalized height has no notarized dummy block.</li>
+<li>C3 and C4 <tip text="The TLA+ proof counts the honest part of each quorum, with at least <m>2n/3 − f</m> processes. With <m>3f &lt; n</m>, the two honest parts together have more than <m>n − f</m> processes. Thus they have a common process.">use quorum intersection</tip>: two notarizations at one height are for the same block, if neither block is the dummy block. A finalized height has no notarized dummy block.</li>
 <li>C5 is the theorem.</li>
 </ul>
 
@@ -30,7 +30,7 @@
 
 <h3 id="terms">Invariants and the honest view</h3>
 
-<p>An <dfn>invariant</dfn> is a property of states that is true in each reachable state. An <dfn>inductive invariant</dfn> is a property with two conditions. It is true in each initial state, and each step keeps it: if it is true before a step, then it is true after the step. By induction on the number of steps, an inductive invariant is an invariant.</p>
+<p>An <dfn>invariant</dfn> is a property of states that is true in each reachable state. An <dfn>inductive invariant</dfn> is a property with two conditions. It is true in each initial state, and each step keeps it: if it is true before a step, then it is true after the step. By induction on the number of steps, <tip text="The specification also allows a step that does not change the variables. Thus the TLA+ proofs of the invariants of this document also have a case for such a step.">an inductive invariant is an invariant</tip>.</p>
 
 <p>The claims C3 and C4 are about the messages that the honest processes saw. Write <m>HV</m> for the honest view, the union of the views of the honest processes <src name="HonestView"/>:</p>
 
@@ -87,7 +87,7 @@
 Prove that the four parts are true in <m>s′</m>.
 <step n="2.1">Case: the step is a CheckProposal, FireTimer, or NextIteration step of an honest process <m>p</m>.
 <step n="2.1.1">The step multicasts a set <m>M</m> of messages with the sender <m>p</m>. Each vote of an honest process in the set <m>S</m> of a message of <m>M</m> was sent before the step.
-<pf>A vote of CheckProposal or FireTimer has no set <m>S</m>. NextIteration multicasts a notarized blockchain, and a proposal if <m>p</m> is the leader of the next iteration. The set <m>S</m> of each of these messages holds votes from <m>view_p</m>. By <sr>H1</sr> and part (d), each vote of an honest process in <m>view_p</m> was sent.</pf>
+<pf>A vote of CheckProposal or FireTimer has no set <m>S</m>. <tip text="The set <m>S</m> of the notarized blockchain holds the votes of <m>view_p</m> for its blocks at the heights from 1 to its height. The set <m>S</m> of the proposal holds these votes for its parent blockchain. A vote of a faulty process can be in it.">NextIteration multicasts a notarized blockchain</tip>, and a proposal if <m>p</m> is the leader of the next iteration. The set <m>S</m> of each of these messages holds votes from <m>view_p</m>. By <sr>H1</sr> and part (d), each vote of an honest process in <m>view_p</m> was sent.</pf>
 </step>
 <step n="2.1.2">Q.E.D.
 <pf>The step adds the messages of <m>M</m> to <m>sent</m> and to <m>view_p</m>, and it adds the votes in their sets <m>S</m> to <m>view_p</m>. Parts (a) and (b) hold for the new messages, because <m>p</m> is honest and is their sender. Parts (c) and (d) hold for the new messages and votes, by <sr>2.1.1</sr>. The step does not change the other views.</pf>
@@ -97,7 +97,7 @@ Prove that the four parts are true in <m>s′</m>.
 <pf>The step adds messages of <m>sent</m> to <m>view_p</m>, with the votes in their sets <m>S</m>. These messages were sent. By <sr>H1</sr> and part (c), each vote of an honest process in their sets <m>S</m> was sent. The step does not change <m>sent</m>.</pf>
 </step>
 <step n="2.3">Case: the step is a FaultyStep step that sends a message <m>m</m> to an honest process <m>q</m>.
-<pf>The step adds <m>m</m> to <m>view_q</m>, with the votes in its set <m>S</m>. The sender of <m>m</m> is faulty, so part (d) does not apply to <m>m</m>. The condition of FaultyStep makes sure that each vote of an honest process in the set <m>S</m> of <m>m</m> was sent. The step does not change <m>sent</m>.</pf>
+<pf>The step adds <m>m</m> to <m>view_q</m>, with the votes in its set <m>S</m>. The sender of <m>m</m> is faulty, so part (d) does not apply to <m>m</m>. <tip text="FaultyStep needs two things. The sender of the message is the faulty process. Also, each vote in the set <m>S</m> of the message with an honest sender was sent.">The condition of FaultyStep</tip> makes sure that each vote of an honest process in the set <m>S</m> of <m>m</m> was sent. The step does not change <m>sent</m>.</pf>
 </step>
 <step n="2.4">Case: the step is an Input step.
 <pf>The step changes only the pending transactions of one process.</pf>
@@ -129,7 +129,7 @@ Prove that the four parts are true in <m>s′</m>.
 <p>A process does not send both a finalize vote for <m>h</m> and a vote for <m>⊥<sub>h</sub></m>.</p>
 </stmt>
 
-<p class="spec">Each message of <m>sent</m> has an honest sender, so the claim is about the honest processes. The TLA+ theorem has the form <m>Spec ⇒ □P</m>. The two parts are parts 4 and 5 of one TLA+ invariant with five parts <src name="VoteInv"/> <src name="VoteInvariant"/>. Its proof also uses an invariant about the heights of the messages of <m>sent</m> <src name="SentHeightsInv"/>. The facts F1, F2, and F3 of the proof are the other three parts.</p>
+<p class="spec">Each message of <m>sent</m> has an honest sender, so the claim is about the honest processes. The TLA+ theorem has the form <m>Spec ⇒ □P</m>. The two parts are parts 4 and 5 of one TLA+ invariant with five parts <src name="VoteInv"/> <src name="VoteInvariant"/>. Its proof also uses <tip text="This invariant says that the height of each message of <m>sent</m> is a natural number. The proof for a NextIteration step uses it for the old messages.">an invariant about the heights</tip> of the messages of <m>sent</m> <src name="SentHeightsInv"/>. The facts F1, F2, and F3 of the proof are the other three parts.</p>
 
 <div class="paper"><p>The proofs of Lemma 2 and Lemma 3 in the paper use one fact for each lemma. The paper says "by the construction of the protocol, each honest process signs at most one" of the two messages. C2 states these two facts, and the machine-checked proof gives their reason.</p></div>
 
@@ -167,7 +167,7 @@ Prove that they are true in <m>s′</m>.
 <pf>Only NextIteration sends a finalize vote. It sends it for the current iteration, and it then adds 1 to the iteration. Thus <sr>H1</sr> gives F3 in <m>s′</m>.</pf>
 </step>
 <step n="3.2.4">Part (a) is true in <m>s′</m>.
-<pf>FireTimer and NextIteration send no vote for a block other than <m>⊥<sub>h</sub></m>. Assume that a CheckProposal step of <m>p</m> sends a vote for a block other than <m>⊥<sub>h</sub></m>, with <m>h = iteration_p</m>. The step needs that <m>checkedProposal_p</m> is false. By <sr>H1</sr> and F1, <m>p</m> then sent no such vote at the height <m>h</m> before the step.</pf>
+<pf>FireTimer and NextIteration send no vote for a block other than <m>⊥<sub>h</sub></m>. Assume that a CheckProposal step of <m>p</m> sends a vote for a block other than <m>⊥<sub>h</sub></m>, with <m>h = iteration_p</m>. <tip text="The condition of CheckProposal also needs that the height of the proposal is <m>iteration_p</m>. The vote has the height of the proposal.">The step needs that</tip> <m>checkedProposal_p</m> is false. By <sr>H1</sr> and F1, <m>p</m> then sent no such vote at the height <m>h</m> before the step.</pf>
 </step>
 <step n="3.2.5">Part (b) is true in <m>s′</m>.
 <pf>A NextIteration step of <m>p</m> sends <m>⟨finalize, h⟩</m> only if <m>timerFired_p</m> is false, with <m>h = iteration_p</m>. By <sr>H1</sr> and F2, <m>p</m> then sent no vote for <m>⊥<sub>h</sub></m> before the step. A FireTimer step of <m>p</m> sends <m>⟨vote, h, ⊥<sub>h</sub>⟩</m> with <m>h = iteration_p</m>. By <sr>H1</sr> and F3, <m>p</m> then sent no finalize vote for <m>h</m> before the step.</pf>
@@ -218,7 +218,7 @@ and prove <m>b = b′</m>.
 <pf>By quorum intersection.</pf>
 </step>
 <step n="3"><m>q</m> sent <m>⟨vote, h, b⟩</m> and <m>⟨vote, h, b′⟩</m>.
-<pf>By <sr>H3</sr> and <sr>2</sr>, the two votes are in the view of an honest process. By <sr>2</sr>, <m>q</m> is honest. Then C1 (d) shows that <m>q</m> sent them.</pf>
+<pf>By <sr>H3</sr> and <sr>2</sr>, the two votes are in the view of an honest process. By <sr>2</sr>, <m>q</m> is honest. <tip text="The sender of a vote message is the process of the vote. Thus the sender of each of the two votes is the honest process <m>q</m>, and C1 (d) applies.">Then C1 (d) shows that</tip> <m>q</m> sent them.</pf>
 </step>
 <step n="4">Q.E.D.
 <pf>By <sr>3</sr> and C2 (a), with <sr>H1</sr> and <sr>H2</sr>.</pf>
@@ -298,7 +298,7 @@ and prove a contradiction.
 <pf>If <m>c</m> is a prefix of <m>c′</m>, then <m>linearize(c) ⪯ linearize(c′)</m>, because <m>linearize</m> gives the transactions in the order of the blocks.</pf>
 </step>
 <step n="3.2"><m>notarized<sub>HV</sub>(h, b_h)</m> and <m>notarized<sub>HV</sub>(h, b′<sub>h</sub>)</m>.
-<pf>The blockchains <m>c</m> and <m>c′</m> are notarized in the views of <m>p</m> and <m>q</m>, and <m>h ≤ h′</m>. Thus each of the two blocks has a notarization in a view of an honest process, which is a part of <m>HV</m>.</pf>
+<pf>The blockchains <m>c</m> and <m>c′</m> are notarized in the views of <m>p</m> and <m>q</m>, and <m>h ≤ h′</m>. <tip text="A notarized blockchain has a notarization for each block at a height from 1 to its last height, but not for the genesis block. Case 3 gives <m>h ≥ 1</m>.">Thus each of the two blocks has a notarization</tip> in a view of an honest process, which is a part of <m>HV</m>.</pf>
 </step>
 <step n="3.3"><m>b_h ≠ ⊥<sub>h</sub></m> and <m>b′<sub>h</sub> ≠ ⊥<sub>h</sub></m>.
 <pf>The view of <m>p</m> has a finalization for <m>h</m>, because <m>c</m> is finalized. Thus <m>HV</m> has it. By C4, <m>HV</m> has no notarization for <m>⊥<sub>h</sub></m>. Then <sr>3.2</sr> gives the two inequalities.</pf>
@@ -346,7 +346,7 @@ and prove a contradiction.
 </step>
 <step n="2">Each step of the partially synchronous model is a step of the asynchronous model, or it does not change the variables of the asynchronous model.
 <step n="2.1">Case: the step is a step of a rule of the asynchronous model.
-<pf>The rule of the partially synchronous model has each condition of the rule of the asynchronous model. Thus this condition holds in the state before the step. The step has the same effect on the variables of the asynchronous model. Thus it is a step of the asynchronous model.</pf>
+<pf>The rule of the partially synchronous model <tip text="In TLA+, each of these rules contains the rule of the asynchronous model as a conjunct. The other conjuncts change or keep the send times, the timers, the entry times, and the clock. FireTimer also needs that the timer of <m>p</m> expired.">has each condition of the rule of the asynchronous model</tip>. Thus this condition holds in the state before the step. The step has the same effect on the variables of the asynchronous model. Thus it is a step of the asynchronous model.</pf>
 </step>
 <step n="2.2">Case: the step is a Tick step.
 <pf>Tick changes only <m>now</m>.</pf>
@@ -386,7 +386,7 @@ and prove a contradiction.
 <pf>By C6.</pf>
 </step>
 <step n="3">Q.E.D.
-<pf>The outputs are a function of the views, which are variables of the asynchronous model. Thus C5 gives the claim, by <sr>2</sr>.</pf>
+<pf><tip text="The TLA+ statement of C7 is the formula of C5 with another name. This formula reads only the views of the honest processes.">The outputs are a function of the views</tip>, which are variables of the asynchronous model. Thus C5 gives the claim, by <sr>2</sr>.</pf>
 </step>
 </proof>
 

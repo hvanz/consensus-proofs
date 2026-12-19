@@ -53,13 +53,13 @@
 
 <ul>
 <li>If <m>now[s] &gt; τ</m>, the claim holds in <m>s</m>. The claims are about entry times, sent messages, and views. No step removes a sent message, an entry time, or a message of a view, so the claim stays true.</li>
-<li>If not, the step is the Tick step from <m>τ</m> to <m>τ + 1</m>. The state <m>s</m> is the <dfn>end of the time</dfn> <m>τ</m>, and <m>s′</m> has the same values in each variable other than <m>now</m>.</li>
+<li><tip text="Here <m>now[s] ≤ τ</m> and <m>now[s′] = now[s] + 1 &gt; τ</m>. Both are natural numbers, so <m>now[s] = τ</m>.">If not, the step is the Tick step</tip> from <m>τ</m> to <m>τ + 1</m>. The state <m>s</m> is the <dfn>end of the time</dfn> <m>τ</m>, and <m>s′</m> has the same values in each variable other than <m>now</m>.</li>
 </ul>
 
 <p>Thus each proof shows the claim at the end of <m>τ</m>. The condition of Tick is true there <src name="TickGuard"/>, and it gives two facts:</p>
 
 <ul>
-<li>Each honest process has each message whose deadline is at most <m>τ</m> <src name="DeliveredBy"/>.</li>
+<li><tip text="Tick needs the clock to be below the deadline of each message that was sent and that an honest process did not receive. Here the clock is <m>τ</m>.">Each honest process has each message whose deadline is at most</tip> <m>τ</m> <src name="DeliveredBy"/>.</li>
 <li>No honest process can do a CheckProposal, FireTimer, or NextIteration step <src name="CanStep"/>. In particular, no notarized blockchain in the view of an honest process <m>p</m> has a height of <m>iteration_p</m> or more <src name="NoStepIteration"/>. Also, the timer of each honest process with an expiry time at most <m>τ</m> fired.</li>
 </ul>
 
@@ -145,7 +145,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 
 <stmt label="Claim">
 <mb>□ (L_h ∈ HP   ⇒   by t + 2δ :   ∀ q ∈ HP :   enteredAt_q(h + 1) ≤ t + 2δ),     with   t = max(enteredAt<sub>L_h</sub>(h), GST + 1)</mb><src name="Lemma5aNextIteration"/> <src name="Lemma5aInv"/>
-<p>Let the honest leader of <m>h</m> enter <m>h</m>, and let <m>t</m> be the first time after GST by which it entered <m>h</m>. Then by <m>t + 2δ</m>, each honest process entered <m>h + 1</m> at a time at most <m>t + 2δ</m>.</p>
+<p>Let the honest leader of <m>h</m> enter <m>h</m>, and let <m>t</m> <tip text="Times are natural numbers. Thus this time is the larger of the entry time of the leader and <m>GST + 1</m>.">be the first time after GST by which it entered</tip> <m>h</m>. Then by <m>t + 2δ</m>, each honest process entered <m>h + 1</m> at a time at most <m>t + 2δ</m>.</p>
 </stmt>
 
 <fig name="lemma5a_fig">This figure shows P2. The honest leader proposes when it enters <m>h</m>. Each honest process has the proposal by <m>t + δ</m> and votes for its block. Each honest process has the votes by <m>t + 2δ</m>.</fig>
@@ -174,7 +174,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 <pf>By EntryInv (2).</pf>
 </step>
 <step n="2.3">Each honest process sent the vote of (b).
-<pf>The deadline of the proposal is at most <m>t + δ</m>, so each honest process has it in <m>ρ_{j_1}</m>. By <sr>2.1</sr>, it can check the proposal unless it already checked one. At the end of <m>t + δ</m>, no honest process can do a CheckProposal step. Thus each honest process checked a proposal of <m>h</m>. By C1 (d), the proposal that <m>q</m> checked was sent by <m>L_h</m>. An honest leader sends one proposal for <m>h</m> (see <a href="model.html#rules">the rules</a>), so it is <m>m</m>. The proposal of an honest leader passes the checks <src name="CheckedInvariant"/> <src name="ProposalUniqueInv"/> <src name="ProposalInvariant"/>.</pf>
+<pf><tip text="The honest leader sent the proposal at its entry time <m>s</m>, and <m>s ≤ t</m>. Also <m>GST &lt; t</m>, so its deadline <m>max(GST, s + δ)</m> is at most <m>t + δ</m>.">The deadline of the proposal is at most</tip> <m>t + δ</m>, so each honest process has it in <m>ρ_{j_1}</m>. By <sr>2.1</sr>, it can check the proposal unless it already checked one. At the end of <m>t + δ</m>, no honest process can do a CheckProposal step. Thus each honest process checked a proposal of <m>h</m>. By C1 (d), the proposal that <m>q</m> checked was sent by <m>L_h</m>. An honest leader sends one proposal for <m>h</m> (see <a href="model.html#rules">the rules</a>), so it is <m>m</m>. The proposal of an honest leader passes the checks <src name="CheckedInvariant"/> <src name="ProposalUniqueInv"/> <src name="ProposalInvariant"/>.</pf>
 </step>
 <step n="2.4">Q.E.D.
 <pf>If some honest process is in <m>h + 1</m> or later in <m>ρ_{j_1}</m>, it entered <m>h + 1</m> at a time at most <m>now = t + δ</m>, by TimeInv. If not, <sr>2.1</sr>, <sr>2.2</sr>, and <sr>2.3</sr> give (a) and (b). A later state keeps the sent messages, their send times, and the entry times, so these facts also hold in <m>ρ_{j_2}</m>.</pf>
@@ -237,13 +237,13 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 <pf>By P2, <m>q</m> entered <m>h + 1</m> at a time <m>e′ ≤ t + 2δ</m>. By <sr>2</sr>, <m>e′ ≤ e″ + 3δ &lt; e″ + 3Δ</m>, because <m>δ &lt; Δ</m>. EntryInv (3) gives the finalize vote, sent by <m>e′</m>.</pf>
 </step>
 <step n="4">In <m>ρ_{j_3}</m>, the view of each honest process has a finalization for <m>h</m>.
-<pf>The finalize votes of <sr>3</sr> have deadlines at most <m>t + 3δ</m>, and a quorum of processes is honest.</pf>
+<pf>The finalize votes of <sr>3</sr> have deadlines at most <m>t + 3δ</m>, <tip text="The model has <m>3f &lt; n</m>. Thus the <m>n − f</m> honest processes have <m>3(n − f) &gt; 2n</m>, so they are a quorum. Their finalize votes are a finalization.">and a quorum of processes is honest</tip>.</pf>
 </step>
 <step n="5">Pick an honest process <m>q_1</m>. It sent a notarized blockchain <m>c_1</m> of height <m>h</m> by <m>t + 2δ</m>. In <m>ρ_{j_3}</m>, <m>c_1</m> is a notarized blockchain in the view of each honest process.
 <pf>By P2 and EntryInv (1) for the entry of <m>q_1</m> into <m>h + 1</m>. The deadline of the message is at most <m>t + 3δ</m>.</pf>
 </step>
 <step n="6">The last block of <m>c_1</m> is the last block of the blockchain <m>c</m> of the proposal of <m>L_h</m>.
-<pf>The last block <m>b</m> of <m>c_1</m> has a notarization at height <m>h</m>. By <sr>4</sr> and C4, <m>b ≠ ⊥<sub>h</sub></m>. A quorum has an honest process <m>r</m>, and C1 (d) says that <m>r</m> sent its vote for <m>b</m>. An honest process votes for a block other than <m>⊥<sub>h</sub></m> only in a proposal that passes the checks. By C1 (d), <m>L_h</m> sent that proposal, and an honest leader sends one proposal for <m>h</m> (see <a href="model.html#rules">the rules</a>) <src name="L5bChainOfProposal"/>.</pf>
+<pf>The last block <m>b</m> of <m>c_1</m> has a notarization at height <m>h</m>. By <sr>4</sr> and C4, <m>b ≠ ⊥<sub>h</sub></m>. <tip text="A quorum has at least <m>2n/3</m> members, and fewer than <m>n/3</m> processes are faulty. Thus a quorum cannot have only faulty members.">A quorum has an honest process</tip> <m>r</m>, and C1 (d) says that <m>r</m> sent its vote for <m>b</m>. An honest process votes for a block other than <m>⊥<sub>h</sub></m> only in a proposal that passes the checks. By C1 (d), <m>L_h</m> sent that proposal, and an honest leader sends one proposal for <m>h</m> (see <a href="model.html#rules">the rules</a>) <src name="L5bChainOfProposal"/>.</pf>
 </step>
 <step n="7">Q.E.D.
 <pf>A block holds its parent blockchain, so <sr>6</sr> gives <m>c_1 = c</m>. By <sr>4</sr> and <sr>5</sr>, <m>c</m> is a finalized blockchain in the view of each honest process.</pf>
@@ -266,7 +266,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 
 <fig name="lemma6_fig">This figure shows P4. The timer of each honest process for <m>h</m> fires by <m>t + 3Δ</m>, and the process votes for <m>⊥<sub>h</sub></m>. Each honest process has the votes by <m>t + 3Δ + δ</m>.</fig>
 
-<p class="spec">The core form of P4 has each time <m>t ≥ GST</m> by which each honest process entered <m>h</m> <src name="L6Core"/> <src name="L6CoreInv"/>. The entry times of <m>h</m> have a largest value, so the claim above is an instance of the core form <src name="EntryMax"/>.</p>
+<p class="spec">The core form of P4 has each time <m>t ≥ GST</m> by which each honest process entered <m>h</m> <src name="L6Core"/> <src name="L6CoreInv"/>. The entry times of <m>h</m> <tip text="Each entry time is at most the clock, so the set of these entry times is finite. The set is not empty, because at least one process is honest.">have a largest value</tip>, so the claim above is an instance of the core form <src name="EntryMax"/>.</p>
 
 <reminder>
 <li ref="#p1">P1: if a process entered <m>h</m> by <m>t</m>, each honest process entered <m>h</m> by <m>max(GST, t + δ)</m>.</li>
@@ -286,7 +286,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 <pf>By P1, <m>q</m> entered <m>h + 1</m> by <m>t + 3Δ + δ</m>.</pf>
 </step>
 <step n="4">Case: each honest process sent <m>⟨vote, h, ⊥<sub>h</sub>⟩</m> by <m>t + 3Δ</m>.
-<pf>The votes have deadlines at most <m>t + 3Δ + δ</m>. Thus at the end of <m>t + 3Δ + δ</m>, <m>view_q</m> has a notarization for <m>⊥<sub>h</sub></m>. With the notarized blockchain of height <m>h − 1</m> of <m>q</m>, this gives a notarized blockchain of height <m>h</m>. If <m>q</m> were still in <m>h</m>, it could do a NextIteration step, which the condition of Tick excludes.</pf>
+<pf>The votes have deadlines at most <m>t + 3Δ + δ</m>. Thus at the end of <m>t + 3Δ + δ</m>, <m>view_q</m> has a notarization for <m>⊥<sub>h</sub></m>. <tip text="An invariant of the model gives that a process in iteration <m>h</m> has a notarized blockchain of height <m>h − 1</m> in its view. It entered <m>h</m> with this blockchain, or <m>h = 1</m> and the blockchain is the genesis block alone.">With the notarized blockchain of height</tip> <m>h − 1</m> of <m>q</m>, this gives a notarized blockchain of height <m>h</m>. If <m>q</m> were still in <m>h</m>, it could do a NextIteration step, which the condition of Tick excludes.</pf>
 </step>
 <step n="5">Q.E.D.
 <pf>By <sr>2</sr>, the cases <sr>3</sr> and <sr>4</sr> cover all the cases.</pf>
@@ -339,7 +339,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 <pf>The leader entered <m>h</m> by <m>T</m>. By <m>late(h)</m>, its entry is after GST, or it is an entry of an honest process that is not before GST.</pf>
 </step>
 <step n="2">Each honest process <m>q</m> entered <m>h</m> at a time <m>e′</m> with <m>e ≤ e′ + δ</m>.
-<pf>P1 for <m>q</m> and <m>L_h</m> gives <m>e ≤ max(GST, e′ + δ)</m>. By <m>late(h)</m>, <m>GST &lt; e</m> or <m>GST ≤ e′</m>. In both cases, <m>e ≤ e′ + δ</m> <src name="EarlyEntry"/>.</pf>
+<pf>P1 for <m>q</m> and <m>L_h</m> gives <m>e ≤ max(GST, e′ + δ)</m>. By <m>late(h)</m>, <m>GST &lt; e</m> or <m>GST ≤ e′</m>. <tip text="If <m>GST &lt; e</m>, then <m>e ≤ GST</m> is false, so the maximum is <m>e′ + δ</m>. If <m>GST ≤ e′</m>, then <m>GST ≤ e′ + δ</m>, so the maximum is again <m>e′ + δ</m>.">In both cases</tip>, <m>e ≤ e′ + δ</m> <src name="EarlyEntry"/>.</pf>
 </step>
 <step n="3">Q.E.D.
 <pf>Apply P3 (core form) with <sr>1</sr> and <sr>2</sr>. The proposal of <m>L_h</m> has the send time <m>e</m>, and its blockchain <m>c</m> is finalized in each honest view by <m>e + 3δ ≤ T + 3δ</m>. By <m>prop(h, tx)</m>, <m>tx</m> is in <m>linearize(c)</m>. This list is an output of each honest process <src name="OutputOfFinalized"/>.</pf>
@@ -425,7 +425,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 <pf>By P1, because <m>max(GST, t + δ) = t + δ</m>.</pf>
 </step>
 <step n="2">For each <m>i ≥ 0</m>, each honest process entered <m>h + i</m> by <m>t + δ + i(3Δ + δ)</m>, if the clock is above this time.
-<pf>By induction on <m>i</m>, with <sr>1</sr> and the core form of P4 <src name="L6Chain"/>.</pf>
+<pf><tip text="Each use of the core form of P4 needs a time at least GST. The time <m>t + δ + i(3Δ + δ)</m> is at least <m>t</m>, and <m>t &gt; GST</m>. The use also needs a clock above this time.">By induction on</tip> <m>i</m>, with <sr>1</sr> and the core form of P4 <src name="L6Chain"/>.</pf>
 </step>
 <step n="3">The honest leader <m>L_{h+j}</m> entered <m>h + j</m> after <m>t</m>.
 <pf>An entry by <m>t</m> contradicts the choice of <m>h</m>, because <m>j ≥ 1</m>.</pf>
