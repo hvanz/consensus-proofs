@@ -27,7 +27,7 @@
 <li><m>round_p</m> and <m>step_p</m> are the round and the step of process <m>p</m>. The steps are <m>propose</m>, <m>prevote</m>, <m>precommit</m>, and <m>decided</m>.</li>
 <li><m>lockedValue_p</m>, <m>lockedRound_p</m>, <m>validValue_p</m>, <m>validRound_p</m>, and <m>decision_p</m> are the variables of <m>p</m>, with the names of the paper. At the start, <m>lockedValue_p</m>, <m>validValue_p</m>, and <m>decision_p</m> are <m>nil</m>, and <m>lockedRound_p</m> and <m>validRound_p</m> are <m>−1</m>.</li>
 <li><m>now</m> is the global clock. GST is the global stabilization time. <m>Δ</m> is the bound on message delays after GST.</li>
-<li><m>timeoutPropose(r)</m>, <m>timeoutPrevote(r)</m>, and <m>timeoutPrecommit(r)</m> are the timeouts of round <m>r</m>. Each one is <m>T_0 + r · T_Δ</m>, with its own constant <m>T_0</m> for each step and one common constant <m>T_Δ</m>. The four constants are positive.</li>
+<li><m>timeoutPropose(r)</m>, <m>timeoutPrevote(r)</m>, and <m>timeoutPrecommit(r)</m> are the timeouts of round <m>r</m>. Each one is <m>T_0 + r · T_Δ</m>, with its own constant <m>T_0</m> for each step and one common constant <m>T_Δ</m>. <tip text="Each constant is at least 1, so each timeout of round <m>r</m> is at least <m>1 + r</m>. The model has no assumption that relates these constants to <m>Δ</m>.">The four constants are positive.</tip></li>
 </ul>
 
 <note>Tendermint documents call a prevote quorum a <i>polka</i>, and a precommit quorum a <i>commit</i>. These documents use the longer names.</note>
@@ -129,9 +129,9 @@
     |   if r = round_p ∧ step_p ≠ decided then StartRound(round_p + 1)
 </pseudo>
 
-<p>The functions <m>OnTimeoutPropose</m>, <m>OnTimeoutPrevote</m>, and <m>OnTimeoutPrecommit</m> are also rules. Each one runs when its timer has expired. <m>StartRound</m> is not a rule, because other rules call it. Thus the pseudo-code has 13 rules. The words "for the first time" mean that the rule runs at most once in each round. The words "schedule … after" start a timer, see <a href="#time">the section about the clock</a>.</p>
+<p>The functions <m>OnTimeoutPropose</m>, <m>OnTimeoutPrevote</m>, and <m>OnTimeoutPrecommit</m> are also rules. Each one runs when its timer has expired. <m>StartRound</m> is not a rule, because other rules call it. Thus the pseudo-code has 13 rules. The words "for the first time" mean that the rule <tip text="The model gets this from conditions on the state. The proposal rule needs that the process did not send a proposal in this round. A rule that schedules a timeout needs a timer that is off. After the prevote timer expires, the step is no longer <m>prevote</m>. After the precommit timer expires, the process goes to the next round.">runs at most once in each round</tip>. The words "schedule … after" start a timer, see <a href="#time">the section about the clock</a>.</p>
 
-<p>The rule of <pl>lines 55 and 56</pl> is a <dfn>round skip</dfn>: a process moves to a higher round <m>r</m> when it receives messages of round <m>r</m> from <m>f + 1</m> different processes.</p>
+<p>The rule of <pl>lines 55 and 56</pl> is a <dfn>round skip</dfn>: <tip text="A proposal, a prevote, and a precommit of round <m>r</m> all count. The skip starts the propose timer of round <m>r</m> and turns off the other timers.">a process moves to a higher round</tip> <m>r</m> when it receives messages of round <m>r</m> from <m>f + 1</m> different processes.</p>
 
 <p>The appendix links each rule to its definition in the TLA+ files.</p>
 
@@ -150,11 +150,11 @@
 
 <note title="Differences from the paper">
 <ul>
-<li>The model covers one height, so lines 52 to 54 of the paper are absent. After its decision, a process goes to the step <m>decided</m> and sends no more messages.</li>
+<li>The model covers one height, so lines 52 to 54 of the paper are absent. After its decision, a process goes to the step <m>decided</m> and <tip text="A process in the step <m>decided</m> can still update its valid value with the second rule of line 36. This rule sends no message and does not change the lock.">sends no more messages</tip>.</li>
 <li><m>proposer(r)</m> is a fixed function from rounds to processes. In the paper, the function also has the height as an argument. The termination theorem has a premise on this function, see <a href="#proposers">Proposers</a>.</li>
 <li>The proposer rule (<pl>lines 14 to 19</pl>) is a separate rule. In the paper, it is a part of StartRound. Also, each process schedules the propose timeout at the start of a round, and the proposer does too. In the paper, the proposer does not schedule it (<pl n="21">lines 20 and 21</pl>). Because of maximal progress, defined below, a correct proposer leaves the <m>propose</m> step before this timeout can expire. Thus this difference has no effect.</li>
 <li>A vote carries the value <m>v</m> and not an identifier <m>id(v)</m>.</li>
-<li>The rule of <pl>line 36</pl> is split into two rules. The first rule locks and precommits in the step <m>prevote</m>. The second rule only updates the valid value later in the round. Together they do the same as the rule of the paper, which runs only "for the first time".</li>
+<li>The rule of <pl>line 36</pl> is split into two rules. The first rule locks and precommits in the step <m>prevote</m>. <tip text="The second rule needs <m>validRound_p &lt; round_p</m>, and it sets <m>validRound_p</m> to <m>round_p</m>. The first rule also sets it. Thus in one round, the second rule runs at most once, and not after the first rule. It needs the step <m>precommit</m> or <m>decided</m>.">The second rule only updates the valid value</tip> later in the round. Together they do the same as the rule of the paper, which runs only "for the first time".</li>
 <li>In the model, the rules of <pl>lines 47</pl>, <pl>55</pl>, and <pl>65</pl> also need <m>step_p ≠ decided</m>. Thus a process that decided does not start a new round.</li>
 <li>In the paper, each process has a voting power. In the model, each process has one vote.</li>
 <li>The paper says that a message arrives before <m>max(t, GST) + Δ</m>. In the model, it arrives at or before this time.</li>
@@ -171,7 +171,7 @@
 
 <h3 id="faults">Processes and faults</h3>
 
-<p>There are <m>n = 3f + 1</m> processes, and each process has one vote. At most <m>f</m> processes are faulty. The set <m>FP</m> of faulty processes is fixed, but the processes do not know it. A faulty process can send any message with its own name as the sender. Thus it can send two different votes in one round, propose two values, or send nothing. It cannot send a message in the name of another process. The model keeps no state for faulty processes <tla name="FaultyStep" file="TendermintPartialSync.tla"/>.</p>
+<p>There are <m>n = 3f + 1</m> processes, and each process has one vote. At most <m>f</m> processes are faulty. The set <m>FP</m> of faulty processes is fixed, but the processes do not know it. A faulty process can send any message with its own name as the sender. Thus it can <tip text="A quorum counts the senders for one value. A correct process sends at most one vote of each type in a round, so it counts in the quorum of one value only. A faulty process that votes for <m>v</m> and for <m>w</m> counts in the quorum of each value.">send two different votes in one round</tip>, propose two values, or send nothing. It cannot send a message in the name of another process. The model keeps no state for faulty processes <tla name="FaultyStep" file="TendermintPartialSync.tla"/>.</p>
 
 <p>The proofs use three facts about sets of processes <tla name="ByzQuorumIntersection" file="TendermintPartialSync.tla"/>:</p>
 <ul>
@@ -179,13 +179,13 @@
 <li>A set of <m>f + 1</m> or more processes contains a correct process.</li>
 <li>There are at least <m>2f + 1</m> correct processes.</li>
 </ul>
-<p>The three facts follow from <m>n = 3f + 1</m> and <m>|FP| ≤ f</m> by counting. For example, two sets of <m>2f + 1</m> processes have at least <m>2(2f + 1) − (3f + 1) = f + 1</m> common members, and at most <m>f</m> of them are faulty. The TLA+ files state the three facts as assumptions, see <a href="#checked">What the machine checked</a>.</p>
+<p>The three facts follow from <m>n = 3f + 1</m> and <m>|FP| ≤ f</m> <tip text="A set of <m>f + 1</m> processes has a correct member, because at most <m>f</m> processes are faulty. At least <m>(3f + 1) − f = 2f + 1</m> processes are correct, so they make a quorum.">by counting</tip>. For example, two sets of <m>2f + 1</m> processes have at least <m>2(2f + 1) − (3f + 1) = f + 1</m> common members, and at most <m>f</m> of them are faulty. The TLA+ files state the three facts as assumptions, see <a href="#checked">What the machine checked</a>.</p>
 
 <h3 id="delivery">Messages and delivery</h3>
 
 <p>Each correct process has a set of received messages, and its rules read only this set. When a correct process sends a message, it receives the message at once, and the message becomes available to all correct processes. A message is <dfn>available</dfn> to a correct process if the message was sent and the process did not receive it yet. A delivery step gives a process all the messages that are available to it <tla name="Deliver" file="TendermintPartialSync.tla"/>. Delivery is a separate step, so that a message can wait before it reaches a process. Without this step, each correct process would read each message as soon as it is sent, also before GST.</p>
 
-<p>A message of a faulty process becomes available when a correct process receives it for the first time. From then on, it is available to all correct processes, as the message of a correct process is.</p>
+<p>A message of a faulty process becomes available when a correct process receives it for the first time. <tip text="The step of the faulty process gives the message to one correct process, and the time of this step is its send time. The step needs a message with no send time, so each message has one send time.">From then on, it is available to all correct processes</tip>, as the message of a correct process is.</p>
 
 <p>The <dfn>send time</dfn> of a message is the time when it becomes available. Delivery satisfies this condition <tla name="DeliveryDeadline" file="TendermintPartialSync.tla"/>:</p>
 
@@ -201,8 +201,8 @@
 
 <p>The tick step <tla name="Tick" file="TendermintPartialSync.tla"/> has three conditions:</p>
 <ol>
-<li>Something waits for time: a message that is not delivered, or a timer that has not expired.</li>
-<li>No correct process can run a rule. The model calls this condition <dfn>maximal progress</dfn> <tla name="CanCompute" file="TendermintPartialSync.tla"/>.</li>
+<li>Something waits for time: a message that is not delivered, or <tip text="A timer counts only while its process is in the step that the timer guards. The propose timer needs the step <m>propose</m>, and the prevote timer needs the step <m>prevote</m>. The precommit timer needs a step other than <m>decided</m>.">a timer that has not expired</tip>.</li>
+<li><tip text="A delivery is not one of the 13 rules, so the clock can advance while a message waits. Condition 3 limits this wait. A timeout rule can run when its timer expired and the process is still in the step of the timer. Then it also stops the clock.">No correct process can run a rule.</tip> The model calls this condition <dfn>maximal progress</dfn> <tla name="CanCompute" file="TendermintPartialSync.tla"/>.</li>
 <li>The clock is before the delivery deadline of each message that is not delivered. Thus the clock can reach a deadline, but it cannot pass it.</li>
 </ol>
 
@@ -219,7 +219,7 @@
 
 <h3 id="fairness">Fairness</h3>
 
-<p>The termination theorem is about fair executions <tla name="Fairness" file="TendermintPartialSync.tla"/>. Weak fairness holds for each of the 13 rules of each correct process, for the delivery to each correct process, and for the tick step. Thus if a rule of a correct process can run and stays able to run, then it eventually runs. Also, if the tick step stays possible, then the clock eventually advances.</p>
+<p>The termination theorem is about fair executions <tla name="Fairness" file="TendermintPartialSync.tla"/>. Weak fairness holds for <tip text="The round skip has a parameter <m>r</m>. Weak fairness holds for each pair of a correct process and a round <m>r</m>. The skip can run only when <m>r</m> is higher than the round of the process.">each of the 13 rules</tip> of each correct process, <tip text="One delivery step gives a process all its available messages.">for the delivery to each correct process</tip>, and for the tick step. Thus if a rule of a correct process can run and stays able to run, then it eventually runs. Also, if the tick step stays possible, then the clock eventually advances.</p>
 
 <h3 id="proposers">Proposers</h3>
 
