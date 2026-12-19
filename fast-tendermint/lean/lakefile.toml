@@ -1,0 +1,14 @@
+name = "fast-tendermint"
+defaultTargets = ["FastTendermintLean"]
+
+# The modules are in one directory for each part of the proof, at the root of
+# the package. `X.+` is each module under `X/`. `FastTendermintLean.lean` is
+# the root module.
+[[lean_lib]]
+name = "FastTendermintLean"
+globs = ["FastTendermintLean", "Prelude.+", "Core.+", "Spec.+", "Async.+",
+  "PartialSync.+", "Termination.+"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
