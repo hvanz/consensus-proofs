@@ -13,3 +13,4 @@ The full version is [arXiv:2608.13434](https://arxiv.org/abs/2608.13434).
 ## Contents
 
 - [`tla/`](tla/README.md): TLA+ specifications, TLAPS proofs of Agreement, Validity and Termination, and TLC model checks.
+- [`lean/`](lean/README.md): Lean 4 specifications, and Lean proofs of Agreement and Termination. The directory `lean/docs/explain/` has documents that explain the proofs.
