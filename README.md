@@ -15,7 +15,7 @@ Each claim in a document links to its line in the formal source.
 |---|---|---|---|
 | Tendermint | [`tendermint/tla/`](tendermint/tla/README.md) (submodule) | [`tendermint/lean/`](tendermint/lean/README.md) | TLA+ and Lean |
 | Simplex | [`simplex/tla/`](simplex/tla/README.md) | [`simplex/lean/`](simplex/lean/README.md) | TLA+ and Lean |
-| Fast Tendermint | [`fast-tendermint/tla/`](fast-tendermint/tla/README.md) | none | not yet |
+| Fast Tendermint | [`fast-tendermint/tla/`](fast-tendermint/tla/README.md) | [`fast-tendermint/lean/`](fast-tendermint/lean/README.md) | Lean |
 
 The TLA+ proofs have no `OMITTED` step.
 The Lean proofs have no `sorry` and no new `axiom`, and they do not use Mathlib.
@@ -24,6 +24,8 @@ For Simplex, three steps of the time bounds stay on paper: the step from a count
 
 The Lean proof of Tendermint uses the argument, the invariants and the main lemmas of the TLA+ proof.
 [`tendermint/lean/docs/tla-correspondence.md`](tendermint/lean/docs/tla-correspondence.md) gives the TLA+ counterpart of each main Lean declaration.
+The Lean proof of Fast Tendermint also uses the argument, the invariants and the main lemmas of its TLA+ proof.
+[`fast-tendermint/lean/docs/tla-correspondence.md`](fast-tendermint/lean/docs/tla-correspondence.md) gives the TLA+ counterpart of each Lean declaration.
 [`tendermint/why-tendermint-terminates.md`](tendermint/why-tendermint-terminates.md) gives the termination argument of the paper, and the repairs that the proofs found necessary.
 
 ## The skill that makes the documents
@@ -48,6 +50,7 @@ Some copies are changed: the links in the documents, the paths in the scripts, a
 | `tendermint/lean/` | `0554bbd` |
 | `simplex/` | `bb89f4d` |
 | `fast-tendermint/tla/` | `04e92da` |
+| `fast-tendermint/lean/` | `06b4403` |
 | `skill/` | `e1e2b47` |
 
 ## Papers
