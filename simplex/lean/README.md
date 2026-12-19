@@ -21,8 +21,11 @@ The steps of `Async` are the constructors of `Action`: `checkProposal`, `fireTim
 No step reads `enteredAt`.
 
 `Reachable` gives the reachable states of each level.
-The safety statements are about reachable states.
+The safety statements are about reachable states in which the ghost flag `forged` is false (design, Section 2.4).
+`ReachableNF` gives the states that the steps with no forgery reach.
+Each safety statement also has a version with the suffix `NF` about these states.
 The liveness statements are about a `Run`, which is a function from `Nat` to the states of `PartialSync` (`Liveness/Run.lean`).
+The flag `forged` is false in each state of a `Run`.
 Design Section 7.2 gives the paper name and the TLA+ name of each Lean name.
 
 ## Main theorems

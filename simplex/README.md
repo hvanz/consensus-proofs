@@ -21,7 +21,10 @@ The model has two levels (design, Section 2.8).
   The liveness results hold on this level.
   A refinement maps each run of `PartialSync` to a run of `Async`, so the safety results also hold on `PartialSync`.
 
-Signatures and hashes are symbolic, so a faulty process cannot forge a message.
+Signatures and hashes are symbolic.
+In Lean, a faulty process can forge a message, and the ghost flag `forged` records it.
+The Lean safety results hold in each run with no forgery (design, Section 2.4).
+In TLA+, a faulty process cannot forge a message.
 A quorum is a set Q of processes with 3|Q| ≥ 2n.
 The leader of each iteration is a constant.
 The probability results count the leader schedules, and do not use a probability measure.
@@ -119,12 +122,14 @@ The formal statements below have fewer hypotheses than the paper, so they are st
    The time bounds do not need this hypothesis.
    The example `nonZeno_run` has n = 4, δ = 1 and a faulty leader in each iteration.
    It shows that the hypothesis can hold, but it has no honest leader, so no eventual form applies to it.
-4. **The model has fewer runs than the paper** (design, Section 6.2).
-   A `deliver` step gives a process all its pending messages at one time.
-   The results hold for the runs of the model.
-5. **Safety holds in each run.**
+4. **The TLA+ model has fewer runs than the paper** (design, Section 6.2).
+   A `Deliver` step gives a process all its pending messages at one time.
+   The TLA+ results hold for the runs of this model.
+   In Lean, the adversary picks the messages of each `deliver` step, so it can deliver them in any order.
+5. **Safety has no probability.**
    The paper adds "with overwhelming probability", because a real signature can be forged.
-   With symbolic signatures, the formal results hold with no exception.
+   In Lean, the formal results hold with no exception in each run in which no faulty step forges.
+   In TLA+, a faulty process cannot forge, so the formal results hold in each run.
 
 ### Notes on the TLA+ and Lean work
 

@@ -54,12 +54,12 @@ Write "(project lint)" after the name when a lint of `project.py` finds some cas
   Name the model of a claim when its section does not make it clear.
   State a fact of one model as a fact of the other model only when the refinement transfers it.
   Reason: the Lean names `Async` and `PartialSync` are names of the proof language. The refinement transfers only the invariants of the asynchronous model.
-* **Reachable states.** A safety claim has the form □ P. Its note about the formal files says that the Lean theorem has the premise that the state is reachable, in place of □.
-  Reason: the reader then knows why the Lean statement has no □.
+* **Reachable states.** A safety claim has the form □ P, or □ (¬forged ⇒ P) when the Lean theorem has the premise that forged is false. Its note about the formal files says that the Lean theorem has the premise that the state is reachable, in place of □.
+  Reason: the reader then knows why the Lean statement has no □, and which executions the claim covers.
 * **Quorums by count.** Write a quorum as a set Q of processes with 3|Q| ≥ 2n, as the Lean files do.
   The paper writes "≥ 2n/3 unique processes". Say this one time, in the model document.
   Reason: Simplex counts processes, and Tendermint counts voting power. The reader must not look for voting power.
 * **Colors.** Give the messages cool colors: propose magenta, vote and finalize one pink in two shades, and notarized indigo.
   Give the variables of a process earth colors: iteration and the two flags olive, the view rust, and the pending transactions ochre.
-  Give the variables of the model one brown: sent, now, sentTime, timerExpiry, and enteredAt.
+  Give the variables of the model one brown: sent, forged, now, sentTime, timerExpiry, and enteredAt.
   Reason: the reader can tell a message from a variable before the kind. Vote and finalize are both votes, so they have near colors.

@@ -8,8 +8,8 @@
 <p>The formula <m>□ P</m> reads “always <m>P</m>”: <m>P</m> is true in each state of each execution. An output is a list of transactions. A list <m>l</m> is a <dfn>prefix</dfn> of a list <m>l′</m>, written <m>l ⪯ l′</m>, when <m>l′</m> starts with the elements of <m>l</m>, in the same order.</p>
 
 <stmt label="Theorem">
-<mb>□ (∀ p, q ∈ HP :   ∀ l ∈ outputs_p,   l′ ∈ outputs_q :   l ⪯ l′   ∨   l′ ⪯ l)</mb><src name="theorem2_consistency"/>
-<p>In each execution of the asynchronous model, let <m>l</m> and <m>l′</m> be two outputs of honest processes. Then <m>l</m> is a prefix of <m>l′</m>, or <m>l′</m> is a prefix of <m>l</m>.</p>
+<mb>□ (¬forged   ⇒   ∀ p, q ∈ HP :   ∀ l ∈ outputs_p,   l′ ∈ outputs_q :   l ⪯ l′   ∨   l′ ⪯ l)</mb><src name="theorem2_consistency"/>
+<p>In each execution of the asynchronous model with no forgery, let <m>l</m> and <m>l′</m> be two outputs of honest processes. Then <m>l</m> is a prefix of <m>l′</m>, or <m>l′</m> is a prefix of <m>l</m>.</p>
 </stmt>
 
 <p class="spec">The Lean theorem has the premise that the state is reachable, in place of <m>□</m>. Claim C7 gives the same theorem for the partially synchronous model.</p>
@@ -19,8 +19,8 @@
 <p>The proof has seven claims in two parts. The first part proves the theorem in the asynchronous model:</p>
 
 <ul>
-<li>C1 and C2 are invariants. C1 says that a faulty process cannot forge a message of an honest process, and C2 says which votes an honest process sends.</li>
-<li>C3 and C4 use quorum intersection: two notarizations at one height are for the same block, if neither block is the dummy block. A finalized height has no notarized dummy block.</li>
+<li>C1 and C2 are invariants. C1 says that in an execution with no forgery, each message of an honest process in a view was sent by this process. C2 says which votes an honest process sends.</li>
+<li>C3 and C4 use quorum intersection: two notarizations at one height are for the same block, if neither block is the dummy block. At a height with a finalization, the honest view has no notarization for the dummy block.</li>
 <li>C5 is the theorem.</li>
 </ul>
 
@@ -36,10 +36,10 @@
 
 <mb>HV   =   ⋃<sub>p ∈ HP</sub> view_p</mb>
 
-<p>For a message <m>m</m>, <m>sender(m)</m> is the process that sent it. The set <m>inner(m)</m> holds the votes in the set <m>S</m> of <m>m</m> <src name="inner"/>. For a vote or a finalize vote, <m>inner(m)</m> is empty.</p>
+<p>For a message <m>m</m>, <m>sender(m)</m> is the process that sent it. A vote <m>⟨vote, h, b⟩</m> of a process <m>p</m> is also a message, with the sender <m>p</m>. Thus <m>v ∈ sent</m> means that the message <m>v</m> is an element of <m>sent</m>. The set <m>inner(m)</m> holds the votes in the set <m>S</m> of <m>m</m> <src name="inner"/>. For a vote or a finalize vote, <m>inner(m)</m> is empty.</p>
 
 <insight>
-<li>The model has no random values, and its signatures are symbolic. Thus each claim of this document is true in each execution, not only with an overwhelming probability.</li>
+<li>The model has no random values, and its signatures are symbolic. Thus each claim of this document is true in each execution with no forgery, not only with an overwhelming probability.</li>
 <li>The theorem needs no clock, no timer bound, and no delivery bound. Thus the proof uses the asynchronous model, and C6 transfers the result to the model with a clock.</li>
 </insight>
 
@@ -47,57 +47,54 @@
 
 <h3 id="c1">C1. No forgery</h3>
 
-<p>A faulty process can put votes of honest processes into the set <m>S</m> of its messages. C1 makes sure that each such vote is a vote that an honest process sent.</p>
+<p>A faulty process can put votes of honest processes into the set <m>S</m> of its messages. In an execution with no forgery, C1 makes sure that each such vote is a vote that an honest process sent.</p>
 
 <stmt label="Claim (a)" id="c1a">
-<mb>□ (∀ m ∈ sent :   sender(m) ∈ HP)</mb><src name="sent_honest"/>
-<p>Each message of <m>sent</m> has an honest sender.</p>
+<mb>□ (¬forged   ⇒   ∀ m ∈ sent :   sender(m) ∈ HP)</mb><src name="sent_honest"/>
+<p>If no forgery occurred, each message of <m>sent</m> has an honest sender.</p>
 </stmt>
 <stmt label="Claim (b)" id="c1b">
-<mb>□ (∀ m ∈ sent :   m ∈ view<sub>sender(m)</sub>)</mb><src name="sent_mem_view"/>
-<p>The sender of each message of <m>sent</m> has the message in its view.</p>
+<mb>□ (¬forged   ⇒   ∀ m ∈ sent,   v ∈ inner(m) :   sender(v) ∈ HP   ⇒   v ∈ sent)</mb><src name="PoolInv"/>
+<p>If no forgery occurred, each vote of an honest process in the set <m>S</m> of a message of <m>sent</m> was sent by its sender.</p>
 </stmt>
 <stmt label="Claim (c)" id="c1c">
-<mb>□ (∀ m ∈ sent,   v ∈ inner(m) :   sender(v) ∈ HP   ⇒   v ∈ sent)</mb><src name="PoolInv"/>
-<p>Each vote of an honest process in the set <m>S</m> of a message of <m>sent</m> was sent by its sender.</p>
-</stmt>
-<stmt label="Claim (d)" id="c1d">
-<mb>□ (∀ p ∈ HP,   m ∈ view_p :   sender(m) ∈ HP   ⇒   m ∈ sent)</mb><src name="lemma1_noForgery"/>
-<p>Each message of an honest process in the view of an honest process was sent by its sender.</p>
+<mb>□ (¬forged   ⇒   ∀ p ∈ HP,   m ∈ view_p :   sender(m) ∈ HP   ⇒   m ∈ sent)</mb><src name="lemma1_noForgery"/>
+<p>If no forgery occurred, each message of an honest process in the view of an honest process was sent by its sender.</p>
 </stmt>
 
-<p class="spec">The four parts are the four parts of one Lean invariant <src name="PoolInv"/>, and a Lean theorem proves it for each reachable state <src name="poolInv_of_reachable"/>. Each Lean theorem has the premise that the state is reachable, in place of <m>□</m>. A view holds each vote in the set <m>S</m> of each message in it, so part (d) also covers these votes.</p>
+<p class="spec">The three parts are the three parts of one Lean invariant <src name="PoolInv"/>. A Lean theorem proves it for each state that the steps with no forgery reach <src name="poolInv_of_reachable"/>. The Lean theorems of the parts (a) and (c) have the premise that the state is reachable, in place of <m>□</m>.</p>
 
-<div class="paper"><p>Part (d) is Lemma 1 of the paper. The paper gets Lemma 1 from the signature scheme, with an overwhelming probability. In the model, it is an invariant of the rules, and it is true in each execution.</p></div>
+<div class="paper"><p>Part (c) is Lemma 1 of the paper. The paper gets Lemma 1 from the signature scheme, with an overwhelming probability. In the model, it is an invariant of the steps with no forgery, and it is true in each execution with no forgery.</p></div>
 
 <reminder>
-<li ref="model.html#rules">An honest process sends a message only with CheckProposal, FireTimer, and NextIteration, and an honest <m>L_1</m> also sends its proposal in the initial state. A multicast adds the message to <m>sent</m> and to the view of the sender.</li>
-<li ref="model.html#rules">The rule Deliver gives an honest process each message of <m>sent</m> that it did not receive. The rule FaultyStep sends a message of a faulty process to one honest process. The message does not forge a vote of an honest process.</li>
+<li ref="model.html#rules">An honest process sends a message only with CheckProposal, FireTimer, and NextIteration, and an honest <m>L_1</m> also sends its proposal in the initial state. A multicast adds the message to <m>sent</m>.</li>
+<li ref="model.html#rules">The rule Deliver gives an honest process a set of messages of <m>sent</m>. The rule FaultyStep sends a message of a faulty process to one honest process.</li>
+<li ref="model.html#noforgery">Each reachable state with <m>¬forged</m> is reachable by steps with no forgery. In such a step, a FaultyStep step of <m>p</m> does not forge, and its message has the sender <m>p</m>.</li>
 <li ref="model.html#views">A view also holds each vote in the set <m>S</m> of each message in it.</li>
 </reminder>
 
 <proof>
-<sketch>The proof shows that the four parts together are an inductive invariant. The four parts are true in the initial state. Each step keeps them, for each rule. Each new message in a view comes from <m>sent</m> or from a faulty process. Each other new message is a vote in the set <m>S</m> of such a message.</sketch>
-<step n="1">The four parts are true in each initial state.
-<pf>In an initial state, <m>sent</m> holds only the proposal of <m>L_1</m> for iteration 1, if <m>L_1</m> is honest. The view of <m>L_1</m> holds this proposal, and each other view is empty. The proposal has an empty set <m>S</m>.</pf>
+<sketch>The proof shows that the three parts together are an inductive invariant of the steps with no forgery. The three parts are true in the initial state. Each step with no forgery keeps them, for each rule. Each new message in a view comes from <m>sent</m> or from a faulty process. Each other new message is a vote in the set <m>S</m> of such a message.</sketch>
+<step n="1">The three parts are true in each initial state.
+<pf>In an initial state, <m>sent</m> holds only the proposal of <m>L_1</m> for iteration 1, if <m>L_1</m> is honest. Each view is empty. The proposal has an empty set <m>S</m>.</pf>
 </step>
 <step n="2">Assume
-<hyp n="H1">the four parts are true in a state <m>s</m>,</hyp>
-<hyp n="H2">a step goes from <m>s</m> to a state <m>s′</m>.</hyp>
-Prove that the four parts are true in <m>s′</m>.
+<hyp n="H1">the three parts are true in a state <m>s</m>,</hyp>
+<hyp n="H2">a step with no forgery goes from <m>s</m> to a state <m>s′</m>.</hyp>
+Prove that the three parts are true in <m>s′</m>.
 <step n="2.1">Case: the step is a CheckProposal, FireTimer, or NextIteration step of an honest process <m>p</m>.
 <step n="2.1.1">The step multicasts a set <m>M</m> of messages with the sender <m>p</m>. Each vote of an honest process in the set <m>S</m> of a message of <m>M</m> was sent before the step.
-<pf>A vote of CheckProposal or FireTimer has no set <m>S</m>. <tip text="The set <m>S</m> of the notarized blockchain holds the votes in <m>view_p</m> for its blocks <m>b_1</m> to <m>b_h</m>. The set <m>S</m> of the proposal holds these votes for its parent blockchain. The genesis block gets no votes.">NextIteration multicasts a notarized blockchain</tip>, and a proposal if <m>p</m> is the leader of the next iteration. The set <m>S</m> of each of these messages holds votes from <m>view_p</m>. By <sr>H1</sr> and part (d), each vote of an honest process in <m>view_p</m> was sent.</pf>
+<pf>A vote of CheckProposal or FireTimer has no set <m>S</m>. <tip text="The set <m>S</m> of the notarized blockchain holds the votes in <m>view_p</m> for its blocks <m>b_1</m> to <m>b_h</m>. The set <m>S</m> of the proposal holds these votes for its parent blockchain. The genesis block gets no votes.">NextIteration multicasts a notarized blockchain</tip>, and a proposal if <m>p</m> is the leader of the next iteration. The set <m>S</m> of each of these messages holds votes from <m>view_p</m>. By <sr>H1</sr> and part (c), each vote of an honest process in <m>view_p</m> was sent.</pf>
 </step>
 <step n="2.1.2">Q.E.D.
-<pf>The step adds the messages of <m>M</m> to <m>sent</m> and to <m>view_p</m>, and it adds the votes in their sets <m>S</m> to <m>view_p</m>. Parts (a) and (b) hold for the new messages, because <m>p</m> is honest and is their sender. Parts (c) and (d) hold for the new messages and votes, by <sr>2.1.1</sr>. The step does not change the other views.</pf>
+<pf>The step adds the messages of <m>M</m> to <m>sent</m>, and it does not change the views. Part (a) holds for the new messages, because <m>p</m> is honest and is their sender. Part (b) holds for the new messages, by <sr>2.1.1</sr>. Part (c) holds, because <m>sent</m> only gets larger.</pf>
 </step>
 </step>
 <step n="2.2">Case: the step is a Deliver step of an honest process <m>p</m>.
-<pf>The step adds messages of <m>sent</m> to <m>view_p</m>, with the votes in their sets <m>S</m>. These messages were sent. By <sr>H1</sr> and part (c), each vote of an honest process in their sets <m>S</m> was sent. The step does not change <m>sent</m>.</pf>
+<pf>The step adds messages of <m>sent</m> to <m>view_p</m>, with the votes in their sets <m>S</m>. These messages were sent. By <sr>H1</sr> and part (b), each vote of an honest process in their sets <m>S</m> was sent. The step does not change <m>sent</m>.</pf>
 </step>
 <step n="2.3">Case: the step is a FaultyStep step that sends a message <m>m</m> to an honest process <m>q</m>.
-<pf>The step adds <m>m</m> to <m>view_q</m>, with the votes in its set <m>S</m>. The sender of <m>m</m> is faulty, so part (d) does not apply to <m>m</m>. <tip text="The condition also needs that the sender of <m>m</m> is the faulty process of the step. Thus a faulty process cannot send a message with the name of an honest process.">The condition of FaultyStep</tip> makes sure that each vote of an honest process in the set <m>S</m> of <m>m</m> was sent. The step does not change <m>sent</m>.</pf>
+<pf>The step adds <m>m</m> to <m>view_q</m>, with the votes in its set <m>S</m>. By <sr>H2</sr>, the sender of <m>m</m> is the faulty process, so part (c) does not apply to <m>m</m>. By <sr>H2</sr>, the step does not forge, so each vote of an honest process in the set <m>S</m> of <m>m</m> was sent. The step does not change <m>sent</m>.</pf>
 </step>
 <step n="2.4">Case: the step is an Input step.
 <pf>The step changes only the pending transactions of one process.</pf>
@@ -107,18 +104,18 @@ Prove that the four parts are true in <m>s′</m>.
 </step>
 </step>
 <step n="3">Q.E.D.
-<pf>By <sr>1</sr> and <sr>2</sr>, the four parts are an inductive invariant, so they are true in each reachable state.</pf>
+<pf>By <sr>1</sr> and <sr>2</sr>, the three parts are true in each state that the steps with no forgery reach. These states are the reachable states with <m>¬forged</m>.</pf>
 </step>
 </proof>
 
 <insight>
-<li>The condition of FaultyStep is necessary. Without it, a faulty process could put a vote that an honest process never sent into the view of an honest process.</li>
-<li>Part (d) alone is not inductive. A Deliver step adds the votes in the sets <m>S</m> of the messages of <m>sent</m>, so the proof also needs part (c).</li>
+<li>The condition <m>¬forged</m> is necessary. The model document gives an example execution with a forgery. In it, process 1 has a finalize vote that process 0 did not send, and this vote breaks part (c).</li>
+<li>Part (c) alone is not inductive. A Deliver step adds the votes in the sets <m>S</m> of the messages of <m>sent</m>, so the proof also needs part (b).</li>
 </insight>
 
 <h3 id="c2">C2. The votes of an honest process</h3>
 
-<p><tip text="Let <m>I</m> be the set of the processes in both quorums <m>Q</m> and <m>Q′</m>. Then <m>|I| ≥ |Q| + |Q′| − n</m>, and <m>3|I| ≥ 3|Q| + 3|Q′| − 3n ≥ 4n − 3n = n &gt; 3f</m>. Thus <m>I</m> has more than <m>f</m> processes, and at most <m>f</m> processes are faulty. So one process of <m>I</m> is honest.">Quorum intersection gives an honest process in two quorums</tip>. C2 gives the two facts about the votes of this process that the next two claims use.</p>
+<p><tip text="Let <m>I</m> be the set of the processes in both quorums <m>Q</m> and <m>Q′</m>. Then <m>|I| ≥ |Q| + |Q′| − n</m>, and <m>3|I| ≥ 3|Q| + 3|Q′| − 3n ≥ 4n − 3n = n &gt; 3f</m>. Thus <m>I</m> has more than <m>f</m> processes, and at most <m>f</m> processes are faulty. So one process of <m>I</m> is honest.">Quorum intersection gives an honest process in two quorums</tip>. C2 gives the two facts about the votes of this process that the next two claims use. Only an honest process adds messages to <m>sent</m>, so C2 is about the votes of the honest processes.</p>
 
 <stmt label="Claim (a)" id="c2a">
 <mb>□ (∀ p,   h,   b,   b′ :   ⟨vote, h, b⟩ from p ∈ sent   ∧   ⟨vote, h, b′⟩ from p ∈ sent   ∧   b ≠ ⊥<sub>h</sub>   ∧   b′ ≠ ⊥<sub>h</sub>   ⇒   b = b′)</mb><src name="vote_unique"/>
@@ -129,20 +126,20 @@ Prove that the four parts are true in <m>s′</m>.
 <p>A process does not send both a finalize vote for <m>h</m> and a vote for <m>⊥<sub>h</sub></m>.</p>
 </stmt>
 
-<p class="spec">Each message of <m>sent</m> has an honest sender, so the claim is about the honest processes. Each Lean theorem has the premise that the state is reachable, in place of <m>□</m>. The two parts are parts 4 and 5 of one Lean invariant with five parts <src name="VoteInv"/> <src name="voteInv_of_reachable"/>. The facts F1, F2, and F3 of the proof are the other three parts.</p>
+<p class="spec">Each Lean theorem has the premise that the state is reachable, in place of <m>□</m>. The Lean theorems have no premise about <m>forged</m>, so C2 is also true in the executions with a forgery. The two parts are parts 4 and 5 of one Lean invariant with five parts <src name="VoteInv"/> <src name="voteInv_of_reachable"/>. The facts F1, F2, and F3 of the proof are the other three parts.</p>
 
 <div class="paper"><p>The proofs of Lemma 2 and Lemma 3 in the paper use one fact for each lemma. The paper says "by the construction of the protocol, each honest process signs at most one" of the two messages. C2 states these two facts, and the machine-checked proof gives their reason.</p></div>
 
 <reminder>
-<li ref="model.html#rules">CheckProposal needs <m>checkedProposal_p = false</m>, and it sets it to true. If the proposal of the current iteration passes the checks, CheckProposal votes for its last block. This block is not <m>⊥<sub>h</sub></m>.</li>
+<li ref="model.html#rules">CheckProposal for a proposal of the iteration <m>h</m> needs <m>checkedProposal_p(h) = false</m>, and it sets it to true. If the proposal passes the checks, CheckProposal votes for its last block. This block is not <m>⊥<sub>h</sub></m>.</li>
 <li ref="model.html#rules">FireTimer votes for <m>⊥<sub>h</sub></m> of the current iteration. It needs <m>timerFired_p = false</m>, and it sets it to true.</li>
-<li ref="model.html#rules">NextIteration sends the finalize vote for the current iteration only if <m>timerFired_p</m> is false. It adds 1 to <m>iteration_p</m> and sets the two flags to false.</li>
+<li ref="model.html#rules">NextIteration sends the finalize vote for the current iteration only if <m>timerFired_p</m> is false. It adds 1 to <m>iteration_p</m> and sets <m>timerFired_p</m> to false.</li>
 </reminder>
 
 <proof>
 <sketch>The proof is by an inductive invariant with five parts. Three facts F1, F2, and F3 link each vote of a process to its iteration and its flags. The parts (a) and (b) of the claim are the other two parts. In each step, F1, F2, and F3 show that the step cannot send a vote that breaks part (a) or part (b).</sketch>
 <step n="1">Let F1, F2, and F3 be these facts, for each process <m>p</m> and each height <m>h</m>:
-<hyp n="F1">if <m>⟨vote, h, b⟩</m> from <m>p</m> was sent and <m>b ≠ ⊥<sub>h</sub></m>, then <m>h &lt; iteration_p</m>, or <m>h = iteration_p</m> and <m>checkedProposal_p</m> is true;</hyp>
+<hyp n="F1">if <m>⟨vote, h, b⟩</m> from <m>p</m> was sent and <m>b ≠ ⊥<sub>h</sub></m>, then <m>checkedProposal_p(h)</m> is true;</hyp>
 <hyp n="F2">if <m>⟨vote, h, ⊥<sub>h</sub>⟩</m> from <m>p</m> was sent, then <m>h &lt; iteration_p</m>, or <m>h = iteration_p</m> and <m>timerFired_p</m> is true;</hyp>
 <hyp n="F3">if <m>⟨finalize, h⟩</m> from <m>p</m> was sent, then <m>h &lt; iteration_p</m>.</hyp>
 </step>
@@ -158,16 +155,16 @@ Prove that they are true in <m>s′</m>.
 </step>
 <step n="3.2">Case: the step is a CheckProposal, FireTimer, or NextIteration step of an honest process <m>p</m>.
 <step n="3.2.1">F1 is true in <m>s′</m>.
-<pf>Only CheckProposal sends a vote for a block other than <m>⊥<sub>h</sub></m>. It votes in the current iteration, and it sets <m>checkedProposal_p</m> to true. <tip text="NextIteration also sets the two flags of the process to false. Thus F1 and F2 use a flag only for the current iteration, and <m>h &lt; iteration_p</m> for the earlier iterations.">Only NextIteration changes the iteration</tip>, and it adds 1 to it. Thus <sr>H1</sr> gives F1 in <m>s′</m>.</pf>
+<pf>Only CheckProposal sends a vote for a block other than <m>⊥<sub>h</sub></m>. It votes for the iteration <m>h</m> of the proposal, and it sets <m>checkedProposal_p(h)</m> to true. No step sets this flag to false. Thus <sr>H1</sr> gives F1 in <m>s′</m>.</pf>
 </step>
 <step n="3.2.2">F2 is true in <m>s′</m>.
-<pf>Only FireTimer sends a vote for <m>⊥<sub>h</sub></m>, because a proposal that passes the checks does not end with <m>⊥<sub>h</sub></m>. FireTimer votes in the current iteration, and it sets <m>timerFired_p</m> to true. Thus <sr>H1</sr> gives F2 in <m>s′</m>, as in <sr>3.2.1</sr>.</pf>
+<pf>Only FireTimer sends a vote for <m>⊥<sub>h</sub></m>, because a proposal that passes the checks does not end with <m>⊥<sub>h</sub></m>. FireTimer votes in the current iteration, and it sets <m>timerFired_p</m> to true. NextIteration sets <m>timerFired_p</m> to false, but it also adds 1 to <m>iteration_p</m>. Thus <sr>H1</sr> gives F2 in <m>s′</m>.</pf>
 </step>
 <step n="3.2.3">F3 is true in <m>s′</m>.
 <pf>Only NextIteration sends a finalize vote. It sends it for the current iteration, and it then adds 1 to the iteration. Thus <sr>H1</sr> gives F3 in <m>s′</m>.</pf>
 </step>
 <step n="3.2.4">Part (a) is true in <m>s′</m>.
-<pf>FireTimer and NextIteration send no vote for a block other than <m>⊥<sub>h</sub></m>. Assume that a CheckProposal step of <m>p</m> sends a vote for a block other than <m>⊥<sub>h</sub></m>, with <m>h = iteration_p</m>. The step needs that <m>checkedProposal_p</m> is false. By <sr>H1</sr> and F1, <m>p</m> then sent no such vote at the height <m>h</m> before the step.</pf>
+<pf>FireTimer and NextIteration send no vote for a block other than <m>⊥<sub>h</sub></m>. Assume that a CheckProposal step of <m>p</m> sends a vote for a block other than <m>⊥<sub>h</sub></m>, for the iteration <m>h</m> of the proposal. The step needs that <m>checkedProposal_p(h)</m> is false. By <sr>H1</sr> and F1, <m>p</m> then sent no such vote at the height <m>h</m> before the step.</pf>
 </step>
 <step n="3.2.5">Part (b) is true in <m>s′</m>.
 <pf>A NextIteration step of <m>p</m> sends <m>⟨finalize, h⟩</m> only if <m>timerFired_p</m> is false, with <m>h = iteration_p</m>. By <sr>H1</sr> and F2, <m>p</m> then sent no vote for <m>⊥<sub>h</sub></m> before the step. A FireTimer step of <m>p</m> sends <m>⟨vote, h, ⊥<sub>h</sub>⟩</m> with <m>h = iteration_p</m>. By <sr>H1</sr> and F3, <m>p</m> then sent no finalize vote for <m>h</m> before the step.</pf>
@@ -186,42 +183,45 @@ Prove that they are true in <m>s′</m>.
 </proof>
 
 <insight>
-<li>The flag <m>checkedProposal_p</m> gives part (a). Item 3 of the protocol checks only one proposal in each iteration, so an honest process cannot vote for two blocks of the leader.</li>
+<li>The flag <m>checkedProposal_p(h)</m> gives part (a). Item 3 of the protocol checks only one proposal of each iteration, so an honest process cannot vote for two blocks of the leader. The flag of <m>h</m> stays true after <m>p</m> leaves <m>h</m>, so a late proposal of <m>h</m> cannot get a second vote.</li>
 <li>An honest process sends a finalize vote only if its timer did not fire, and it votes for <m>⊥<sub>h</sub></m> only when its timer fires. This is the reason why part (b) is true. Without part (b), a finalized height could have a notarized dummy block.</li>
+<li>A faulty process cannot add a message to <m>sent</m>, also with a forgery. Thus C2 needs no condition on <m>forged</m>.</li>
 </insight>
 
 <h3 id="c3">C3. One notarized block at each height</h3>
 
 <stmt label="Claim">
-<mb>□ (∀ h,   b,   b′ :   b ≠ b′   ∧   b ≠ ⊥<sub>h</sub>   ∧   b′ ≠ ⊥<sub>h</sub>   ⇒   ¬ (notarized<sub>HV</sub>(h, b)   ∧   notarized<sub>HV</sub>(h, b′)))</mb><src name="lemma2_notarizedUnique"/>
-<p>The honest view does not have notarizations for two different blocks of the height <m>h</m>, if neither block is the dummy block.</p>
+<mb>□ (¬forged   ⇒   ∀ h,   b,   b′ :   b ≠ b′   ∧   b ≠ ⊥<sub>h</sub>   ∧   b′ ≠ ⊥<sub>h</sub>   ⇒   ¬ (notarized<sub>HV</sub>(h, b)   ∧   notarized<sub>HV</sub>(h, b′)))</mb><src name="lemma2_notarizedUnique"/>
+<p>If no forgery occurred, the honest view has no notarizations for two different blocks of the height <m>h</m>, when neither block is <m>⊥<sub>h</sub></m>.</p>
 </stmt>
 
 <p class="spec">The Lean theorem has the premise that the state is reachable, in place of <m>□</m>.</p>
 
-<div class="paper"><p>C3 is Lemma 2 of the paper. The proof of the paper counts the signed votes: at most <m>n + f &lt; 4n/3</m> exist, but two notarizations need <m>4n/3</m>. The machine-checked proof picks an honest process in the two quorums, and C1 (d) and C2 (a) give its two votes.</p></div>
+<div class="paper"><p>C3 is Lemma 2 of the paper. The proof of the paper counts the signed votes: at most <m>n + f &lt; 4n/3</m> exist, but two notarizations need <m>4n/3</m>. The machine-checked proof picks an honest process in the two quorums, and C1 (c) and C2 (a) give its two votes.</p></div>
 
 <reminder>
 <li ref="model.html#config">Two quorums have an honest process in common.</li>
-<li ref="#c1d">C1 (d): each message of an honest process in the view of an honest process was sent by its sender.</li>
+<li ref="#c1c">C1 (c): if no forgery occurred, each message of an honest process in the view of an honest process was sent by its sender.</li>
 </reminder>
 
 <proof>
 <step n="1">It suffices to assume
-<hyp n="H1"><m>b ≠ ⊥<sub>h</sub></m>,</hyp>
-<hyp n="H2"><m>b′ ≠ ⊥<sub>h</sub></m>,</hyp>
-<hyp n="H3"><m>HV</m> has a notarization for <m>b</m> with a quorum <m>Q</m>, and a notarization for <m>b′</m> with a quorum <m>Q′</m>,</hyp>
-and prove <m>b = b′</m>.
-<pf>The claim then follows by contradiction with <m>b ≠ b′</m>.</pf>
+<hyp n="H1"><m>¬forged</m>,</hyp>
+<hyp n="H2"><m>b ≠ b′</m>,</hyp>
+<hyp n="H3"><m>b ≠ ⊥<sub>h</sub></m>,</hyp>
+<hyp n="H4"><m>b′ ≠ ⊥<sub>h</sub></m>,</hyp>
+<hyp n="H5"><m>HV</m> has a notarization for <m>b</m> with a quorum <m>Q</m>, and a notarization for <m>b′</m> with a quorum <m>Q′</m>,</hyp>
+and prove a contradiction.
+<pf>This is the form of the claim.</pf>
 </step>
 <step n="2">Pick an honest process <m>q ∈ Q ∩ Q′</m>.
 <pf>By quorum intersection.</pf>
 </step>
 <step n="3"><m>q</m> sent <m>⟨vote, h, b⟩</m> and <m>⟨vote, h, b′⟩</m>.
-<pf>By <sr>H3</sr> and <sr>2</sr>, <tip text="The two votes can be in the views of two different honest processes. C1 (d) holds for the view of each honest process, so this is sufficient.">the two votes are in the view of an honest process</tip>. By <sr>2</sr>, <m>q</m> is honest. Then C1 (d) shows that <m>q</m> sent them.</pf>
+<pf>By <sr>H5</sr> and <sr>2</sr>, <tip text="The two votes can be in the views of two different honest processes. C1 (d) holds for the view of each honest process, so this is sufficient.">the two votes are in the view of an honest process</tip>. By <sr>2</sr>, <m>q</m> is honest. Then <sr>H1</sr> and C1 (c) show that <m>q</m> sent them.</pf>
 </step>
 <step n="4">Q.E.D.
-<pf>By <sr>3</sr> and C2 (a), with <sr>H1</sr> and <sr>H2</sr>.</pf>
+<pf>By <sr>3</sr> and C2 (a), with <sr>H3</sr> and <sr>H4</sr>, <m>b = b′</m>. This contradicts <sr>H2</sr>.</pf>
 </step>
 </proof>
 
@@ -232,8 +232,8 @@ and prove <m>b = b′</m>.
 <h3 id="c4">C4. No notarized dummy block at a finalized height</h3>
 
 <stmt label="Claim">
-<mb>□ (∀ h :   finalized<sub>HV</sub>(h)   ⇒   ¬ notarized<sub>HV</sub>(h, ⊥<sub>h</sub>))</mb><src name="lemma3_noDummyNotarization"/>
-<p>If the honest view has a finalization for the height <m>h</m>, then it has no notarization for the dummy block <m>⊥<sub>h</sub></m>.</p>
+<mb>□ (¬forged   ⇒   ∀ h :   finalized<sub>HV</sub>(h)   ⇒   ¬ notarized<sub>HV</sub>(h, ⊥<sub>h</sub>))</mb><src name="lemma3_noDummyNotarization"/>
+<p>If no forgery occurred and the honest view has a finalization for the height <m>h</m>, then it has no notarization for the dummy block <m>⊥<sub>h</sub></m>.</p>
 </stmt>
 
 <p class="spec">The Lean theorem has the premise that the state is reachable, in place of <m>□</m>.</p>
@@ -242,20 +242,21 @@ and prove <m>b = b′</m>.
 
 <reminder>
 <li ref="model.html#config">Two quorums have an honest process in common.</li>
-<li ref="#c1d">C1 (d): each message of an honest process in the view of an honest process was sent by its sender.</li>
+<li ref="#c1c">C1 (c): if no forgery occurred, each message of an honest process in the view of an honest process was sent by its sender.</li>
 <li ref="#c2b">C2 (b): a process does not send both a finalize vote for <m>h</m> and a vote for <m>⊥<sub>h</sub></m>.</li>
 </reminder>
 
 <proof>
 <step n="1">It suffices to assume
-<hyp n="H1"><m>HV</m> has a finalization for <m>h</m> with a quorum <m>Q</m>, and a notarization for <m>⊥<sub>h</sub></m> with a quorum <m>Q′</m>,</hyp>
+<hyp n="H1"><m>¬forged</m>,</hyp>
+<hyp n="H2"><m>HV</m> has a finalization for <m>h</m> with a quorum <m>Q</m>, and a notarization for <m>⊥<sub>h</sub></m> with a quorum <m>Q′</m>,</hyp>
 and prove a contradiction.
 </step>
 <step n="2">Pick an honest process <m>q ∈ Q ∩ Q′</m>.
 <pf>By quorum intersection.</pf>
 </step>
 <step n="3"><m>q</m> sent <m>⟨finalize, h⟩</m> and <m>⟨vote, h, ⊥<sub>h</sub>⟩</m>.
-<pf>By <sr>H1</sr> and <sr>2</sr>, <tip text="The finalize vote and the vote for <m>⊥<sub>h</sub></m> can be in the views of two different honest processes. C1 (d) holds for the view of each honest process, so this is sufficient.">the two messages are in the view of an honest process</tip>. By <sr>2</sr>, <m>q</m> is honest. Then C1 (d) gives the step.</pf>
+<pf>By <sr>H2</sr> and <sr>2</sr>, <tip text="The finalize vote and the vote for <m>⊥<sub>h</sub></m> can be in the views of two different honest processes. C1 (d) holds for the view of each honest process, so this is sufficient.">the two messages are in the view of an honest process</tip>. By <sr>2</sr>, <m>q</m> is honest. Then <sr>H1</sr> and C1 (c) give the step.</pf>
 </step>
 <step n="4">Q.E.D.
 <pf><sr>3</sr> contradicts C2 (b).</pf>
@@ -271,8 +272,8 @@ and prove a contradiction.
 <p>C5 is the theorem of the plan, for the asynchronous model.</p>
 
 <stmt label="Claim">
-<mb>□ (∀ p, q ∈ HP :   ∀ l ∈ outputs_p,   l′ ∈ outputs_q :   l ⪯ l′   ∨   l′ ⪯ l)</mb><src name="theorem2_consistency"/>
-<p>Let <m>l</m> and <m>l′</m> be two outputs of honest processes. Then <m>l</m> is a prefix of <m>l′</m>, or <m>l′</m> is a prefix of <m>l</m>.</p>
+<mb>□ (¬forged   ⇒   ∀ p, q ∈ HP :   ∀ l ∈ outputs_p,   l′ ∈ outputs_q :   l ⪯ l′   ∨   l′ ⪯ l)</mb><src name="theorem2_consistency"/>
+<p>If no forgery occurred, let <m>l</m> and <m>l′</m> be two outputs of honest processes. Then <m>l</m> is a prefix of <m>l′</m>, or <m>l′</m> is a prefix of <m>l</m>.</p>
 </stmt>
 
 <p class="spec">The Lean theorem has the premise that the state is reachable, in place of <m>□</m>. Two helper theorems give the main steps <src name="finalized_prefix"/> <src name="chain_prefix"/>.</p>
@@ -282,36 +283,42 @@ and prove a contradiction.
 <reminder>
 <li ref="model.html#views">The outputs of <m>p</m> are the lists <m>linearize(c)</m> for each finalized blockchain <m>c</m> in <m>view_p</m>. A finalized blockchain is the genesis block alone, or a notarized blockchain of height <m>h ≥ 1</m> with a finalization for <m>h</m>.</li>
 <li ref="model.html#blocks">A block of height <m>i</m> other than <m>⊥<sub>i</sub></m> holds its parent blockchain <m>b_0, …, b_{i−1}</m>.</li>
-<li ref="#c3">C3: the honest view does not have notarizations for two different blocks of the height <m>h</m>, if neither block is the dummy block.</li>
+<li ref="#c3">C3: if no forgery occurred, the honest view has no notarizations for two different blocks of the height <m>h</m>, when neither block is <m>⊥<sub>h</sub></m>.</li>
 </reminder>
 
 <proof>
 <sketch>The proof compares the two finalized blockchains of the outputs at the height of the shorter one. C4 shows that the two blocks at this height are not dummy blocks, and C3 shows that they are equal. The block holds its parent blockchain, so the shorter blockchain is a prefix of the longer one.</sketch>
-<step n="1">Pick finalized blockchains <m>c</m> in <m>view_p</m> and <m>c′</m> in <m>view_q</m> with <m>l = linearize(c)</m> and <m>l′ = linearize(c′)</m>.
-<pf>By the definition of the outputs.</pf>
+<step n="1">It suffices to assume
+<hyp n="H1"><m>¬forged</m>,</hyp>
+<hyp n="H2"><m>p</m> and <m>q</m> are honest, <m>l ∈ outputs_p</m>, and <m>l′ ∈ outputs_q</m>,</hyp>
+and prove <m>l ⪯ l′   ∨   l′ ⪯ l</m>.
+<pf>This is the form of the claim.</pf>
 </step>
-<step n="2">Case: <m>c</m> or <m>c′</m> is the genesis block alone.
+<step n="2">Pick finalized blockchains <m>c</m> in <m>view_p</m> and <m>c′</m> in <m>view_q</m> with <m>l = linearize(c)</m> and <m>l′ = linearize(c′)</m>.
+<pf>By <sr>H2</sr> and the definition of the outputs.</pf>
+</step>
+<step n="3">Case: <m>c</m> or <m>c′</m> is the genesis block alone.
 <pf>The genesis block has no transactions, so <m>l</m> or <m>l′</m> is the empty list, which is a prefix of each list.</pf>
 </step>
-<step n="3">Case: neither <m>c</m> nor <m>c′</m> is the genesis block alone. The claim is symmetric in <m>p</m> and <m>q</m>, so assume that <m>c</m> is not longer than <m>c′</m>. Let <m>c = b_0, …, b_h</m> and <m>c′ = b_0, b′<sub>1</sub>, …, b′<sub>h′</sub></m>, with <m>1 ≤ h ≤ h′</m>.
-<step n="3.1">It suffices to prove that <m>c</m> is a prefix of <m>c′</m>.
+<step n="4">Case: neither <m>c</m> nor <m>c′</m> is the genesis block alone. The claim is symmetric in <m>p</m> and <m>q</m>, so assume that <m>c</m> is not longer than <m>c′</m>. Let <m>c = b_0, …, b_h</m> and <m>c′ = b_0, b′<sub>1</sub>, …, b′<sub>h′</sub></m>, with <m>1 ≤ h ≤ h′</m>.
+<step n="4.1">It suffices to prove that <m>c</m> is a prefix of <m>c′</m>.
 <pf>If <m>c</m> is a prefix of <m>c′</m>, then <m>linearize(c) ⪯ linearize(c′)</m>, because <m>linearize</m> <tip text="The function <m>linearize</m> joins the transaction lists of the blocks, one after the other. The genesis block and the dummy blocks have no transactions. Thus a prefix of the blocks gives a prefix of the transactions.">gives the transactions in the order of the blocks</tip>.</pf>
 </step>
-<step n="3.2"><m>notarized<sub>HV</sub>(h, b_h)</m> and <m>notarized<sub>HV</sub>(h, b′<sub>h</sub>)</m>.
+<step n="4.2"><m>notarized<sub>HV</sub>(h, b_h)</m> and <m>notarized<sub>HV</sub>(h, b′<sub>h</sub>)</m>.
 <pf>The blockchains <m>c</m> and <m>c′</m> <tip text="A notarized blockchain has a notarization for each block at a position from 1 to <m>h</m>, but not for the genesis block. Case 3 gives <m>h ≥ 1</m>.">are notarized in the views of</tip> <m>p</m> and <m>q</m>, and <m>h ≤ h′</m>. Thus each of the two blocks has a notarization in a view of an honest process, which is a part of <m>HV</m>.</pf>
 </step>
-<step n="3.3"><m>b_h ≠ ⊥<sub>h</sub></m> and <m>b′<sub>h</sub> ≠ ⊥<sub>h</sub></m>.
-<pf>The view of <m>p</m> has a finalization for <m>h</m>, because <m>c</m> is finalized. Thus <m>HV</m> has it. By C4, <m>HV</m> has no notarization for <m>⊥<sub>h</sub></m>. Then <sr>3.2</sr> gives the two inequalities.</pf>
+<step n="4.3"><m>b_h ≠ ⊥<sub>h</sub></m> and <m>b′<sub>h</sub> ≠ ⊥<sub>h</sub></m>.
+<pf>The view of <m>p</m> has a finalization for <m>h</m>, because <m>c</m> is finalized. Thus <m>HV</m> has it. By <sr>H1</sr> and C4, <m>HV</m> has no notarization for <m>⊥<sub>h</sub></m>. Then <sr>4.2</sr> gives the two inequalities.</pf>
 </step>
-<step n="3.4"><m>b_h = b′<sub>h</sub></m>.
-<pf>By <sr>3.2</sr>, <sr>3.3</sr>, and C3.</pf>
+<step n="4.4"><m>b_h = b′<sub>h</sub></m>.
+<pf>By <sr>H1</sr>, <sr>4.2</sr>, <sr>4.3</sr>, and C3.</pf>
 </step>
-<step n="3.5">Q.E.D.
-<pf>By <sr>3.3</sr>, the block <m>b_h</m> is not a dummy block. Thus <m>b_h</m> holds the parent blockchain <m>b_0, …, b_{h−1}</m> of <m>c</m>, and <m>b′<sub>h</sub></m> holds <m>b_0, b′<sub>1</sub>, …, b′<sub>h−1</sub></m> of <m>c′</m>. By <sr>3.4</sr>, <tip text="Two blocks are equal only if all their fields are equal. A block holds its parent blockchain itself, because the hash function is the identity. Thus <m>b_h = b′<sub>h</sub></m> gives equal parent blockchains.">the two parent blockchains are equal</tip>. Thus <m>c</m> is the first <m>h + 1</m> blocks of <m>c′</m>, and <sr>3.1</sr> gives the goal.</pf>
+<step n="4.5">Q.E.D.
+<pf>By <sr>4.3</sr>, the block <m>b_h</m> is not a dummy block. Thus <m>b_h</m> holds the parent blockchain <m>b_0, …, b_{h−1}</m> of <m>c</m>, and <m>b′<sub>h</sub></m> holds <m>b_0, b′<sub>1</sub>, …, b′<sub>h−1</sub></m> of <m>c′</m>. By <sr>4.4</sr>, <tip text="Two blocks are equal only if all their fields are equal. A block holds its parent blockchain itself, because the hash function is the identity. Thus <m>b_h = b′<sub>h</sub></m> gives equal parent blockchains.">the two parent blockchains are equal</tip>. Thus <m>c</m> is the first <m>h + 1</m> blocks of <m>c′</m>, and <sr>4.1</sr> gives the goal.</pf>
 </step>
 </step>
-<step n="4">Q.E.D.
-<pf>The cases <sr>2</sr> and <sr>3</sr> cover all the cases.</pf>
+<step n="5">Q.E.D.
+<pf>The cases <sr>3</sr> and <sr>4</sr> cover all the cases.</pf>
 </step>
 </proof>
 
@@ -324,7 +331,7 @@ and prove a contradiction.
 
 <h3 id="c6">C6. The refinement</h3>
 
-<p>A <dfn>refinement</dfn> is a map from the states of the partially synchronous model to the states of the asynchronous model. It sends each reachable state to a reachable state. Here the map is <m>async</m>, defined below. The state of the partially synchronous model has the variables of the asynchronous model and four variables of time. The <dfn>asynchronous part</dfn> <m>async(s)</m> of a state <m>s</m> of the partially synchronous model is <m>s</m> without <m>now</m>, <m>sentTime</m>, <m>timerExpiry</m>, and <m>enteredAt</m>.</p>
+<p>A <dfn>refinement</dfn> is a map from the states of the partially synchronous model to the states of the asynchronous model. It sends each initial state to an initial state, and each step to a step or to no change. Thus it sends each reachable state to a reachable state. Here the map is <m>async</m>, defined below. The state of the partially synchronous model has the variables of the asynchronous model and four variables of time. The <dfn>asynchronous part</dfn> <m>async(s)</m> of a state <m>s</m> of the partially synchronous model is <m>s</m> without <m>now</m>, <m>sentTime</m>, <m>timerExpiry</m>, and <m>enteredAt</m>.</p>
 
 <stmt label="Claim">
 <mb>reachable<sub>PS</sub>(s)   ⇒   reachable(async(s))</mb><src name="reachable_toState"/>
@@ -363,29 +370,35 @@ Prove that <m>async(s′)</m> is a reachable state of the asynchronous model.
 </proof>
 
 <insight>
-<li>FireTimer has one more condition, and Tick changes only the clock. Thus the asynchronous part of each execution of the partially synchronous model is an execution of the asynchronous model. Thus each invariant of the asynchronous model that reads only its variables is also an invariant of the partially synchronous model.</li>
+<li>FireTimer has one more condition, and Tick changes only the clock. Thus, after the states that the Tick steps repeat are deleted, the asynchronous part of each execution is an execution of the asynchronous model. Thus each invariant of the asynchronous model that reads only its variables is also an invariant of the partially synchronous model.</li>
 </insight>
 
 <h3 id="c7">C7. Consistency with a clock</h3>
 
 <stmt label="Claim">
-<mb>□ (∀ p, q ∈ HP :   ∀ l ∈ outputs_p,   l′ ∈ outputs_q :   l ⪯ l′   ∨   l′ ⪯ l)</mb><src name="partialSync_consistency"/>
-<p>In each execution of the partially synchronous model, let <m>l</m> and <m>l′</m> be two outputs of honest processes. Then <m>l</m> is a prefix of <m>l′</m>, or <m>l′</m> is a prefix of <m>l</m>.</p>
+<mb>□ (¬forged   ⇒   ∀ p, q ∈ HP :   ∀ l ∈ outputs_p,   l′ ∈ outputs_q :   l ⪯ l′   ∨   l′ ⪯ l)</mb><src name="partialSync_consistency"/>
+<p>In each execution of the partially synchronous model with no forgery, let <m>l</m> and <m>l′</m> be two outputs of honest processes. Then <m>l</m> is a prefix of <m>l′</m>, or <m>l′</m> is a prefix of <m>l</m>.</p>
 </stmt>
 
-<p class="spec">The Lean theorem has the premise that the state of the partially synchronous model is reachable, in place of <m>□</m>. The claims C1 (d), C3, and C4 also have versions for the partially synchronous model <src name="partialSync_noForgery"/> <src name="partialSync_notarizedUnique"/> <src name="partialSync_noDummyNotarization"/>.</p>
+<p class="spec">The Lean theorem has the premise that the state of the partially synchronous model is reachable, in place of <m>□</m>. The claims C1 (c), C3, and C4 also have versions for the partially synchronous model <src name="partialSync_noForgery"/> <src name="partialSync_notarizedUnique"/> <src name="partialSync_noDummyNotarization"/>.</p>
 
 <reminder>
-<li ref="#c5">C5: for each output <m>l</m> of an honest process and each output <m>l′</m> of an honest process, <m>l ⪯ l′</m> or <m>l′ ⪯ l</m>.</li>
+<li ref="#c5">C5: if no forgery occurred, for each output <m>l</m> of an honest process and each output <m>l′</m> of an honest process, <m>l ⪯ l′</m> or <m>l′ ⪯ l</m>.</li>
 </reminder>
 
 <proof>
-<step n="1">Let <m>s</m> be a reachable state of the partially synchronous model.</step>
+<step n="1">It suffices to assume
+<hyp n="H1"><m>s</m> is a reachable state of the partially synchronous model,</hyp>
+<hyp n="H2"><m>¬forged</m> in <m>s</m>,</hyp>
+<hyp n="H3"><m>p</m> and <m>q</m> are honest, <m>l ∈ outputs_p</m>, and <m>l′ ∈ outputs_q</m>,</hyp>
+and prove <m>l ⪯ l′ ∨ l′ ⪯ l</m>.
+<pf>This is the form of the claim.</pf>
+</step>
 <step n="2"><m>async(s)</m> is a reachable state of the asynchronous model.
-<pf>By C6.</pf>
+<pf>By <sr>H1</sr> and C6.</pf>
 </step>
 <step n="3">Q.E.D.
-<pf><tip text="The map <m>async</m> keeps <m>sent</m>, the views, and the flags. The outputs of a process are a function of its view only.">The views and the outputs of</tip> <m>s</m> are those of <m>async(s)</m>, so C5 for <m>async(s)</m> gives the claim, by <sr>2</sr>.</pf>
+<pf>The flag <m>forged</m>, the views, and the outputs of <m>s</m> are those of <m>async(s)</m>. Thus C5 for <m>async(s)</m> gives the claim, by <sr>2</sr>, <sr>H2</sr>, and <sr>H3</sr>.</pf>
 </step>
 </proof>
 
@@ -397,8 +410,8 @@ Prove that <m>async(s′)</m> is a reachable state of the asynchronous model.
 
 <table>
 <tr><th>Topic</th><th>The paper</th><th>The machine-checked proof</th></tr>
-<tr><td>Probability</td><td>Each lemma is true except with a negligible probability.</td><td>Each claim is true in each execution, because the signatures and the hash function are symbolic.</td></tr>
-<tr><td>Lemma 1</td><td>A reduction to the signature scheme.</td><td>An inductive invariant of the rules, C1.</td></tr>
+<tr><td>Probability</td><td>Each lemma is true except with a negligible probability.</td><td>Each claim is true in each execution with no forgery, because the signatures and the hash function are symbolic.</td></tr>
+<tr><td>Lemma 1</td><td>A reduction to the signature scheme.</td><td>An inductive invariant of the steps with no forgery, C1.</td></tr>
 <tr><td>The votes of an honest process</td><td>"By the construction of the protocol".</td><td>An inductive invariant, C2.</td></tr>
 <tr><td>Lemmas 2 and 3</td><td>A count of the signed votes: at most <m>n + f &lt; 4n/3</m> exist, but two quorums need <m>4n/3</m>.</td><td>An honest process in two quorums. C1 and C2 give its votes, in C3 and C4.</td></tr>
 <tr><td>Parent blockchains in Theorem 2</td><td>The collision resistance of the hash function.</td><td>A block holds its parent blockchain.</td></tr>

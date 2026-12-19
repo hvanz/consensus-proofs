@@ -55,7 +55,7 @@
 
 <p>The function <m>linearize(c)</m> gives the transactions of the blocks of the blockchain <m>c</m>, in the order of the blocks <src name="linearize"/>.</p>
 
-<p class="spec">The parent field of a block holds the parent blockchain itself, so the hash function is the identity. Thus two equal blocks have equal parent blockchains. This replaces the collision resistance of the hash function of the paper.</p>
+<p class="spec">The parent field of a block holds the parent blockchain itself, so the hash function is the identity. This replaces the collision resistance of the hash function of the paper.</p>
 
 <h2 id="messages">Messages</h2>
 
@@ -68,13 +68,13 @@
 <li><m>⟨notarized, c, S⟩</m> is a notarized blockchain (defined below) that a process forwards. The set <m>S</m> holds the votes for its blocks.</li>
 </ul>
 
-<p>A faulty process can send any message with its own name as the sender, so it can send two different proposals or votes. But a faulty process cannot forge a vote of an honest process <src name="NoForgery"/>. If the set <m>S</m> of its message holds a vote of an honest process, then this honest process sent that vote.</p>
+<p>A faulty process can send any message. This includes two different proposals or votes, and a message with the name of an honest process as the sender. The rule FaultyStep below shows this.</p>
 
-<p class="spec">The signatures are symbolic: a message holds the name of its sender. The paper gets the same property from the signature scheme, except with a negligible probability.</p>
+<p class="spec">The signatures are symbolic: a message holds the name of its sender, and a faulty process can write any name.</p>
 
 <h2 id="views">Views, notarizations, and finalizations</h2>
 
-<p>A process decides what to do from the messages that it saw. The <dfn>view</dfn> <m>view_p</m> of an honest process <m>p</m> is the set of messages that it sent or received <src name="State.view"/>. The view also holds each vote in the set <m>S</m> of each message in it <src name="expand"/>.</p>
+<p>A process decides what to do from the messages that it received. The <dfn>view</dfn> <m>view_p</m> of an honest process <m>p</m> is the set of messages that it received <src name="State.view"/>. A process also receives its own messages, as each other process does. The view also holds each vote in the set <m>S</m> of each message in it <src name="expand"/>.</p>
 
 <p>Each of the definitions below is a property of a set <m>M</m> of messages, usually a view.</p>
 
@@ -107,46 +107,46 @@
 <ul class="defs colored">
 <li><m>iteration_p</m> is the current iteration of <m>p</m> <src name="State.iteration"/>.</li>
 <li><m>timerFired_p</m> shows whether the timer of the current iteration fired <src name="State.timerFired"/>.</li>
-<li><m>checkedProposal_p</m> shows whether <m>p</m> checked a proposal in its current iteration <src name="State.checkedProposal"/>.</li>
+<li><m>checkedProposal_p(h)</m> shows whether <m>p</m> checked a proposal of the iteration <m>h</m> <src name="State.checkedProposal"/>. The flag of <m>h</m> stays true after <m>p</m> leaves <m>h</m>.</li>
 <li><m>pending_p</m> is the list of the pending transactions of <m>p</m> <src name="State.pending"/>. The list has no duplicates, and it never gets shorter.</li>
 <li><m>view_p</m> is the view of <m>p</m>.</li>
 </ul>
 
-<p>The global set <m>sent</m> holds each message that an honest process sent <src name="State.sent"/>. A message of a faulty process is not in it.</p>
+<p>The global set <m>sent</m> holds each message that an honest process sent <src name="State.sent"/>. A message of a faulty process is not in it. The global flag <m>forged</m> shows whether a faulty process forged a message <src name="State.forged"/>. No condition of a rule reads <m>forged</m>.</p>
 
-<p>When an honest process <m>p</m> multicasts a message <m>m</m>, <m>m</m> goes into <m>sent</m> and into <m>view_p</m> <src name="multicast"/>.</p>
+<p>When an honest process <m>p</m> multicasts a message <m>m</m>, <m>m</m> goes into <m>sent</m> <src name="multicast"/>. Then <m>p</m> receives <m>m</m> later, as each other process does.</p>
 
 <h3 id="rules">The transition rules</h3>
 
-<p>A <dfn>transition rule</dfn> is a condition with an effect on the state, and a <dfn>step</dfn> is one use of a rule. The model has six rules <src name="Action" file="Async/Spec.lean"/>. Three rules are the steps of an honest process. The other three rules give the messages to the processes, let a faulty process send, and give the transactions to the processes. The pseudo-code below gives the rules of an honest process. Section 2.1 of the paper gives the protocol as a list of five items. The first column gives the item of each line.</p>
+<p>A <dfn>transition rule</dfn> is a condition with an effect on the state, and a <dfn>step</dfn> is one use of a rule. The model has six rules <src name="Action" file="Async/Spec.lean"/>. Three rules are for the steps of an honest process. The other three rules give the messages to the processes, let a faulty process send, and give the transactions to the processes. The pseudo-code below gives the rules of an honest process. Section 2.1 of the paper gives the protocol as a list of five items. The first column gives the item of each line.</p>
 
 <pseudo>
   | Initialization of each honest process p:
-  |   iteration_p ← 1;   timerFired_p ← false;   checkedProposal_p ← false;   pending_p ← ⟨⟩;   the timer of iteration 1 starts
+  |   iteration_p ← 1;   timerFired_p ← false;   checkedProposal_p(h) ← false for each h;   pending_p ← ⟨⟩;   view_p ← ∅;   the timer of iteration 1 starts
 1 |   if p = L_1 then multicast ⟨propose, 1, (b_0, (1, (b_0), ⟨⟩)), ∅⟩
-3 | upon ⟨propose, h, c, S⟩ from L_h in view_p   with h = iteration_p   and not checkedProposal_p do
-  |   checkedProposal_p ← true
+3 | upon ⟨propose, h, c, S⟩ from L_h in view_p   with h ≤ iteration_p   and not checkedProposal_p(h) do
+  |   checkedProposal_p(h) ← true
   |   if the proposal passes the checks then multicast ⟨vote, h, b_h⟩,   where b_h is the last block of c
 2 | upon the timer of p fires   with not timerFired_p do
   |   timerFired_p ← true;   multicast ⟨vote, h, ⊥<sub>h</sub>⟩,   where h = iteration_p
 4 | upon a blockchain c of height h = iteration_p with a notarization in view_p for each block do
   |   multicast ⟨notarized, c, S⟩,   where S holds the votes in view_p for the blocks of c
   |   if not timerFired_p then multicast ⟨finalize, h⟩
-4, 2 |   iteration_p ← h + 1;   timerFired_p ← false;   checkedProposal_p ← false;   the timer of h + 1 starts
+4, 2 |   iteration_p ← h + 1;   timerFired_p ← false;   the timer of h + 1 starts
 1 |   if p = L_{h+1} then multicast ⟨propose, h + 1, (c′, b), S′⟩
 5 | the outputs of p are linearize(c) for each finalized blockchain c in view_p
 </pseudo>
 
-<p>In the initial state, each honest process is in iteration 1, its two flags are false, and it has no pending transactions <src name="Init" file="Async/Spec.lean"/>. If <m>L_1</m> is honest, it multicasts its proposal for iteration 1 in the initial state <src name="initProposal"/>. <tip text="The set <m>S</m> of this proposal is empty. The checks need a notarization only for <m>b_1, …, b_{h−1}</m>, so for <m>h = 1</m> they need none.">This proposal has the parent blockchain</tip> <m>b_0</m> and a block with no transactions.</p>
+<p>In the initial state, each honest process is in iteration 1, its flags are false, its view is empty, and it has no pending transactions <src name="Init" file="Async/Spec.lean"/>. The flag <m>forged</m> is false. If <m>L_1</m> is honest, it multicasts its proposal for iteration 1 in the initial state <src name="initProposal"/>. <tip text="The set <m>S</m> of this proposal is empty. The checks need a notarization only for <m>b_1, …, b_{h−1}</m>, so for <m>h = 1</m> they need none.">This proposal has the parent blockchain</tip> <m>b_0</m> and a block with no transactions.</p>
 
 <ul class="rules">
-<li>The rule CheckProposal, at <pl>item 3</pl>, checks one proposal of <m>L_h</m> <src name="CheckProposalGuard"/> <src name="checkProposalEffect"/>. The proposal <m>⟨propose, h, c, S⟩</m> <tip text="The checks read only the proposal. The view of <m>p</m> is necessary only to find the proposal.">passes the checks when these conditions are true</tip> <src name="ProposalPasses"/>:
+<li>The rule CheckProposal, at <pl>item 3</pl>, checks one proposal of <m>L_h</m> for an iteration <m>h ≤ iteration_p</m> <src name="CheckProposalGuard"/> <src name="checkProposalEffect"/>. The proposal <m>⟨propose, h, c, S⟩</m> <tip text="The checks read only the proposal. The view of <m>p</m> is necessary only to find the proposal.">passes the checks when these conditions are true</tip> <src name="ProposalPasses"/>:
 <ul>
 <li><m>c</m> is a blockchain of height <m>h</m>;</li>
 <li>the last block of <m>c</m> is not <m>⊥<sub>h</sub></m>;</li>
 <li><m>S</m> has a notarization for each block <m>b_1, …, b_{h−1}</m> of <m>c</m>.</li>
 </ul>
-After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the proposal fails the checks, <m>p</m> does not vote for a block of the leader in iteration <m>h</m>.</li>
+After this step, <m>p</m> checks no other proposal of the iteration <m>h</m>. If the proposal fails the checks, <m>p</m> does not vote for a block of the leader in iteration <m>h</m>. A proposal of an earlier iteration <m>h</m> can come late, after <m>p</m> left <m>h</m>. Then <m>p</m> votes for it if it did not check a proposal of <m>h</m> and the proposal passes the checks.</li>
 <li>The rule FireTimer, at <pl>item 2</pl>, fires the timer of the current iteration of <m>p</m> <src name="FireTimerGuard"/>. Then <m>p</m> votes for the dummy block. In the asynchronous model, this step can occur at any time, but only one time in each iteration.</li>
 <li>The rule NextIteration, at <pl>item 4</pl>, does item 4 for the iteration <m>h</m>, and then items 1 and 2 for <m>h + 1</m>, in one step <src name="NextIterationGuard"/> <src name="nextIterationEffect"/>. In this step, <m>p</m> sends the finalize vote only if the timer of <m>h</m> did not fire. After this step, the timer of <m>h</m> can never fire, because <m>p</m> is no longer in iteration <m>h</m>.</li>
 </ul>
@@ -156,8 +156,13 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 <p>The other three rules are these:</p>
 
 <ul class="rules">
-<li>The rule Deliver gives the honest process <m>p</m> each message of <m>sent</m> that it did not receive <src name="Action.deliver"/>. <tip text="The condition of Deliver is always true. The step adds each message of <m>sent</m> to the view, and also the votes in the set <m>S</m> of each message.">Thus one step delivers all the pending messages</tip> of the honest processes to <m>p</m>.</li>
-<li>The rule FaultyStep lets the faulty process <m>p</m> send a message <m>m</m> <tip text="This step changes only the view of <m>q</m>. The message does not go into <m>sent</m>. Thus this step gives it to no other honest process.">to one honest process</tip> <m>q</m> only <src name="Action.faultyStep"/>. The sender of <m>m</m> is <m>p</m>, and <m>m</m> does not forge a vote of an honest process.</li>
+<li>The rule Deliver gives the honest process <m>p</m> a set <m>M</m> of messages of <m>sent</m> <src name="Action.deliver"/>. The adversary picks <m>M</m>, so it can deliver each message at any time and in any order. The set <m>M</m> can be empty.</li>
+<li>The rule FaultyStep lets the faulty process <m>p</m> send a message <m>m</m> <tip text="This step changes only the view of <m>q</m>. The message does not go into <m>sent</m>. Thus this step gives it to no other honest process.">to one honest process</tip> <m>q</m> only <src name="Action.faultyStep"/>. The message <m>m</m> can be any message. The step <dfn>forges</dfn> when one of these two conditions is true <src name="Forges"/>:
+<ul>
+<li>the sender of <m>m</m> is honest, and <m>m</m> is not in <m>sent</m>;</li>
+<li>the set <m>S</m> of <m>m</m> holds a vote of an honest process that is not in <m>sent</m> <src name="NoForgery"/>.</li>
+</ul>
+A step that forges sets <m>forged</m> to true, and no step sets it to false again.</li>
 <li>The rule Input adds a transaction <m>tx</m> to the end of <m>pending_p</m>, <tip text="The condition of Input is always true. If <m>tx</m> is already in <m>pending_p</m>, the step does not change the state.">if</tip> <m>tx</m> is not in it <src name="Action.input"/>.</li>
 </ul>
 
@@ -168,18 +173,18 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 <div class="paper"><p>At five places, the text of the paper allows more than one reading. The model uses these readings:</p>
 <ol>
 <li>A process that sees a notarized blockchain above its iteration does one NextIteration step for each iteration up to it. In each of these iterations, it proposes if it is the leader, and it starts a timer.</li>
-<li>A process votes for a proposal of <m>h</m>, fires the timer of <m>h</m>, and leaves <m>h</m> only while it is in iteration <m>h</m>. A late proposal gets no vote.</li>
+<li>A process fires the timer of <m>h</m> and leaves <m>h</m> only while it is in iteration <m>h</m>. Item 3 has no check of the iteration, so a process can vote for a proposal of an earlier iteration <m>h</m>. It votes only if it did not check a proposal of <m>h</m>.</li>
 <li>Item 3 has no check of the timer. Thus a process can vote for the block of the leader and for <m>⊥<sub>h</sub></m> in one iteration, in either order.</li>
 <li>The votes in the set <m>S</m> of a proposal or of a forwarded blockchain go into the view.</li>
-<li>Item 3 checks "the first proposal" of <m>L_h</m>. A view is a set, so it does not record which proposal came first. Thus CheckProposal can check any proposal of <m>L_h</m> in the view. An honest leader sends only one proposal, so this reading has no effect when <m>L_h</m> is honest.</li>
+<li>Item 3 checks "the first proposal" of <m>L_h</m>. A view is a set, so it does not record which proposal came first. Thus CheckProposal can check any proposal of <m>L_h</m> in the view. An honest leader sends only one proposal. Thus, if no step forges, this reading has no effect when <m>L_h</m> is honest.</li>
 </ol>
-<p>Footnote 10 of the paper tells that a timer could also fire when the leader equivocates, for example with two proposals. The paper omits this rule, and the model omits it too.</p></div>
+<p>Footnote 10 of the paper tells that a timer could also fire when the leader equivocates. The paper omits this rule, and the model omits it too.</p></div>
 
 <h3 id="executions">Executions</h3>
 
 <p>An <dfn>execution</dfn> is a sequence of states that starts in an initial state. Each state after the first one comes from the state before it by one step <src name="Next" file="Async/Spec.lean"/>.</p>
 
-<fig name="async_run">This figure shows an execution of the asynchronous model, with four processes. Process 3 is faulty, <m>L_1 = 0</m>, and <m>L_2 = 1</m>. At event 1, <m>L_1</m> proposes the block <m>b_1</m>. At event 2, process 1 gets a transaction. At event 3, processes 1 and 2 receive the proposal. At event 4, the three honest processes vote for <m>b_1</m>. At event 5, process 3 sends its vote for <m>b_1</m> to process 0 only. At event 6, each honest process receives the votes. At event 7, each honest process forwards the notarized blockchain <m>b_0, b_1</m>, sends a finalize vote for 1, and enters iteration 2. Process 1 also proposes a block with its transaction. At event 8, the timer of process 2 fires, and it votes for <m>⊥<sub>2</sub></m>. At event 9, process 0 receives the finalize votes, and it sees the finalized blockchain <m>b_0, b_1</m>.</fig>
+<fig name="async_run">This figure shows an execution of the asynchronous model, with four processes. Process 3 is faulty, <m>L_1 = 0</m>, and <m>L_2 = 1</m>. At event 1, <m>L_1</m> proposes the block <m>b_1</m>. At event 2, process 1 gets a transaction. At event 3, processes 0, 1, and 2 receive the proposal. At event 4, the three honest processes vote for <m>b_1</m>. At event 5, process 3 sends its vote for <m>b_1</m> to process 0 only. At event 6, each honest process receives the votes of the honest processes. At event 7, each honest process forwards the notarized blockchain <m>b_0, b_1</m>, sends a finalize vote for 1, and enters iteration 2. Process 1 also proposes a block with its transaction. At event 8, the timer of process 2 fires, and it votes for <m>⊥<sub>2</sub></m>. At event 9, process 0 receives the finalize votes, and it sees the finalized blockchain <m>b_0, b_1</m>.</fig>
 
 <p class="spec">The execution of Figure 2 is a Lean theorem <src name="run_finalizes"/>. Lean checks that each step of it is a step of the model.</p>
 
@@ -189,6 +194,16 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 <mb>reachable(s′)   ⇔   init(s′)   ∨   ∃ s : reachable(s) ∧ step(s, s′)</mb><src name="Reachable" file="Async/Spec.lean"/>
 <p>A state <m>s′</m> is reachable if it is an initial state, or if one step goes to it from a reachable state.</p>
 </stmt>
+
+<h3 id="noforgery">Executions with no forgery</h3>
+
+<p>The claims of the other documents are about the executions in which no step forges. In such an execution, <m>forged</m> is false in each state. A <dfn>step with no forgery</dfn> is a step of a rule other than FaultyStep, or a FaultyStep step with two properties <src name="enabledNF" file="Async/Spec.lean"/>. The step does not forge, and its message has the faulty process of the step as its sender.</p>
+
+<p>The flag <m>forged</m> never becomes false again. Thus <m>¬forged</m> in a reachable state <m>s</m> tells that no step before <m>s</m> forged. Each reachable state with <m>¬forged</m> is reachable by steps with no forgery <src name="Reachable.toNF" file="Async/Spec.lean"/>. Each state that these steps reach is a reachable state with <m>¬forged</m> <src name="ReachableNF.toReachable" file="Async/Spec.lean"/>. The proofs of the claims use induction over the steps with no forgery.</p>
+
+<p class="spec">A FaultyStep step can send a message of <m>sent</m> with an honest sender. This step does not forge, and it has the same effect as a <tip text="The Deliver step gives c only the message m. Its condition holds, because m is in sent.">Deliver step</tip> of this message <src name="stepNF_of_step"/>.</p>
+
+<div class="paper"><p>By Lemma 1 of the paper, no honest process sees a signature of an honest process <m>i</m> on a message that <m>i</m> did not sign. The lemma is true with an overwhelming probability. Its proof is a reduction to the unforgeability of the signature scheme. A step that forges puts such a message into the view of an honest process. Thus the executions with no forgery are the executions in which Lemma 1 is true.</p></div>
 
 <h2 id="psync">The partially synchronous model</h2>
 
@@ -204,13 +219,13 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 <li><m>Δ</m> is the parameter of the timers, with <m>δ &lt; Δ</m> <src name="Timing.deltaLt"/>.</li>
 </ul>
 
-<p><tip text="With <m>δ = 0</m>, a message sent at a time <m>s ≥ GST</m> has the deadline <m>s</m>. Then the clock does not advance until each honest process receives the message.">The model has no lower bound on</tip> <m>δ</m>, so <m>δ = 0</m> is possible. The state has these new variables <src name="State" file="PartialSync/Spec.lean"/>:</p>
+<p><tip text="With <m>δ = 0</m>, a message sent at a time <m>s ≥ GST</m> has the deadline <m>s</m>. Then the clock does not advance until each honest process receives the message.">The model has no lower bound on</tip> <m>δ</m>, so <m>δ = 0</m> is possible. In the initial state, the variables of the asynchronous model have their initial values <src name="Init" file="PartialSync/Spec.lean"/>. The state has these new variables <src name="State" file="PartialSync/Spec.lean"/>:</p>
 
 <ul class="defs colored">
 <li><m>now</m> is the current time <src name="State.now"/>.</li>
 <li><m>sentTime(m)</m> is the time when an honest process sent the message <m>m</m> of <m>sent</m> <src name="State.sentTime"/>.</li>
 <li><m>timerExpiry_p</m> is the time when the timer of the current iteration of <m>p</m> can fire <src name="State.timerExpiry"/>.</li>
-<li><m>enteredAt_p(h)</m> is the time when <m>p</m> entered the iteration <m>h</m>, or no value if <m>p</m> did not enter it <src name="State.enteredAt"/>. No rule reads this variable. It records the entry times, and the liveness claims use it to state when each process entered an iteration.</li>
+<li><m>enteredAt_p(h)</m> is the time when <m>p</m> entered the iteration <m>h</m>, or no value if <m>p</m> did not enter it <src name="State.enteredAt"/>. No condition of a rule reads this variable. It records the entry times, and the liveness claims use it to state when each process entered an iteration.</li>
 </ul>
 
 <p>In the initial state, <m>now = 0</m>, each timer of iteration 1 has the expiry time <m>3Δ</m>, and <m>enteredAt_p(1) = 0</m> for each process <m>p</m> <src name="Init" file="PartialSync/Spec.lean"/>.</p>
@@ -221,7 +236,7 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 
 <stmt label="Definition" name="Deadline">
 <mb>deadline(m)   =   max(GST, sentTime(m) + δ)</mb><src name="deadline"/>
-<p>The deadline of a message <m>m</m> of an honest process is <m>δ</m> after its send time, but not before GST. Thus a message sent at <m>t ≤ GST − δ</m> is received by GST, and a message sent at <m>t ≥ GST − δ</m> is received within <m>δ</m>.</p>
+<p>The deadline of a message <m>m</m> of an honest process is <m>δ</m> after its send time, but not before GST. Thus a message sent at a time <m>t</m> with <m>t + δ ≤ GST</m> is received before the clock passes GST. A message sent at a time <m>t</m> with <m>t + δ ≥ GST</m> is received before the clock passes <m>t + δ</m>.</p>
 </stmt>
 
 <fig name="deadline_fig">This figure shows the deadlines of three messages of honest processes. The message sent at <m>t_1</m> has <m>t_1 + δ &lt; GST</m>, so its deadline is GST. The message sent at <m>t_2 &lt; GST</m> has <m>t_2 + δ ≥ GST</m>, so its deadline is <m>t_2 + δ</m>. The message sent at <m>t_3</m> after GST has the deadline <m>t_3 + δ</m>.</fig>
@@ -233,28 +248,29 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 <p>Each rule of the asynchronous model is also a rule of the partially synchronous model. It has the same effect on the variables of the asynchronous model. FireTimer has one more condition: <m>timerExpiry_p ≤ now</m> <src name="timeGuard"/>. The rules also change the variables of time as follows <src name="effect" file="PartialSync/Spec.lean"/>:</p>
 
 <ul>
-<li>NextIteration sets <m>timerExpiry_p</m> to <m>now + 3Δ</m> and <m>enteredAt_p(h + 1)</m> to <m>now</m>.</li>
+<li>NextIteration sets <m>timerExpiry_p</m> to <m>now + 3Δ</m>. For the iteration <m>h</m> of <m>p</m> before the step, it sets <m>enteredAt_p(h + 1)</m> to <m>now</m>.</li>
 <li>Each new message of <m>sent</m> gets the send time <m>now</m> <src name="stamp"/>.</li>
 </ul>
 
 <p>The new rule Tick adds 1 to <m>now</m> <src name="Action.tick"/>. Its condition makes sure that the clock does not pass a deadline or a step of an honest process.</p>
 
 <stmt label="Definition" name="Condition of Tick">
-<p>The clock can advance from <m>now</m> to <m>now + 1</m> when these three conditions are true <src name="TickGuard"/>:</p>
+<p>The clock can advance from <m>now</m> to <m>now + 1</m> when these two conditions are true <src name="TickGuard"/>:</p>
 <ol>
-<li>An honest process did not receive a message of <m>sent</m>, or the timer of an honest process did not fire.</li>
-<li>No honest process can do a CheckProposal, FireTimer, or NextIteration step <src name="CanStep"/>.</li>
-<li>For each honest process <m>q</m> and each message <m>m</m> of <m>sent</m> that <m>q</m> did not receive, <m>now &lt; deadline(m)</m>.</li>
+<li>No honest process <m>p</m> can do a CheckProposal step for a proposal of the iteration <m>iteration_p</m>, a FireTimer step, or a NextIteration step <src name="CanStep"/>.</li>
+<li>For each honest process <m>q</m> and each message <m>m</m> of <m>sent</m> that is not in <m>view_q</m>, <m>now &lt; deadline(m)</m>.</li>
 </ol>
 </stmt>
 
-<p>Conditions 2 and 3 give the time bounds. <tip text="Condition 3 lets the clock advance from <m>t − 1</m> to <m>t</m>, but not from <m>t</m> to <m>t + 1</m>. Thus a message with the deadline <m>t</m> can arrive at the time <m>t</m>.">Condition 3 makes sure that each honest process receives</tip> each message of <m>sent</m> with the deadline <m>t</m> before the clock passes <m>t</m>. <tip text="FireTimer counts here only when its expiry time is at most <m>now</m>. If <m>p</m> did not check a proposal in its iteration, CheckProposal counts for each proposal of <m>L_h</m> in the view. This includes a proposal that fails the checks.">Condition 2 makes sure that the clock does not pass the time</tip> <m>t</m> while an honest process can do a CheckProposal, FireTimer, or NextIteration step. Thus each such step occurs before the clock passes <m>t</m>, or another step makes it impossible. Condition 1 keeps the clock from advancing when no honest process waits for a message or for a timer. Then no deadline and no timer needs a later time.</p>
+<p>The two conditions give the time bounds. Let <m>m</m> be a message of <m>sent</m> that is not in the view of an honest process. Condition 2 makes sure that the clock does not pass the deadline of <m>m</m>. Condition 1 makes sure that the clock does not advance while an honest process can do a CheckProposal, FireTimer, or NextIteration step. Thus, when the clock passes a time <m>t</m>, no honest process can do such a step. Also, each message of <m>sent</m> with the deadline <m>t</m> is then in the view of each honest process. A proposal of an earlier iteration does not stop the clock, so a process can vote for it later, or never. No condition needs a pending message or a pending timer, so the clock can also advance when nothing is pending.</p>
+
+<div class="paper"><p>In the paper, the environment sends the ticks of the clock. A process acts "on seeing" a proposal or a notarized blockchain, at items 3 and 4. Condition 1 gives this: an honest process does such a step before the clock advances.</p></div>
 
 <note title="In Tendermint">
-<p>The Lean model of Tendermint has the same three conditions on the clock. Its deadline of a message sent at <m>t</m> is <m>max(GST, t) + δ</m>. Simplex uses <m>max(GST, t + δ)</m>, as its paper does.</p>
+<p>The Lean model of Tendermint has the two conditions on the clock, and one more: a delivery is pending, or an honest process has a timer that did not expire. Its deadline of a message sent at <m>t</m> is <m>max(GST, t) + δ</m>. Simplex uses <m>max(GST, t + δ)</m>, as its paper does.</p>
 </note>
 
-<fig name="psync_run">This figure shows an execution of the partially synchronous model, with <m>δ = 1</m>, <m>GST = 0</m>, and <m>Δ = 2</m>. Process 3 is faulty, <m>L_1 = 3</m>, and <m>L_2 = 0</m>. Before 6, no message of an honest process waits, and no honest process can do a step, so the clock can advance. The execution puts all the events at the time 6. At event 1, process 3 sends its proposal to process 0 only. At event 2, process 0 votes for its block <m>b_1</m>. At event 3, process 0 gets a transaction. At event 4, the timers of iteration 1 fire, and the three honest processes vote for <m>⊥<sub>1</sub></m>. At event 5, each honest process receives the votes. At event 6, each honest process enters iteration 2 on the notarized blockchain <m>b_0, ⊥<sub>1</sub></m>, and process 0 proposes a block with its transaction.</fig>
+<fig name="psync_run">This figure shows an execution of the partially synchronous model, with <m>δ = 1</m>, <m>GST = 0</m>, and <m>Δ = 2</m>. Process 3 is faulty, <m>L_1 = 3</m>, and <m>L_2 = 0</m>. Before 6, no message of an honest process waits, and no honest process can do a step, so the clock can advance. The execution puts all the events at the time 6. At event 1, process 3 sends its proposal to process 0 only. At event 2, process 0 votes for its block <m>b_1</m>. At event 3, process 0 gets a transaction. At event 4, the timers of iteration 1 fire, and the three honest processes vote for <m>⊥<sub>1</sub></m>. At event 5, each honest process receives the votes for <m>⊥<sub>1</sub></m>. At event 6, each honest process enters iteration 2 on the notarized blockchain <m>b_0, ⊥<sub>1</sub></m>, and process 0 proposes a block with its transaction.</fig>
 
 <p>The processes do not send finalize votes at event 6, because their timers of iteration 1 fired.</p>
 
@@ -275,19 +291,28 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 
 <p>The two example executions show that the conditions of the rules are not always false. Without them, a claim could be true only because the model has no execution.</p>
 
-<p>The model has fewer executions than the paper in three ways. The rule Deliver gives a process all its pending messages in one step. In the paper, the adversary can deliver the messages in any order. The signatures and the hash function are symbolic, so a faulty process cannot forge a vote. In the partially synchronous model, an honest process does each step that it can do before the clock advances, by condition 2 of Tick. Thus a claim about the model covers only the executions of the model, and not the other executions of the paper.</p>
+<p>Three more Lean theorems show executions of the asynchronous model with these events:</p>
+
+<ul>
+<li>Process 1 enters iteration 2, and then it votes for the late proposal of <m>L_1</m> <src name="run_lateVote"/>.</li>
+<li>Process 0 multicasts a vote, and the vote is in <m>sent</m> but not in <m>view_0</m> <src name="run_lateOwnCopy"/>.</li>
+<li>The faulty process 3 sends a finalize vote with the name of the honest process 0 to process 1. The step forges, and <m>forged</m> becomes true <src name="run_forgery"/>.</li>
+</ul>
+
+<p>Each safety and liveness claim of the other documents is about the executions with no forgery. The Lean files do not show that an execution has no forgery. The counting claims are about the schedules of the leaders. The model has no hash function, because a block holds its parent blockchain. Thus the model has no collisions of a hash function.</p>
+
+<div class="paper"><p>The paper states its lemmas "except with negligible probability", because the signature scheme and the hash function can fail with a negligible probability. The claims of the model have no probability: each claim is true in each execution with no forgery.</p></div>
 
 <h2 id="differences">Differences from the paper</h2>
 
 <table>
 <tr><th>Topic</th><th>The paper</th><th>The model</th></tr>
-<tr><td>Signatures and hashes</td><td>A signature scheme and a hash function with collision resistance.</td><td>Symbolic: a message holds its sender, and a block holds its parent blockchain.</td></tr>
+<tr><td>Signatures and hashes</td><td>A signature scheme and a hash function with collision resistance.</td><td>Symbolic: a message holds its sender, and a block holds its parent blockchain. A faulty process can forge, and the claims are about the executions with no forgery.</td></tr>
 <tr><td>Leaders</td><td>Random, from a random oracle.</td><td>Constants. The counting proofs count the leader schedules.</td></tr>
-<tr><td>Delivery</td><td>The adversary schedules the delivery of each message. A message of an honest process sent at <m>t</m> arrives by <m>max(GST, t + δ)</m>.</td><td>The rule Deliver gives a process all its pending messages in one step.</td></tr>
 <tr><td>Outputs</td><td>Item 5 outputs a new list.</td><td>A function of the view.</td></tr>
 <tr><td>Time</td><td>Ticks of the environment.</td><td>The variable <m>now</m>, and the rule Tick.</td></tr>
 <tr><td>Timer when the leader equivocates</td><td>Footnote 10 tells that a timer could fire early. The protocol omits this rule.</td><td>No such rule, as in the protocol of the paper.</td></tr>
-<tr><td>Readings of the protocol</td><td>The text allows more than one reading at five places.</td><td>One reading at each place, as the list in the section on the transition rules gives.</td></tr>
+<tr><td>Readings of the protocol</td><td>The text allows more than one reading at five places.</td><td>One reading at each place, as the <a href="#rules">list of readings in the section on the transition rules</a> gives.</td></tr>
 </table>
 
 <h2 id="appendix">Appendix: names in the Lean files</h2>

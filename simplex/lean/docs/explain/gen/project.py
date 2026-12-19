@@ -70,7 +70,7 @@ PLAN_SECTIONS = ["overview", "plan"]
 
 # The names that are italic in math without a subscript. A single letter and a
 # name with a subscript, such as x_p, are always italic.
-VARIABLES = ["iteration", "timerFired", "checkedProposal", "pending", "view", "sent",
+VARIABLES = ["iteration", "timerFired", "checkedProposal", "pending", "view", "sent", "forged",
              "now", "sentTime", "timerExpiry", "enteredAt"]
 
 # The words in bold in the pseudo-code.
@@ -97,7 +97,7 @@ KINDS = [
     {"token": "view", "label": "view", "variables": ["view"]},
     {"token": "pend", "label": "pending transactions", "variables": ["pending"]},
     {"token": "model", "label": "variable of the model", "legend": False,
-     "variables": ["sent", "now", "sentTime", "timerExpiry", "enteredAt"]},
+     "variables": ["sent", "forged", "now", "sentTime", "timerExpiry", "enteredAt"]},
 ]
 
 # Other colors of the figures: the honest and the faulty processes.

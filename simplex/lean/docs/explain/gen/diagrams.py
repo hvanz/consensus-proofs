@@ -344,7 +344,7 @@ def mark(s, x, y, kind):
 
 
 def receive(s, x, y):
-    """The mark of a process that receives each message of the pool."""
+    """The mark of a process that receives messages of the pool."""
     s.circle(x, y, 4, "f-fg")
 
 
@@ -413,7 +413,8 @@ def async_run():
     mark(s, xs[0], ys[0], "propose")
     # 2: the environment gives the transaction 0 to process 1.
     s.text(xs[1], ys[1] - 9, "tx", "small t-pend bold", anchor="middle")
-    # 3: processes 1 and 2 receive the proposal.
+    # 3: processes 0, 1, and 2 receive the proposal. L₁ = 0 receives its own copy.
+    receive(s, xs[2], ys[0])
     for p in (1, 2):
         s.line(xs[0] + 6, ys[0] + 4, xs[2] - 7, ys[p] - 3, "msgline s-prop", "prop")
         receive(s, xs[2], ys[p])
@@ -439,7 +440,7 @@ def async_run():
     s.text(xs[6] - 24, 248, "iteration 1", "small muted", anchor="end")
     s.text(xs[6] - 16, 248, "iteration 2", "small muted")
     s.legend([("square:prop", "propose"), ("dot:vote", "vote"), ("diamond:fin", "finalize"),
-              ("square:ntz", "notarized"), ("dot:fg", "receives the sent messages"),
+              ("square:ntz", "notarized"), ("dot:fg", "receives messages"),
               ("badge", "event")], 20, 276)
     return s.render()
 
@@ -645,7 +646,7 @@ def lemma5_cex():
                       "processes, with δ = 1, Δ = 2, and GST = 6. The proposal of L₁ at time 0 "
                       "arrives at time 6, when the timers fire. The processes enter iteration 2 at "
                       "time 7 with no finalize vote, and no blockchain is finalized at height 1 by "
-                      "time 11.")
+                      "time 10.")
     x0, x1, label_x = 110, 790, 98
     ys = {1: 70, 2: 120, 3: 170, 4: 220}
     lanes(s, [(ys[1], "p1 = L₁"), (ys[2], "p2 = L₂"), (ys[3], "p3 = L₃"), (ys[4], "p4")],

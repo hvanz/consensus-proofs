@@ -94,15 +94,22 @@ There are four kinds of messages:
 | ⟨notarized, b₀, …, bₕ, S⟩ | A notarized blockchain that a process forwards. S holds the votes of its notarizations. | 4 |
 
 - A faulty process can equivocate.
-  It can send each message that has its own name as the sender.
-- A faulty process cannot forge.
-  If a vote inside S has an honest sender, this sender sent that vote.
+  In Lean, it can send any message, also a message with the name of an honest process as the sender.
+- A `faultyStep` forges when one of these conditions is true:
+  - the sender of its message is honest, and the message is not in the pool;
+  - a vote inside S has an honest sender, and this vote is not in the pool.
+- The ghost flag `forged` becomes true after a step that forges, and no step sets it to false again.
+  No guard reads it.
+  The Lean safety results have the hypothesis that `forged` is false (Section 4).
+- In TLA+, a faulty process can send only a message with its own name as the sender, and it cannot forge.
 - The pool `sent` holds each message that an honest process sent.
   A faulty message is not in the pool.
 
 ### 2.5 Views, notarizations and finalizations
 
-- The view of an honest process is the set of messages that it sent or received.
+- The view of an honest process is the set of messages that it received.
+  In Lean, a process receives its own messages by a `deliver` step, as the other processes do.
+  In TLA+, the view also holds each message that the process sent.
   The votes inside S of each received proposal and forwarded chain are also in the view.
 - A notarization for a block b of height h is a set of votes ⟨vote, h, b⟩ whose senders are a quorum.
 - A notarized blockchain in a view is a blockchain b₀, …, bₕ such that the view has a notarization for each of b₁, …, bₕ.
@@ -122,22 +129,26 @@ The local state of an honest process p has these parts:
 
 - its current iteration;
 - the flag `timerFired p`, which tells if the timer of the current iteration fired;
-- the flag `checkedProposal p`, which tells if p checked a proposal in its current iteration;
+- the flag `checkedProposal p h` for each iteration h, which tells if p checked a proposal of h;
+  in TLA+, the flag `checkedProposal[p]` is only for the current iteration of p;
 - its pending transactions and its view.
 
-A multicast by an honest process adds the message to the pool and to the view of the sender.
+A multicast by an honest process adds the message to the pool.
+In TLA+, it also adds the message to the view of the sender.
 
 In the initial state, each process is in iteration 1, its timer of iteration 1 starts, and its set of pending transactions is empty.
-Its two flags are false.
+Its flags are false.
+In Lean, its view is empty, and the flag `forged` is false.
 If L₁ is honest, it multicasts its proposal for iteration 1 in the initial state.
 This proposal has the parent chain b₀ and a block with no transactions.
 
 An honest process p has three steps:
 
 - `checkProposal p m` is step 3 of the paper.
-  - Guard: p is in iteration h, and `checkedProposal p` is false.
+  - Guard: h is at most the iteration of p, and `checkedProposal p h` is false.
     The message m is a proposal ⟨propose, h, b₀, …, bₕ, S⟩ from Lₕ in the view of p.
-  - Effect: `checkedProposal p` becomes true.
+    In TLA+, p is in iteration h, and `checkedProposal[p]` is false.
+  - Effect: `checkedProposal p h` becomes true.
     If m passes the checks of step 3, p multicasts ⟨vote, h, bₕ⟩.
     The checks are these: bₕ ≠ ⊥ₕ; b₀, …, bₕ is a blockchain; S has a notarization for each of b₁, …, bₕ₋₁.
 - `fireTimer p` is step 2 of the paper, at the time when the timer fires.
@@ -152,16 +163,21 @@ An honest process p has three steps:
     1. p multicasts ⟨notarized, c, S⟩, where S holds the votes in its view for the blocks of c.
     2. If `timerFired p` is false, p multicasts ⟨finalize, h⟩.
        The timer of h then never fires.
-    3. p enters iteration h+1, its timer of h+1 starts, and its two flags become false.
+    3. p enters iteration h+1, its timer of h+1 starts, and `timerFired p` becomes false.
+       In TLA+, `checkedProposal[p]` also becomes false.
     4. If p is Lₕ₊₁, p multicasts a proposal for h+1 with the parent chain c′.
        The new block lists each pending transaction of p that is not in c′, in a fixed order and with no duplicates.
 
 ### 2.7 Steps of the network and the environment
 
-- `deliver p`: the honest process p receives each message of the pool that it did not receive.
+- `deliver p M`: the honest process p receives the set M of messages of the pool.
+  The adversary picks M, so it can deliver the messages in any order.
+  The set M can be empty.
+  In TLA+, `Deliver(p)` gives p each message of the pool that it did not receive.
   This is the batched delivery of Tendermint.
 - `faultyStep p m c`: the faulty process p sends the message m to the honest process c only.
-  The sender of m is p, and m does not forge.
+  In Lean, m can be any message (Section 2.4).
+  In TLA+, the sender of m is p, and m does not forge.
 - `input p tx`: the environment adds the transaction tx to the pending transactions of the honest process p.
 
 ### 2.8 Two levels
@@ -180,7 +196,12 @@ The specification has two levels.
     No step reads them.
 - In `PartialSync`, an honest message sent at time s has the deadline max(GST, s+δ), as in the paper.
   A faulty message has no deadline.
-- The guard of `tick` has the three parts of the guard in Tendermint:
+- In Lean, the guard of `tick` has two parts:
+  1. no honest process can do a step of Section 2.6;
+  2. `now` is less than the deadline of each pending delivery of an honest message to an honest process.
+
+  In part 1, a `checkProposal p m` step counts only if m is a proposal of the current iteration of p.
+- In TLA+, the guard of `tick` has the three parts of the guard in Tendermint:
   1. a delivery is pending, or the timer of an honest process did not fire;
   2. no honest process can do a step of Section 2.6;
   3. `now` is less than the deadline of each pending delivery of an honest message to an honest process.
@@ -189,7 +210,8 @@ The specification has two levels.
 
 The guard of `tick` gives maximal progress.
 When `now` goes past a time T, each delivery with a deadline of T or less is done.
-Also, no honest step is enabled at the end of T.
+Also, at the end of T, no honest process can do a step of Section 2.6.
+In Lean, the only exception is a `checkProposal` step for a proposal of an earlier iteration.
 Thus each time bound of the paper can be a state invariant over `now`.
 
 The statements use two forms of the paper.
@@ -219,10 +241,12 @@ The model uses these readings.
    The proof of Lemma 4 uses this reading: each process "will have incremented its iteration number until it is in iteration h".
    In `Async`, the timer of such an iteration can fire before the next `nextIteration` step.
    This adds runs, and safety holds for them too.
-2. **Current iteration only.**
-   A process votes for a proposal of h, fires the timer of h and leaves h only while it is in iteration h.
-   A late proposal gets no vote.
-   In case 2 of the proof of Lemma 5, a process that entered iteration h+1 does not vote for the proposal of h.
+2. **Late proposals.**
+   A process fires the timer of h and leaves h only while it is in iteration h.
+   Step 3 has no check of the iteration, so in Lean a process can vote for a proposal of an earlier iteration h.
+   It votes only if it did not check a proposal of h.
+   In TLA+, a process votes for a proposal of h only while it is in iteration h, so a late proposal gets no vote.
+   In case 2 of the proof of Lemma 5, a process that did not vote for the proposal of h entered iteration h+1.
 3. **Two votes in one iteration.**
    Step 3 has no timer check.
    Thus a process can vote for the block of the leader and also for ⊥ₕ, in either order.
@@ -238,8 +262,8 @@ The model also makes two smaller choices:
 - Step 3 checks only "the first proposal" from Lₕ.
   A view is a set, so it does not record which proposal from Lₕ came first.
   Thus `checkProposal p m` can check any proposal m from Lₕ in the view of p.
-  After this step, p checks no other proposal in this iteration.
-  If m fails the checks, p does not vote for a block other than ⊥ₕ in this iteration, as in the paper.
+  After this step, p checks no other proposal of iteration h.
+  If m fails the checks, p does not vote for a block other than ⊥ₕ in iteration h, as in the paper.
   This adds runs, because m can be a proposal that did not come first.
   An honest leader sends only one proposal, so this choice has no effect when Lₕ is honest.
 - Footnote 10 of the paper tells that a timer could also fire when the leader equivocates.
@@ -250,6 +274,9 @@ The model also makes two smaller choices:
 Each statement gives the paper text first, and then the formal text.
 In each formal text, p and q are honest processes.
 A statement about `Async` is an invariant of its reachable states.
+In Lean, each safety statement also has the hypothesis that `forged` is false (Section 2.4).
+Its version with the suffix `NF` holds in each state that the steps with no forgery reach.
+In Lean, `forged` is false in each state of a run, so no step of a run forges.
 A statement about `PartialSync` holds in each state of each run that satisfies its hypotheses.
 A hypothesis about a run is a property of each state of the run.
 
@@ -282,7 +309,10 @@ Formal, on `Async`: if the honest view has a finalization for h, it has no notar
 Formal, on `Async` and then on `PartialSync` by refinement: let LOG be an output of p, and let LOG′ be an output of q.
 Then LOG is a prefix of LOG′, or LOG′ is a prefix of LOG.
 
-These formal results hold in each run, with no probability, because the signatures and the hash function are symbolic.
+These formal results have no probability, because the signatures and the hash function are symbolic.
+In Lean, they hold in each run with no forgery.
+In TLA+, they hold in each run, because a faulty process cannot forge.
+A block holds its parent chain, so the model has no collisions of a hash function.
 
 ### 4.2 Liveness for one schedule
 
@@ -467,7 +497,9 @@ Steps 4 and 5 of Section 7.3 do this part.
 
 1. Facts about the pool: each message in the pool has an honest sender, and a step of this sender put it there.
 2. Lemma 1, by induction over the steps.
-   The guard of `faultyStep` forbids forgery, and an honest step forwards only votes from its view.
+   In Lean, the induction is over the steps with no forgery.
+   In TLA+, the guard of `FaultyStep` forbids forgery.
+   An honest step forwards only votes from its view.
 3. Two facts about the votes of an honest process p, for each height h:
    - p sends at most one vote for a block other than ⊥ₕ;
    - p does not send both ⟨finalize, h⟩ and ⟨vote, h, ⊥ₕ⟩.
@@ -600,13 +632,16 @@ The run has n = 4, f = 0, δ = 1, Δ = 2, GST = 6, h = 1 and L₁ = p₁.
 
 1. At time 0, each process is in iteration 1, and its timer of iteration 1 fires at time 3Δ = 6.
    The leader p₁ multicasts a proposal for a block b₁.
-   The proposal is in the view of p₁, so the guard of `tick` makes p₁ check it at time 0.
+   The proposal is in the view of p₁ at time 0.
+   In TLA+, the multicast puts it there, and in Lean, a `deliver` step at time 0 puts it there.
+   Thus the guard of `tick` makes p₁ check it at time 0.
    Thus p₁ multicasts ⟨vote, 1, b₁⟩ at time 0.
-2. From time 0 to time 5, the adversary delivers no message.
+2. From time 0 to time 5, the adversary delivers no other message.
    The deadline of the proposal and of the vote is max(GST, 0+δ) = 6, so this is allowed.
 3. At time 6, the timer of each process fires before each delivery.
    Each process multicasts ⟨vote, 1, ⊥₁⟩.
-4. At time 6, each process receives the proposal, the vote of p₁ for b₁ and the four votes for ⊥₁.
+4. At time 6, each process receives each message that it did not receive.
+   Then each view has the proposal, the vote of p₁ for b₁ and the four votes for ⊥₁.
 5. Each process sees the notarized blockchain (b₀, ⊥₁), and it enters iteration 2.
    Its timer of iteration 1 fired, so it does not send ⟨finalize, 1⟩.
    The other processes can also vote for b₁ before they enter iteration 2, but this changes nothing.
@@ -713,7 +748,9 @@ There, T − tᵥ = 34 + 31·X′ = 3δ + X·(3Δ+δ), which is the bound for on
   The formal form is a sum over the n^m schedules of m iterations, with the delay capped at cₘ.
   The limit for m → ∞ stays on paper (Section 4.5).
 - **No probability in safety.**
-  The formal Lemmas 1 to 3 and Theorem 2 hold in each run.
+  The formal Lemmas 1 to 3 and Theorem 2 have no probability.
+  In Lean, they hold in each run with no forgery (Section 2.4).
+  In TLA+, they hold in each run.
   The paper adds "with overwhelming probability", because a real signature can be forged and a real hash can have collisions.
 - **One hypothesis fewer.**
   The proofs of Theorems 3 and 4 assume that no honest output has tx at time t.
@@ -722,7 +759,9 @@ There, T − tᵥ = 34 + 31·X′ = 3δ + X·(3Δ+δ), which is the bound for on
 ### 6.2 Differences in the model
 
 1. **Symbolic signatures and hashes.**
-   A faulty process cannot forge, and a block holds its parent chain (Sections 2.3 and 2.4).
+   A block holds its parent chain (Section 2.3).
+   In Lean, a faulty process can forge, and the safety results hold in each run with no forgery (Section 2.4).
+   In TLA+, a faulty process cannot forge.
    The paper gets these properties from the signature scheme and the hash function, except with negligible probability.
 2. **Leaders.**
    `Leader` is a constant with no constraint.
@@ -732,11 +771,12 @@ There, T − tᵥ = 34 + 31·X′ = 3δ + X·(3Δ+δ), which is the bound for on
    The clock is a natural number, as are the ticks of the paper.
    The events at one clock value have an order in the run, but a ghost time does not show this order.
    Thus a hypothesis about this order is a property of each state of the run, as in hypothesis 1 of Theorem 5.
-4. **Batched delivery.**
-   A `deliver` step gives a process each message of the pool that it did not receive.
+4. **Batched delivery in TLA+.**
+   In Lean, the adversary picks the messages of each `deliver` step, so it can deliver them in any order.
+   In TLA+, a `Deliver(p)` step gives p each message of the pool that it did not receive.
    Thus a `deliver` step never gives a process an honest message before an honest message that was sent earlier.
    Two cases do not follow this order: a process sees its own messages at once, and a vote can arrive inside another message.
-   In the paper, the adversary can deliver the messages in any order, so the model has fewer runs.
+   In the paper, the adversary can deliver the messages in any order, so the TLA+ model has fewer runs.
    The results hold for the runs of the model, as in Tendermint.
 5. **Faulty messages.**
    A faulty message goes only to the honest processes that the adversary picks, with no deadline.
@@ -807,16 +847,18 @@ In TLA+, the names of constants, actions and theorems start with a capital lette
 | δ, Δ, GST | `delta`, `timerDelta`, `gst` | `Delta`, `TimerDelta`, `GST` |
 | Current iteration of p | `iteration p` | `iteration[p]` |
 | The timer of the current iteration fired | `timerFired p` | `timerFired[p]` |
-| Checked a proposal in the current iteration | `checkedProposal p` | `checkedProposal[p]` |
+| Checked a proposal of iteration h (Lean), or of the current iteration (TLA+) | `checkedProposal p h` | `checkedProposal[p]` |
 | Pending transactions | `pending p` | `pending[p]` |
 | View | `view p` | `view[p]` |
 | Pool of `Async` | `sent` | `sent` |
+| A faulty step forged a message | `forged` | none |
+| Steps with no forgery, and their reachable states | `NextNF`, `ReachableNF` | none |
 | Clock, send times and timer expiry of `PartialSync` | `now`, `sentTime`, `timerExpiry p` | `now`, `sentTime`, `timerExpiry[p]` |
 | Ghost entry times of `PartialSync` | `enteredAt p h` | `enteredAt[p][h]` |
 | Step 3 | `checkProposal p m` | `CheckProposal(p, m)` |
 | Step 2, when the timer fires | `fireTimer p` | `FireTimer(p)` |
 | Step 4, then steps 1 and 2 | `nextIteration p c c′` | `NextIteration(p, c, c2)` |
-| Delivery | `deliver p` | `Deliver(p)` |
+| Delivery | `deliver p M` | `Deliver(p)` |
 | Faulty step | `faultyStep p m c` | `FaultyStep(p, m, c)` |
 | Input of a transaction | `input p tx` | `Input(p, tx)` |
 | Clock step | `tick` | `Tick` |
