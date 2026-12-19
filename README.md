@@ -48,7 +48,8 @@ Some copies are changed: the links in the documents, the paths in the scripts, a
 |---|---|
 | `tendermint/tla/docs/` | `29eeee6` |
 | `tendermint/lean/` | `0554bbd` |
-| `simplex/` | `bb89f4d` |
+| `simplex/` | `199c505` |
+| `simplex/tla/` | `bb89f4d` |
 | `fast-tendermint/tla/` | `04e92da` |
 | `fast-tendermint/tla/docs/` | `fefe6a7` |
 | `fast-tendermint/lean/` | `06b4403` |
