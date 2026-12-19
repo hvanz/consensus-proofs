@@ -1,0 +1,553 @@
+<p class="lead">This document explains the machine-checked proofs of agreement and validity. Agreement means that no two correct processes decide different values. The document uses the notation and the three models of the model document.</p>
+
+<toc/>
+
+<h2 id="plan">The theorem and the plan of the proof</h2>
+
+<stmt label="Theorem">
+<mb>□ (∀ p, q ∈ CP :   decision_p ≠ nil   ∧   decision_q ≠ nil   ⇒   decision_p = decision_q)</mb><src name="AgreementThm"/><src name="AsyncAgreementThm"/><src name="TimedAgreementThm"/>
+<p>In each execution of the untimed model, of the asynchronous model, and of the timed model, no two correct processes decide different values.</p>
+</stmt>
+
+<p class="spec">The three references are the TLA+ theorems for the untimed model, for the asynchronous model, and for the timed model.</p>
+
+<p>The proof has three parts, one for each model:</p>
+<ol>
+<li>Part A proves agreement and validity for the untimed model, with the claims A1, A2, A3, A4, A5, A6, and A7. The main argument is in this part.</li>
+<li>Part B proves agreement for the asynchronous model, with claim A8. Most cases of its proof use a case of a proof in Part A.</li>
+<li>Part C shows with claim R1 that the timed model refines the asynchronous model. Claim R2 then gives agreement for the timed model.</li>
+</ol>
+
+<fig name="agreement_claims">This figure shows the claims of the agreement proof. An arrow goes from a claim to each claim whose proof uses it. Claim R1 also uses claim T1 of the termination document, which the figure does not show. Claim A7 is about validity, and its proof uses only A1, so the figure does not show it.</fig>
+
+<h3 id="terms">Invariants</h3>
+
+<p>A state is <dfn>reachable</dfn> if it is the state at the end of a finite sequence of steps from an initial state. An <dfn>invariant</dfn> is a property of states that is true in each reachable state. An <dfn>inductive invariant</dfn> is a property with two conditions. It is true in each initial state, and each step keeps it: if it is true before a step, then it is true after the step. By induction on the number of steps, an inductive invariant is an invariant.</p>
+
+<p>Some invariants are <tip text="For example, the proof of A4 uses A1 and A3 in the state before the step.">not inductive alone</tip>. A step can keep such a property only because other properties are also true before the step. Thus the proof of a claim below can use the earlier claims, in the state before the step.</p>
+
+<p class="spec">A TLA+ theorem <m>M ⇒ □ φ</m> says that <m>φ</m> is an invariant of the model <m>M</m>. Each invariant that this document names has a TLA+ theorem of this form, except A2 and A3. These claims are lemmas about one state.</p>
+
+<insight>
+<li>Agreement needs no clock, no timers, and no fairness. Thus the main argument is in the untimed model, and it covers executions in which a message can wait for an unknown time.</li>
+<li>The asynchronous model does not refine the untimed model, because it splits two rules of the untimed model. The wait rule becomes a rule of its own, and the precommit-timeout rule becomes two rules. Thus Part B repeats the induction of Part A, but most of its cases use a case of Part A.</li>
+</insight>
+
+<h2 id="partA">Part A. Agreement and validity in the untimed model</h2>
+
+<p>The claims of this part are about the untimed model. A formula in a claim is true for all values of the variables that no <m>∀</m> or <m>∃</m> binds. In the untimed model, each rule reads all the messages that were sent. Thus in this document, <m>senders(r, x)</m> without a set of messages is <m>senders_S(r, x)</m> for the set <m>S</m> of all the messages that were sent.</p>
+
+<h3 id="a1">A1. Six facts about correct processes</h3>
+
+<p>The later proofs use six facts about the precommits, the valid pairs, and the decisions of the correct processes.</p>
+
+<stmt label="Claim">
+<mb label="(a)">c ∈ CP   ⇒   valid_c.round ∈ ℕ ∪ {−1}</mb><src name="LocalTypeOK"/>
+<p>The valid round of a correct process is −1 or a round.</p>
+<mb label="(b)">c ∈ CP   ∧   c ∈ senders(r, x)   ⇒   r ≤ round_c</mb><src name="CorrectPrecommitRound"/>
+<p>A correct process precommits only in its round or in a lower round.</p>
+<mb label="(c)">c ∈ CP   ∧   step_c = propose   ⇒   c ∉ senders(round_c, x)</mb><src name="ProposeStepFresh"/>
+<p>A correct process in the <m>propose</m> step did not precommit in its round.</p>
+<mb label="(d)">c ∈ CP   ∧   c ∈ senders(r, x)   ∧   c ∈ senders(r, x′)   ⇒   x = x′</mb><src name="VoteUnique"/>
+<p>A correct process sends at most one precommit in each round.</p>
+<mb label="(e)">c ∈ CP   ∧   valid_c.round ≠ −1   ⇒   |senders(valid_c.round, valid_c.value)| ≥ 2f + 1</mb><src name="ValidHasQuorum"/>
+<p>Assume that a correct process has a valid round other than −1. Then its valid value has <m>2f + 1</m> precommits in the valid round.</p>
+<mb label="(f)">c ∈ CP   ∧   decision_c ≠ nil   ⇒   ∃ r :   |senders(r, decision_c)| ≥ n − f</mb><src name="DecisionHasQuorum"/>
+<p>A value that a correct process decides has <m>n − f</m> precommits in some round.</p>
+</stmt>
+
+<p class="spec">The six facts are conjuncts of one TLA+ invariant <src name="Helpers"/>. The TLA+ fact of A1 (a) also gives the types of the round, the step, the valid value, and the decision of each correct process. One induction on the steps proves them together <src name="HelpersInv"/>. The invariant has a seventh conjunct: each sent message has a process as its sender <src name="SentSenders"/>. The prover needs this fact for each count of senders.</p>
+
+<reminder>
+<li ref="protocol-and-model.html#pseudocode">A correct process precommits only in the <m>propose</m> step of its round. The fresh-proposal rule, the re-proposal rule, and the propose-timeout rule send the precommit, and each sets <m>step_p</m> to <m>precommit</m>.</li>
+<li ref="protocol-and-model.html#pseudocode">Only the precommit-timeout rule changes the round. For a round <m>r ≥ round_p</m>, it sets the round to <m>r + 1</m> and <m>step_p</m> to <m>propose</m>.</li>
+<li ref="protocol-and-model.html#valid">Each rule that sets the valid pair to <m>(r, v)</m> needs <m>2f + 1</m> precommits for <m>v</m> in round <m>r</m>.</li>
+<li ref="protocol-and-model.html#pseudocode">The decision rule needs <m>n − f</m> precommits for its value in one round.</li>
+</reminder>
+
+<proof>
+<sketch>The proof is by induction on the steps. Facts (a), (b), (c), and (d) follow from the order of the precommits of a process. Facts (e) and (f) follow from the conditions of the rules that write a valid pair or a decision.</sketch>
+<step n="1">The six facts are true in each initial state.
+<pf>At the start, no message was sent, each valid pair is <m>(−1, nil)</m>, and no process decided.</pf>
+</step>
+<step n="2">Each step keeps (a), (b), (c), and (d).
+<pf>A correct process precommits only with a rule that needs <m>step_p = propose</m>, and the same rule sets <m>step_p</m> to <m>precommit</m>. Only the precommit-timeout rule changes the round. It makes the round higher and sets <m>step_p</m> to <m>propose</m>. By (b) before the step, the process then has no precommit in its new round. Thus a later precommit of the process is in a higher round. Each valid round that a rule writes is a round. A step of a faulty process adds no precommit of a correct process.</pf>
+</step>
+<step n="3">Each step keeps (e) and (f).
+<pf>The proposal rule, the observation rule, the re-proposal rule, and the precommit-timeout rule can write a valid pair <m>(r, v)</m>. Each of them needs <m>2f + 1</m> precommits for <m>v</m> in round <m>r</m>. The decision rule needs <m>n − f</m> precommits for its value. No step removes a sent message, so these counts do not decrease.</pf>
+</step>
+<step n="4">Q.E.D.
+<pf>By <sr>1</sr>, <sr>2</sr>, and <sr>3</sr>, the TLA+ invariant of the spec note is an inductive invariant. It has the six facts, the full type fact, and the seventh conjunct. Thus the six facts are invariants.</pf>
+</step>
+</proof>
+
+<insight>
+<li>Fact (d) limits the precommits of a correct process in one round. A faulty process can precommit two values in one round, but at most <m>f</m> processes are faulty.</li>
+<li>Fact (e) makes a valid pair evidence: if a correct process has a valid round <m>b</m>, then <m>2f + 1</m> precommits for its valid value exist in round <m>b</m>.</li>
+</insight>
+
+<h3 id="escape">The escape bound</h3>
+
+<p>The main invariant of the proof is about a non-nil value <m>v</m> that round <m>r</m> can still decide. It limits the correct processes that can precommit another value in a later round. Each definition below is a set of processes or a property of one state.</p>
+
+<ul class="defs">
+<li><m>others_S(r, v) = {c ∈ CP : ∃ x ≠ v :   c ∈ senders_S(r, x)}</m> is the set of the correct processes that precommitted a payload other than <m>v</m> in round <m>r</m>, in the set <m>S</m> of messages <src name="OtherVoters"/>. The payload can be <m>nil</m>.</li>
+<li>A non-nil value <m>v</m> <dfn>can commit</dfn> in round <m>r</m> for <m>S</m> if <m>|others_S(r, v)| ≤ f</m> <src name="CanCommit"/>. The formulas write <m>canCommit_S(r, v)</m>. Without <m>S</m>, the set is all the messages that were sent. No step removes a sent message, so a value that cannot commit in round <m>r</m> stays so.</li>
+<li><m>below(r) = {c ∈ CP : round_c ≤ r}</m> is the set of the correct processes at or below round <m>r</m> <src name="Below"/>.</li>
+<li><m>escaped(r) = {c ∈ CP : round_c &gt; r   ∧   valid_c.round &lt; r}</m> is the set of the correct processes above round <m>r</m> with a valid round below <m>r</m> <src name="Escaped"/>.</li>
+<li><m>otherAbove(r, v) = {c ∈ CP : ∃ s &gt; r, w ≠ v :   c ∈ senders(s, w)}</m> is the set of the correct processes that precommitted a non-nil value other than <m>v</m> in a round above <m>r</m> <src name="OtherAbove"/>. A precommit for <m>nil</m> does not count.</li>
+<li><m>tainted(r, v) = escaped(r) ∪ otherAbove(r, v)</m> <src name="Tainted"/>. A process in this set is <dfn>tainted</dfn>.</li>
+</ul>
+
+<p>The names come from the TLA+ files. A process in <m>escaped(r)</m> left round <m>r</m> without a valid round of <m>r</m> or more. A process in <m>tainted(r, v)</m> can help another value to get <m>2f + 1</m> precommits above round <m>r</m>.</p>
+
+<p>The <dfn>escape bound</dfn> for a round <m>r</m> and a non-nil value <m>v</m> is a property of one state. It says that the tainted processes are few while <m>v</m> can commit in round <m>r</m>.</p>
+
+<stmt label="Definition" name="Escape bound">
+<mb>canCommit(r, v)   ⇒   tainted(r, v) = ∅   ∨   |tainted(r, v) ∪ below(r)| ≤ f</mb><src name="EscapeBound"/>
+<p>Assume that <m>v</m> can commit in round <m>r</m>. Then <tip text="For <m>r &gt; 0</m>, each correct process is in <m>below(r)</m> at the start, and this set has more than <m>f</m> members. Thus the bound needs the first case.">no correct process is tainted</tip>, or at most <m>f</m> correct processes are in the union of the two sets <m>tainted(r, v)</m> and <m>below(r)</m>.</p>
+</stmt>
+
+<p>A state satisfies the escape bound if it satisfies it for each round and each non-nil value <src name="EscapeInv"/>. A4 shows that each reachable state satisfies it.</p>
+
+<h3 id="a2">A2. Counts of precommits</h3>
+
+<p>Three counts connect the definitions above with the rules. Parts (a) and (c) are true in each state that satisfies A1. Part (b) is true for each set <m>S</m> of messages and each subset <m>E</m> of <m>S</m>.</p>
+
+<stmt label="Claim">
+<mb label="(a)">|senders(r, v)| ≥ n − f   ⇒   canCommit(r, v)</mb><src name="LargeImpliesCanCommit"/>
+<p>A non-nil value with <m>n − f</m> precommits in round <m>r</m> can commit in round <m>r</m>.</p>
+<mb label="(b)">canCommit_S(r, v)   ∧   E ⊆ S   ∧   |senders_E(r, ∗)| ≥ n − f   ⇒   |senders_E(r, v)| ≥ 2f + 1</mb><src name="CanCommitInSubset"/>
+<p>Assume that <m>v</m> can commit in round <m>r</m> for <m>S</m>. Also assume that a subset <m>E</m> of <m>S</m> has <m>n − f</m> precommits of round <m>r</m>, with any payloads. Then <m>E</m> has <m>2f + 1</m> precommits for <m>v</m> in round <m>r</m>.</p>
+<mb label="(c)">|senders(s, ∗)| ≥ n − f   ∧   s &gt; r   ⇒   |below(r)| ≤ f</mb><src name="SkipBelowBound"/>
+<p>If a round <m>s</m> above <m>r</m> has <m>n − f</m> precommits with any payloads, then at most <m>f</m> correct processes are at or below round <m>r</m>.</p>
+</stmt>
+
+<p class="spec">The TLA+ lemma of part (a) has A1 (d) as its premise. The lemma of part (c) has A1 (b) and the TLA+ fact of A1 (a). Both lemmas also have the seventh conjunct of A1 as a premise. The lemma of part (b) also assumes that each message of <m>S</m> has a process as its sender. For <m>E = S</m>, with <m>S</m> the set of all the messages that were sent, part (b) is the lemma <src name="CanCommitLearns"/>.</p>
+
+<reminder>
+<li ref="#a1">A1 (b): a correct process precommits only in its round or in a lower round. A1 (d): a correct process sends at most one precommit in each round.</li>
+<li ref="protocol-and-model.html#faults">Divide a set of <m>n − f</m> processes into two parts. If the second part has at most <m>f</m> correct processes, then the first part has at least <m>2f + 1</m> processes.</li>
+</reminder>
+
+<proof>
+<sketch>The proof counts senders. Part (a) uses that a correct process precommits once in a round. Part (b) splits the senders of round <m>r</m> by their payload. Part (c) uses that a correct sender of a precommit of round <m>s</m> is in round <m>s</m> or above.</sketch>
+<step n="1">Part (a) is true in each reachable state.
+<pf>The <m>n − f</m> senders of <m>v</m> in round <m>r</m> include at least <m>n − f − |FP|</m> correct processes. By A1 (d), none of them is in <m>others(r, v)</m>. The correct processes are <m>n − |FP|</m>, <tip text="By A1 (d), the correct senders for <m>v</m> and <m>others(r, v)</m> have no common member. Both are sets of correct processes. The correct senders for <m>v</m> are at least <m>n − f − |FP|</m> of the <m>n − |FP|</m> correct processes.">so at most</tip> <m>f</m> of them are in <m>others(r, v)</m>.</pf>
+</step>
+<step n="2">Part (b) is true for each set <m>S</m> of messages and each subset <m>E</m> of <m>S</m>.
+<pf>Divide the senders of the precommits of round <m>r</m> in <m>E</m> into the senders of <m>v</m> and the other senders. Each correct process among the other senders is in <m>others_S(r, v)</m>, because <m>E ⊆ S</m>. Thus the other senders have at most <m>f</m> correct processes, because <m>v</m> can commit for <m>S</m>. By fact 4 of the model document, the senders of <m>v</m> are at least <m>2f + 1</m>.</pf>
+</step>
+<step n="3">Part (c) is true in each reachable state.
+<pf>The <m>n − f</m> senders of round <m>s</m> include at least <m>n − f − |FP|</m> correct processes. By A1 (b), the round of each of them is at least <m>s</m>, which is above <m>r</m>. Thus <tip text="The correct senders and <m>below(r)</m> are two sets of correct processes with no common member. The senders are at least <m>n − f − |FP|</m>, so <m>below(r)</m> has at most <m>f</m> members.">none of them is in</tip> <m>below(r)</m>, and the count of <sr>1</sr> gives <m>|below(r)| ≤ f</m>.</pf>
+</step>
+<step n="4">Q.E.D.
+<pf>By <sr>1</sr>, <sr>2</sr>, and <sr>3</sr>.</pf>
+</step>
+</proof>
+
+<insight>
+<li>Part (b) is the reason for <m>n &gt; 5f</m>. The other senders are at most <m>f</m> correct and <m>f</m> faulty processes. Then <m>n − f − 2f ≥ 2f + 1</m> needs <m>n ≥ 5f + 1</m>.</li>
+<li>Part (c) is the main fact about a round skip. A process that skips round <m>r</m> has <m>n − f</m> precommits of a higher round, and each correct sender of these precommits is above round <m>r</m>.</li>
+</insight>
+
+<h3 id="a3">A3. No conflict while a value can commit</h3>
+
+<p>This claim gives the consequences of the escape bound in one state. Part (a) is true in each state that satisfies the escape bound. Part (b) also needs the seventh conjunct of A1.</p>
+
+<stmt label="Claim">
+<mb label="(a)">canCommit(r, v)   ∧   s ≥ r   ∧   w ≠ v   ⇒   |senders(s, w) ∩ CP| ≤ f</mb><src name="NoConflictFromEscape"/>
+<p>Assume that a state satisfies the escape bound, and that <m>v</m> can commit in round <m>r</m>. Then at most <m>f</m> correct processes precommitted another non-nil value <m>w</m> in a round <m>s ≥ r</m>.</p>
+<mb label="(b)">canCommit(r, v)   ∧   s ≥ r   ∧   w ≠ v   ⇒   |senders(s, w)| &lt; 2f + 1</mb><src name="NoSmallConflict"/>
+<p>In the same state, no other non-nil value has <m>2f + 1</m> precommits in round <m>r</m> or in a later round.</p>
+</stmt>
+
+<p class="spec">The two TLA+ lemmas have the escape bound as their premise. The lemma of part (b) also has the seventh conjunct of A1: each sent message has a process as its sender.</p>
+
+<div class="paper"><p>Lemma 2 of the paper is about <m>n − f</m> precommits for <m>v</m> in round <m>r</m>. Then no correct process sets its valid pair to another value with a round of <m>r</m> or more. A2 (a), A1 (e), and part (b) give this statement in each state that satisfies the escape bound. A4 shows that each reachable state satisfies it.</p></div>
+
+<reminder>
+<li ref="protocol-and-model.html#faults">A set of <m>2f + 1</m> processes has at least <m>f + 1</m> correct processes.</li>
+</reminder>
+
+<proof>
+<step n="1">Part (a) is true.
+<step n="1.1">Case: <m>s = r</m>.
+<pf>Each correct process that precommitted <m>w</m> in round <m>r</m> is in <m>others(r, v)</m>. Because <m>v</m> can commit in round <m>r</m>, this set has at most <m>f</m> members.</pf>
+</step>
+<step n="1.2">Case: <m>s &gt; r</m>.
+<pf>Each correct process that precommitted <m>w</m> in round <m>s</m> is in <m>otherAbove(r, v)</m>, so it is tainted. By the escape bound, no process is tainted, or <m>|tainted(r, v) ∪ below(r)| ≤ f</m>. <tip text="The escape bound has two cases. If no process is tainted, the count is 0. Otherwise the tainted processes are in a set with at most <m>f</m> members.">Thus at most</tip> <m>f</m> correct processes are tainted.</pf>
+</step>
+<step n="1.3">Q.E.D.
+<pf>By <sr>1.1</sr> and <sr>1.2</sr>, because <m>s ≥ r</m>.</pf>
+</step>
+</step>
+<step n="2">Part (b) is true.
+<pf>Assume that a non-nil value <m>w ≠ v</m> has <m>2f + 1</m> precommits in a round <m>s ≥ r</m>. By fact 2 of the model document, at least <m>f + 1</m> of their senders are correct. This contradicts <sr>1</sr>.</pf>
+</step>
+<step n="3">Q.E.D.
+<pf>By <sr>1</sr> and <sr>2</sr>.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The precommits of round <m>r</m> and the precommits above round <m>r</m> need two different arguments. In round <m>r</m>, the bound on <m>others(r, v)</m> limits the precommits for <m>w</m>. In a later round, a correct process can precommit again, so the proof needs the escape bound to limit the tainted processes.</li>
+<li>Assume that <m>v</m> can commit in round <m>r</m>. Then with A1 (e), part (b) gives that each valid pair with a round of <m>r</m> or more has the value <m>v</m>. The proof of A4 uses this consequence in proof step 6.</li>
+</insight>
+
+<h3 id="a4">A4. The escape bound is an invariant</h3>
+
+<stmt label="Claim">
+<mb>∀ r ∈ ℕ, v ∈ V :   canCommit(r, v)   ⇒   tainted(r, v) = ∅   ∨   |tainted(r, v) ∪ below(r)| ≤ f</mb><src name="EscapeInvThm"/>
+<p>Each reachable state satisfies the escape bound for each round and each non-nil value.</p>
+</stmt>
+
+<p class="spec">The case of each kind of step is in <src name="EscapeStep"/>. Proof steps 4 and 8.2 below use two counting lemmas <src name="FrameMono"/> <src name="FrameSkip"/>. The TLA+ files also prove that the valid round of a correct process is at most its round <src name="ValidBoundedThm"/>. The proof of agreement does not use this fact.</p>
+
+<div class="paper"><p>The paper proves Lemma 2 by induction on the highest round that a correct process entered. The machine-checked proof replaces this induction with the escape bound, an invariant of one state. Each case of its proof is then one step of the model.</p></div>
+
+<reminder>
+<li ref="#a1">A1: the six facts about correct processes are invariants.</li>
+<li ref="#a2">A2 (b): assume that <m>v</m> can commit in round <m>r</m>, and that round <m>r</m> has <m>n − f</m> precommits with any payloads. Then <m>v</m> has <m>2f + 1</m> precommits in round <m>r</m>. A2 (c): if a round <m>s</m> above <m>r</m> has <m>n − f</m> precommits with any payloads, then at most <m>f</m> correct processes are at or below round <m>r</m>.</li>
+<li ref="protocol-and-model.html#models">In the untimed model, the precommit-timeout rule for round <m>s</m> needs <m>n − f</m> precommits of round <m>s</m> with any payloads, and <m>s ≥ round_p</m>. If round <m>s</m> has <m>2f + 1</m> precommits for a value and <m>s &gt; valid_p.round</m>, then the rule sets the valid round to <m>s</m> (<pl>lines 48 and 49</pl>). Then it moves the process to round <m>s + 1</m>.</li>
+</reminder>
+
+<proof>
+<sketch>The proof is by induction on the steps. A step can break the escape bound only if it makes a process tainted. A correct process that precommits another value above round <m>r</m> is already escaped, by A3. A process that leaves round <m>r</m> through the timer of round <m>r</m> gets the valid round <m>r</m>, by A2 (b). Thus only a round skip makes a process escaped, and after a skip A2 (c) limits the processes at or below round <m>r</m>.</sketch>
+<step n="1">The escape bound is true in each initial state.
+<pf>At the start, the round of each process is 0, so no process is above a round <m>r</m>. Also, no message was sent. Thus no process is tainted.</pf>
+</step>
+<step n="2">It suffices to assume <hyp n="H1">A1 and the escape bound are true in a state <m>σ</m>,</hyp> <hyp n="H2">a step goes from <m>σ</m> to a state <m>σ′</m>, and</hyp> <hyp n="H3"><m>canCommit(r, v)</m> is true in <m>σ′</m>,</hyp> and to prove the escape bound for <m>r</m> and <m>v</m> in <m>σ′</m>.
+<pf>By <sr>1</sr> and induction on the steps, because A1 is an invariant. If <m>canCommit(r, v)</m> is false, then the escape bound for <m>r</m> and <m>v</m> is true.</pf>
+</step>
+<step n="3"><m>canCommit(r, v)</m> is true in <m>σ</m>, and each process of <m>below(r)</m> in <m>σ′</m> is in <m>below(r)</m> in <m>σ</m>.
+<pf>No step removes a sent message, so <m>others(r, v)</m> in <m>σ</m> is a subset of <m>others(r, v)</m> in <m>σ′</m>. With <sr>H3</sr>, <tip text="A subset has at most as many members as its superset. So a bound on the larger set of the later state also holds for the smaller set of the earlier state.">this gives the first part</tip>. No step makes a round lower, which gives the second part.</pf>
+</step>
+<step n="4">If each tainted process of <m>σ′</m> is tainted in <m>σ</m>, then the escape bound for <m>r</m> and <m>v</m> is true in <m>σ′</m>.
+<pf>By <sr>H1</sr> and <sr>3</sr>, the escape bound for <m>r</m> and <m>v</m> is true in <m>σ</m>. By the assumption of this step and by <sr>3</sr>, the two sets of <m>σ′</m> are subsets of the same sets of <m>σ</m>. <tip text="If the new tainted set is empty, the first case holds. Otherwise the old tainted set is not empty, so the old union has at most <m>f</m> members. A subset of this union also has at most <m>f</m> members.">Subsets keep each of the two cases of the escape bound.</tip></pf>
+</step>
+<step n="5">A step that is not a step of the precommit-timeout rule makes no process escaped.
+<pf>Such a step does not change a round. The proposal rule, the observation rule, and the re-proposal rule can write a valid pair. Each of them writes a valid round at or above the old valid round. Thus a process that is escaped after the step was escaped before it.</pf>
+</step>
+<step n="6">A step of the fresh-proposal rule or of the re-proposal rule makes no process tainted.
+<step n="6.1">It suffices to assume <hyp n="H4">the step sends <m>⟨PRECOMMIT, round_c, w⟩</m> from a correct process <m>c</m>, with <m>w ≠ v</m> and <m>round_c &gt; r</m>,</hyp> and to prove that <m>c</m> is escaped in <m>σ</m>.
+<pf>By <sr>5</sr>, the step makes no process escaped. The step sends one precommit. Only a precommit of a correct process for another non-nil value, in a round above <m>r</m>, can make the process tainted.</pf>
+</step>
+<step n="6.2">If <m>valid_c.value = w</m> in <m>σ</m>, then <m>valid_c.round &lt; r</m> in <m>σ</m>.
+<pf>Assume that <m>valid_c.round ≥ r</m>. Then the valid round is not −1. By A1 (e), <m>w</m> has <m>2f + 1</m> precommits in the valid round, which is <m>r</m> or a later round. By <sr>3</sr>, <sr>H1</sr>, and A3 (b), <m>w = v</m>, which contradicts <sr>H4</sr>.</pf>
+</step>
+<step n="6.3">Case: the fresh-proposal rule.
+<pf>The rule precommits <m>w</m> only if <m>valid_c.round = −1</m> or <m>valid_c.value = w</m> (<pl>line 19</pl>). In the first case, <m>valid_c.round &lt; r</m> because <m>r ≥ 0</m>. In the second case, <sr>6.2</sr> gives <m>valid_c.round &lt; r</m>. Thus <m>c</m> is escaped by <sr>H4</sr>.</pf>
+</step>
+<step n="6.4">Case: the re-proposal rule with the valid round <m>vr</m> of the proposal.
+<pf>The rule needs <m>2f + 1</m> precommits for <m>w</m> in round <m>vr</m>. If <m>vr ≥ r</m>, then <sr>3</sr>, <sr>H1</sr>, and A3 (b) contradict this, so <m>vr &lt; r</m>. The rule precommits <m>w</m> only if <m>valid_c.round ≤ vr</m> or <m>valid_c.value = w</m> (<pl>line 25</pl>). In the first case, <m>valid_c.round &lt; r</m>. In the second case, <sr>6.2</sr> gives <m>valid_c.round &lt; r</m>. Thus <m>c</m> is escaped by <sr>H4</sr>.</pf>
+</step>
+<step n="6.5">Q.E.D.
+<pf>By <sr>6.3</sr> and <sr>6.4</sr>, which cover the two rules.</pf>
+</step>
+</step>
+<step n="7">A step of the proposal rule, the observation rule, the propose-timeout rule, the decision rule, or of a faulty process makes no process tainted.
+<pf>By <sr>5</sr>, such a step makes no process escaped. The propose-timeout rule sends a precommit for <m>nil</m>, which <m>otherAbove(r, v)</m> does not count. The other rules send no precommit. A faulty process is not in <m>CP</m>, so its precommits do not change <m>otherAbove(r, v)</m>.</pf>
+</step>
+<step n="8">A step of the precommit-timeout rule of a correct process <m>p</m> for round <m>s</m> keeps the escape bound for <m>r</m> and <m>v</m>.
+<step n="8.1">Each tainted process of <m>σ′</m> other than <m>p</m> is tainted in <m>σ</m>.
+<pf>The step sends no message. It changes only the round, the step, and the valid pair of <m>p</m>.</pf>
+</step>
+<step n="8.2">Case: <m>round_p ≤ r &lt; s</m> in <m>σ</m>, that is, <m>p</m> skips round <m>r</m>.
+<pf>The rule needs <m>n − f</m> precommits of round <m>s</m> with any payloads, so A2 (c) gives <m>|below(r)| ≤ f</m> in <m>σ</m>, and <m>p</m> is in <m>below(r)</m> in <m>σ</m>. By <sr>8.1</sr> and <sr>3</sr>, the union of the two sets in <m>σ′</m> is a subset of their union in <m>σ</m>. <tip text="The new tainted set can contain <m>p</m>, which was not tainted before. Thus the proof uses that <m>p</m> is in <m>below(r)</m>, and that <m>below(r)</m> has at most <m>f</m> members.">If no process was tainted in</tip> <m>σ</m>, this union in <m>σ′</m> is a subset of <m>below(r)</m> in <m>σ</m>. Otherwise, the escape bound in <m>σ</m> limits it to <m>f</m> members.</pf>
+</step>
+<step n="8.3">Assume <hyp n="H5">not <m>round_p ≤ r &lt; s</m> in <m>σ</m>.</hyp> Prove that <m>p</m> is tainted in <m>σ′</m> only if it is tainted in <m>σ</m>.
+<step n="8.3.1">Case: <m>round_p &gt; r</m> in <m>σ</m>.
+<pf>If the step writes a valid pair, then its round is <m>s</m>, and <m>s ≥ round_p &gt; r</m>. Then <m>p</m> is not escaped in <m>σ′</m>. If the step does not write a valid pair, then <m>p</m> is escaped in <m>σ′</m> only if it is escaped in <m>σ</m>.</pf>
+</step>
+<step n="8.3.2">Case: <m>round_p ≤ r</m> in <m>σ</m>.
+<pf>By <sr>H5</sr>, <m>s ≤ r</m>. If <m>s &lt; r</m>, then the new round <m>s + 1</m> is not above <m>r</m>, and <m>p</m> is not escaped in <m>σ′</m>. If <m>s = r</m>, then A2 (b) and <sr>3</sr> give <m>2f + 1</m> precommits for <m>v</m> in round <m>r</m>. If also <m>valid_p.round &lt; r</m>, then <pl>lines 48 and 49</pl> write a valid pair with the round <m>r</m>. In both cases of <m>s = r</m>, the new valid round is at least <m>r</m>, so <m>p</m> is not escaped in <m>σ′</m>.</pf>
+</step>
+<step n="8.3.3">Q.E.D.
+<pf>By <sr>8.3.1</sr> and <sr>8.3.2</sr>, which cover all cases. The step sends no message, so it does not add <m>p</m> to <m>otherAbove(r, v)</m>.</pf>
+</step>
+</step>
+<step n="8.4">Q.E.D.
+<pf>If <m>round_p ≤ r &lt; s</m>, then <sr>8.2</sr> gives the escape bound. Otherwise, <sr>8.1</sr> and <sr>8.3</sr> give the assumption of <sr>4</sr>.</pf>
+</step>
+</step>
+<step n="9">Q.E.D.
+<pf>Steps <sr>6</sr>, <sr>7</sr>, and <sr>8</sr> cover all the kinds of steps of the untimed model. With <sr>4</sr>, each step keeps the escape bound for <m>r</m> and <m>v</m>. With <sr>2</sr>, this proves the claim.</pf>
+</step>
+</proof>
+
+<insight>
+<li>Assume that a non-nil value <m>v</m> can commit in round <m>r</m>. Then only a round skip lets a correct process leave round <m>r</m> with a valid round below <m>r</m>. The skip needs <m>n − f</m> precommits of a higher round, so at most <m>f</m> correct processes stay at or below round <m>r</m>.</li>
+<li><pl>Lines 48 and 49</pl> are necessary in case 8.3.2. Without them, a process could leave round <m>r</m> through its own timer with a valid round below <m>r</m>. The README of the TLA+ files says that version 1 of Algorithm 1 does not have these lines. It describes a run of version 1 with <m>n = 6</m> and no faulty process, in which two correct processes decide different values. The TLA+ files do not check this run on version 1.</li>
+<li>While <m>v</m> can commit in round <m>r</m>, no step adds a process to the union of <m>tainted(r, v)</m> and <m>below(r)</m>. A process becomes escaped only when a skip moves it out of <m>below(r)</m>, so it was already in the union.</li>
+</insight>
+
+<h3 id="a5">A5. No conflicting precommits</h3>
+
+<stmt label="Claim">
+<mb>|senders(r, v)| ≥ n − f   ∧   s ≥ r   ∧   |senders(s, w)| ≥ 2f + 1   ⇒   v = w</mb><src name="NoConflictingPolkaThm"/>
+<p>Assume that a non-nil value <m>v</m> has <m>n − f</m> precommits in round <m>r</m>. Then each non-nil value with <m>2f + 1</m> precommits in round <m>r</m> or in a later round is <m>v</m>.</p>
+</stmt>
+
+<p class="spec">The property is at <src name="NoConflictingPolka"/>.</p>
+
+<div class="paper"><p>This claim is the statement that the proof of Lemma 2 of the paper shows. Lemma 2 itself is about valid pairs.</p></div>
+
+<reminder>
+<li ref="#a2">A2 (a): a non-nil value with <m>n − f</m> precommits in round <m>r</m> can commit in round <m>r</m>.</li>
+<li ref="#a3">A3 (b): assume that a state satisfies the escape bound and <m>v</m> can commit in round <m>r</m>. Then no other non-nil value has <m>2f + 1</m> precommits in round <m>r</m> or in a later round.</li>
+</reminder>
+
+<proof>
+<sketch>The proof is by contradiction. A2 (a) makes <m>v</m> able to commit, and A3 (b) with A4 then limits the precommits for <m>w</m>.</sketch>
+<step n="1">It suffices to assume <m>v ≠ w</m> and prove a contradiction.</step>
+<step n="2"><m>canCommit(r, v)</m> is true.
+<pf>By A2 (a).</pf>
+</step>
+<step n="3">Round <m>s</m> has fewer than <m>2f + 1</m> precommits for <m>w</m>.
+<pf>By A4, the state satisfies the escape bound. Then <sr>2</sr>, <sr>1</sr>, and A3 (b) give the step.</pf>
+</step>
+<step n="4">Q.E.D.
+<pf><sr>3</sr> contradicts the premise of the claim.</pf>
+</step>
+</proof>
+
+<insight>
+<li>A decision in round <m>r</m> needs <m>n − f</m> precommits for its value. Thus after a decision for <m>v</m> in round <m>r</m>, no other value gets <m>2f + 1</m> precommits in round <m>r</m> or later. Also, no correct process gets a valid pair for another value with such a round.</li>
+<li>A5 is a property of one state, but its proof needs the escape bound, which only an induction over the steps gives.</li>
+</insight>
+
+<h3 id="a6">A6. Agreement in the untimed model</h3>
+
+<stmt label="Claim">
+<mb>p, q ∈ CP   ∧   decision_p ≠ nil   ∧   decision_q ≠ nil   ⇒   decision_p = decision_q</mb><src name="AgreementThm"/>
+<p>In each reachable state of the untimed model, no two correct processes decide different values.</p>
+</stmt>
+
+<p class="spec">The TLA+ proof is at <src name="AgreementFromInv"/>. It does not cite A5, but its proof steps 3 to 5 below are the argument of A5.</p>
+
+<div class="paper"><p>This claim is Theorem 3 of the paper. The proof follows the proof of the paper.</p></div>
+
+<reminder>
+<li ref="#a1">A1 (f): a value that a correct process decides has <m>n − f</m> precommits in some round.</li>
+<li ref="#a2">A2 (a): a non-nil value with <m>n − f</m> precommits in round <m>r</m> can commit in round <m>r</m>.</li>
+<li ref="#a3">A3 (b): assume that a state satisfies the escape bound and <m>v</m> can commit in round <m>r</m>. Then no other non-nil value has <m>2f + 1</m> precommits in round <m>r</m> or in a later round.</li>
+<li ref="#a4">A4: each reachable state satisfies the escape bound for each round and each non-nil value.</li>
+</reminder>
+
+<proof>
+<sketch>The proof takes the round of the <m>n − f</m> precommits of each decision. The lower round makes its value able to commit, and A3 (b) then excludes another value in the higher round.</sketch>
+<step n="1">Pick rounds <m>r_1</m> and <m>r_2</m> such that <m>decision_p</m> has <m>n − f</m> precommits in round <m>r_1</m>, and <m>decision_q</m> has <m>n − f</m> precommits in round <m>r_2</m>.
+<pf>By A1 (f).</pf>
+</step>
+<step n="2">It suffices to assume <m>r_1 ≤ r_2</m>.
+<pf>The claim does not change when <m>p</m> and <m>q</m> change places.</pf>
+</step>
+<step n="3"><m>decision_p</m> can commit in round <m>r_1</m>.
+<pf>By <sr>1</sr> and A2 (a).</pf>
+</step>
+<step n="4"><m>decision_q</m> has <m>2f + 1</m> precommits in round <m>r_2</m>.
+<pf>By <sr>1</sr>, and by <m>n − f ≥ 2f + 1</m>, <tip text="The model has <m>n ≥ 5f + 1</m>. So <m>n − f ≥ 4f + 1 ≥ 2f + 1</m>.">fact 3 of the model document</tip>.</pf>
+</step>
+<step n="5">Q.E.D.
+<pf>By A4, the state satisfies the escape bound. By <sr>2</sr>, <m>r_2 ≥ r_1</m>. Then <sr>3</sr>, <sr>4</sr>, and A3 (b) give <m>decision_q = decision_p</m>.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The decision rule also needs a proposal with the valid round −1, but the proof of agreement does not use this condition. Only the <m>n − f</m> precommits are necessary.</li>
+<li>The two decisions can use different rounds. The case <m>r_1 = r_2</m> uses the bound on <m>others(r, v)</m>, and the case <m>r_1 &lt; r_2</m> uses the escape bound.</li>
+</insight>
+
+<h3 id="a7">A7. Validity</h3>
+
+<stmt label="Claim">
+<mb label="(a)">c ∈ CP   ∧   c ∈ senders(r, v)   ⇒   validate(v)</mb><src name="PrecommitValid"/>
+<p>A correct process precommits a non-nil value only if the value is valid.</p>
+<mb label="(b)">c ∈ CP   ∧   decision_c ≠ nil   ⇒   validate(decision_c)</mb><src name="ValidityThm"/>
+<p>Each value that a correct process decides is valid.</p>
+</stmt>
+
+<p class="spec">The two parts are one invariant in the TLA+ files <src name="ValidityInv"/>, and one induction on the steps proves it <src name="ValidityInvThm"/>. The case of each kind of step is in <src name="ValidityStep"/>.</p>
+
+<div class="paper"><p>Part (b) is Theorem 4 of the paper. The paper argues about the earliest round in which a correct process precommits <m>v</m>. The machine-checked proof uses the invariant (a) in its place.</p></div>
+
+<reminder>
+<li ref="protocol-and-model.html#faults">A set of <m>2f + 1</m> processes has at least <m>f + 1</m> correct processes, and <m>n − f ≥ 2f + 1</m>.</li>
+<li ref="protocol-and-model.html#pseudocode">Among the rules that precommit, only the fresh-proposal rule calls <m>validate</m>. The re-proposal rule needs <m>2f + 1</m> precommits for its value. The decision rule needs <m>n − f</m> precommits for its value.</li>
+</reminder>
+
+<proof>
+<sketch>The proof is by induction on the steps, with A1. Among the rules that precommit, only the fresh-proposal rule calls <m>validate</m>. The other rules that need precommits for a value find a correct sender among them.</sketch>
+<step n="1">Parts (a) and (b) are true in each initial state.
+<pf>At the start, no message was sent and no process decided.</pf>
+</step>
+<step n="2">A step of the fresh-proposal rule keeps (a).
+<pf>The rule precommits <m>v</m> only if <m>validate(v)</m> is true (<pl>line 19</pl>). Otherwise it precommits <m>nil</m>.</pf>
+</step>
+<step n="3">A step of the re-proposal rule keeps (a).
+<pf>The rule precommits <m>v</m> only with <m>2f + 1</m> precommits for <m>v</m> in an earlier round. By fact 2 of the model document, a correct process sent one of them <src name="SmallHasCorrectPrecommit"/>. Then (a) before the step gives <m>validate(v)</m>.</pf>
+</step>
+<step n="4">A step of the decision rule keeps (b).
+<pf>The rule needs <m>n − f</m> precommits for its value, and <m>n − f ≥ 2f + 1</m>. As in <sr>3</sr>, a correct process sent one of them, and (a) gives the step.</pf>
+</step>
+<step n="5">The other steps keep (a) and (b).
+<pf>They send no precommit of a correct process for a non-nil value, and they write no decision.</pf>
+</step>
+<step n="6">Q.E.D.
+<pf>By <sr>1</sr>, <sr>2</sr>, <sr>3</sr>, <sr>4</sr>, and <sr>5</sr>, the two parts with A1 are an inductive invariant.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The re-proposal rule and the decision rule do not call <m>validate</m>. They are safe because their counts include a precommit of a correct process, and part (a) holds for this precommit.</li>
+<li>Validity is proved only for the untimed model, because the asynchronous model does not refine it. Agreement has its own proof for the asynchronous model.</li>
+</insight>
+
+<h2 id="partB">Part B. Agreement in the asynchronous model</h2>
+
+<p>The asynchronous model splits two rules of the untimed model. The wait rule is a rule of its own. The precommit-timeout rule of the untimed model gives two rules: the quorum-any rule and the precommit-timeout rule. The new precommit-timeout rule reads a set <m>E</m> of precommits that stands for the received precommits. Thus a step of this rule is not a step of the untimed model, and this part has its own induction.</p>
+
+<h3 id="a8">A8. Agreement in the asynchronous model</h3>
+
+<stmt label="Claim">
+<mb>p, q ∈ CP   ∧   decision_p ≠ nil   ∧   decision_q ≠ nil   ⇒   decision_p = decision_q</mb><src name="AsyncAgreementThm"/>
+<p>In each reachable state of the asynchronous model, no two correct processes decide different values.</p>
+</stmt>
+
+<p class="spec">The invariant <m>Inv</m> of the proof is <src name="AsyncHelpers"/> together with the escape bound, and its induction is at <src name="AsyncInvThm"/>. The fact about the timers is at <src name="ScheduledHasQuorum"/>. The steps of the new rules are in <src name="AsyncEscapeNew"/>, and the precommit-timeout rule uses <src name="TimeoutAtFacts"/>.</p>
+
+<reminder>
+<li ref="protocol-and-model.html#models">The precommit timer of round <m>r</m> of a process is off, on, or expired. The quorum-any rule sets it to on, and the precommit-timeout rule sets it to expired.</li>
+<li ref="protocol-and-model.html#models">If <m>r ≥ round_p</m> and <m>p</m> did not decide, then the precommit-timeout rule reads a set <m>E</m> of sent precommits of round <m>r</m>, with <m>n − f</m> senders. Otherwise it changes only the timer.</li>
+<li ref="#a2">A2 (b): assume that <m>v</m> can commit in round <m>r</m> for <m>S</m>. Also assume that a subset <m>E</m> of <m>S</m> has <m>n − f</m> precommits of round <m>r</m>, with any payloads. Then <m>E</m> has <m>2f + 1</m> precommits for <m>v</m> in round <m>r</m>.</li>
+<li ref="#a4">A4: each reachable state satisfies the escape bound for each round and each non-nil value.</li>
+</reminder>
+
+<proof>
+<sketch>The proof is by induction on the steps, with the invariant of Part A and two more facts about the timers. Most cases use a case of the proofs of A1 and A4.</sketch>
+<step n="1">Let <m>Inv</m> be the conjunction of A1, the escape bound, and this fact: if a correct process <m>c</m> has <m>pc_c(r) ≠ off</m>, then <m>|senders(r, ∗)| ≥ n − f</m>. Also each precommit timer has one of the states <m>off</m>, <m>on</m>, and <m>done</m> <src name="PcTypeOK"/>.</step>
+<step n="2"><m>Inv</m> is true in each initial state.
+<pf>As in the proofs of A1 and A4. At the start, each timer is off.</pf>
+</step>
+<step n="3">A step of one of these kinds keeps <m>Inv</m>:
+<ul>
+<li>the proposal rule, the fresh-proposal rule, and the re-proposal rule,</li>
+<li>the observation rule, the propose-timeout rule, and the decision rule,</li>
+<li>a step of a faulty process.</li>
+</ul>
+<pf>The proposal rule of the asynchronous model is the proposal rule of the untimed model without the update of the valid pair. Thus each of these steps is a step of the untimed model, and it does not change a timer. The proofs of A1 and A4 for this step apply. The timer fact stays true, because no step removes a sent message and the step does not change a timer.</pf>
+</step>
+<step n="4">A step of the wait rule keeps <m>Inv</m>.
+<pf>The step sets the valid pair of <m>p</m> to <m>(r, v)</m>, with <m>2f + 1</m> precommits for <m>v</m> in round <m>r</m> and <m>r &gt; valid_p.round</m>. It keeps A1 and the escape bound as a step of the observation rule does in the proofs of A1 and A4. The timer fact stays true, because no step removes a sent message and the step does not change a timer.</pf>
+</step>
+<step n="5">A step of the quorum-any rule keeps <m>Inv</m>.
+<pf>The step changes only <m>pc_p(r)</m>, from off to on. Its condition gives <m>n − f</m> precommits of round <m>r</m> in a set <m>E</m> of sent precommits.</pf>
+</step>
+<step n="6">A step of the precommit-timeout rule keeps <m>Inv</m>.
+<pf>The timer was on, and it becomes expired, so the fact about the timers stays true. If <m>r &lt; round_p</m> or <m>p</m> decided, the step changes only the timer. Otherwise it is a step of the precommit-timeout rule of the untimed model, with <pl>line 48</pl> read in <m>E</m>. The set <m>E</m> holds sent precommits of round <m>r</m> with <m>n − f</m> senders. A2 (b) applies to <m>E</m>, with <m>S</m> the set of all the messages that were sent. Thus the proof of A1 and <sr sec="a4">8</sr> of the proof of A4 apply. In case 8.2, the fact about the timers gives the <m>n − f</m> precommits of round <m>s</m>.</pf>
+</step>
+<step n="7">Q.E.D.
+<pf>Steps <sr>3</sr>, <sr>4</sr>, <sr>5</sr>, and <sr>6</sr> cover the ten kinds of steps of the asynchronous model. With <sr>2</sr>, <m>Inv</m> is an inductive invariant. The proof of A6 uses only A1 and the escape bound, so it gives the claim.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The set <m>E</m> can be smaller than the set of sent precommits. The proof of A4 still applies with <m>E</m>, because A2 (b) holds for each subset of the sent messages.</li>
+<li>The asynchronous model connects the untimed model with the timed model. In the timed model, the set <m>E</m> is the set of the precommits that the process received.</li>
+</insight>
+
+<h2 id="partC">Part C. Agreement in the timed model</h2>
+
+<h3 id="r1">R1. The timed model refines the asynchronous model</h3>
+
+<stmt label="Claim">Each execution of the timed model, without the variables that the asynchronous model does not have, is an execution of the asynchronous model.<src name="RefinementThm"/></stmt>
+
+<p>The map keeps the sent messages and the state of each precommit timer. It also keeps the round, the step, the valid pair, and the decision of each process. It drops the clock, the send times, and the received messages. It also drops the propose timers, the wait timers, the deadlines of the precommit timers, and the times of the round entries.</p>
+
+<p class="spec">The timed model extends the asynchronous model in TLA+, so the map is the identity on the variables of the asynchronous model. The case of each kind of step is at <src name="RefineStep"/>.</p>
+
+<reminder>
+<li ref="protocol-and-model.html#delivery">When a correct process sends a message, it receives the message at once. A delivery step gives a process the messages that are available to it.</li>
+<li ref="protocol-and-model.html#models">The asynchronous model reads all the messages that were sent. Its quorum-any rule and its precommit-timeout rule read a set <m>E</m> of sent precommits.</li>
+</reminder>
+
+<proof>
+<sketch>The proof shows that each step of the timed model maps to a step of the asynchronous model or to no change. The rules of the timed model read the received messages, and an invariant gives that each received message was sent.</sketch>
+<step n="1">These four facts are invariants of the timed model.
+<ol type="a">
+<li>Each message that a correct process received was sent <src name="RcvdInSent"/>.</li>
+<li>A correct process received each message that it sent <src name="OwnSentRcvd"/>.</li>
+<li>If the propose timer of a correct process is set, then the process is not the proposer of its round. The timer expires <m>timeoutPropose</m> after the entry into the round <src name="ProposeTimerExact"/>.</li>
+<li>If a correct process <m>c</m> has <m>pc_c(r) ≠ off</m>, then <m>c</m> received <m>n − f</m> precommits of round <m>r</m> <src name="ScheduledQuorum"/>.</li>
+</ol>
+<pf>The four facts are a part of the invariant of claim <a href="termination-proof.html#t1">T1</a> of the termination document. A process receives only messages that were sent, and a process receives its own message in the step that sends it. StartRound starts the propose timer, with this deadline, only when the process is not the proposer. The quorum-any rule needs <m>n − f</m> received precommits, and no step removes a received message.</pf>
+</step>
+<step n="2">A delivery step and a step of the clock map to no change.
+<pf>These steps change only variables that the map drops <src name="RefineDeliverTick"/>.</pf>
+</step>
+<step n="3">A step of one of these six rules maps to a step of the same rule in the asynchronous model:
+<ul>
+<li>the proposal rule and the wait rule,</li>
+<li>the fresh-proposal rule and the re-proposal rule,</li>
+<li>the observation rule and the decision rule.</li>
+</ul>
+<pf>By fact (a) of <sr>1</sr>, the received messages of the process are a subset of the sent messages. A count of senders in a subset is at most the count in the set <src name="RcvdQuorum"/>. <tip text="Each such condition asks for at least <m>2f + 1</m> or <m>n − f</m> senders, so a larger set also satisfies it. A condition that a message is absent does not carry over, so the next sentence uses fact (b).">Thus each condition on messages is also true for the sent messages.</tip> The proposal rule and the wait rule need that the process sent no proposal in its round. By fact (b) of <sr>1</sr>, a proposal that it sent is in its received set.</pf>
+</step>
+<step n="4">A step of the propose-timeout rule maps to a step of this rule in the asynchronous model, or to no change.
+<pf>If the process is in the <m>propose</m> step, then fact (c) of <sr>1</sr> gives the condition of the asynchronous rule. Otherwise the step only stops the propose timer, which the map drops <src name="RefineTOnTimeoutPropose"/>.</pf>
+</step>
+<step n="5">A step of the quorum-any rule or of the precommit-timeout rule for round <m>r</m> maps to a step of the same rule. Its set <m>E</m> is the set of the precommits of round <m>r</m> that the process received.
+<pf>By fact (a) of <sr>1</sr>, the precommits in <m>E</m> were sent. The quorum-any rule needs <m>n − f</m> precommits in <m>E</m>. For the precommit-timeout rule, fact (d) of <sr>1</sr> gives them <src name="RefineTOnTimeoutPrecommit"/>. <pl>Line 48</pl> reads the same set <m>E</m> in both models.</pf>
+</step>
+<step n="6">A step of a faulty process maps to a step of a faulty process.
+<pf>The step sends the same well-formed message in both models.</pf>
+</step>
+<step n="7">Q.E.D.
+<pf>Each initial state of the timed model maps to an initial state of the asynchronous model. By <sr>1</sr>, the four facts are true in each state of an execution of the timed model. Thus by <sr>2</sr>, <sr>3</sr>, <sr>4</sr>, <sr>5</sr>, and <sr>6</sr>, each step of the execution maps to a step or to no change.</pf>
+</step>
+</proof>
+
+<insight>
+<li>The refinement uses no bound on a delay or on a timer. From fact (c) of proof step 1, it uses only that the proposer has no propose timer.</li>
+<li>Fact 4 of the invariant is necessary for the precommit-timeout rule of the timed model. This rule does not count its <m>n − f</m> precommits again, so the invariant must record them.</li>
+</insight>
+
+<h3 id="r2">R2. Agreement in the timed model</h3>
+
+<stmt label="Claim">
+<mb>□ (∀ p, q ∈ CP :   decision_p ≠ nil   ∧   decision_q ≠ nil   ⇒   decision_p = decision_q)</mb><src name="TimedAgreementThm"/>
+<p>In each execution of the timed model, no two correct processes decide different values.</p>
+</stmt>
+
+<reminder>
+<li ref="#a8">A8: in each reachable state of the asynchronous model, no two correct processes decide different values.</li>
+</reminder>
+
+<proof>By R1, the image of an execution of the timed model is an execution of the asynchronous model. Each state of this execution is a reachable state of the asynchronous model. The map keeps the decisions, so A8 gives the claim.</proof>
+
+<insight>
+<li>The proof of R1 uses only the initial states and the steps of the timed model, and not its fairness conditions.</li>
+<li>Each invariant of the asynchronous model is an invariant of the timed model in the same way, because the map keeps its variables.</li>
+</insight>
+
+<h2 id="paper">The claims and the paper</h2>
+
+<div class="paper"><p>This table gives the claims of this document that correspond to the lemmas and theorems of the paper.</p></div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Paper</th><th>This document</th></tr></thead>
+<tbody>
+<tr><td>Lemma 1</td><td>Fact 1 of <a href="protocol-and-model.html#faults">Processes and faults</a></td></tr>
+<tr><td>Lemma 2, statement</td><td>A3 (b) with A1 (e), A2 (a), and A4</td></tr>
+<tr><td>Lemma 2, proof</td><td>A4 and A5</td></tr>
+<tr><td>Theorem 3</td><td>A6, A8, and R2</td></tr>
+<tr><td>Theorem 4</td><td>A7</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="appendix">Appendix: names in the TLA+ files</h2>
+
+<appendix/>

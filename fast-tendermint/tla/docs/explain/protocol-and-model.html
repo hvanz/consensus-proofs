@@ -1,0 +1,1005 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protocol and model (Fast Tendermint proofs in TLA+)</title>
+<style>
+/* Light theme first. On screens, the dark theme follows the setting of the
+   system. Print always uses the light theme.
+   Give each token of project.py (each kind, and each figure token) a color in
+   both themes. build.py makes its classes: k-<token> for text, and s-, f-,
+   t-, tint-, and qfill-<token> for the figures. build.py --check tests the
+   contrast and the distance of the colors, and build.py --palette helps to
+   choose a new color. */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --fg: #1d2127;
+  --muted: #5b6470;
+  --rule: #dfe2e6;
+  --rule-strong: #9aa3ad;
+  --link: #0b5fb5;
+  --card: #f3f4f6;
+  --code-bg: #eef0f3;
+  --insight: #8a5a00;
+  --insight-bg: #fcf5e3;
+  --reminder: #0f6b7a;
+  --reminder-bg: #e9f3f4;
+  --band: #eef1f4;
+  --band-strong: #e2e7ec;
+  --repair: #a3323f;
+  --repair-bg: #fbeff0;
+  --paper: #6b5e4a;
+  --paper-bg: #f5f2ec;
+  --src-ref: #6b4f8a;
+  --goal: #1b7f3a;
+  --time: #6b7480;
+  --math-word: #556b2f;
+  /* The kinds of project.py */
+  --prop: #a21caf;
+  --pc: #be185d;
+  --state: #556b2f;
+  --valid: #a16207;
+  --model: #7b5034;
+  --correct: #334155;
+  --faulty: #b91c1c;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418;
+    --fg: #e3e7ec;
+    --muted: #9aa4b1;
+    --rule: #2a3139;
+    --rule-strong: #5b6673;
+    --link: #6cb2ff;
+    --card: #171c22;
+    --code-bg: #1d232b;
+    --insight: #e3b341;
+    --insight-bg: #262014;
+    --reminder: #9fb3c8;
+    --reminder-bg: #1a2027;
+    --band: #182029;
+    --band-strong: #212b36;
+    --repair: #ff8f96;
+    --repair-bg: #2c1a1c;
+    --paper: #c9b99a;
+    --paper-bg: #221f19;
+    --src-ref: #c9b3e8;
+    --goal: #56d364;
+    --time: #8b949e;
+    --math-word: #a3b86c;
+    --prop: #e879f9;
+    --pc: #f9a8d4;
+    --state: #a3b86c;
+    --valid: #facc15;
+    --model: #bc8f6f;
+    --correct: #cbd5e1;
+    --faulty: #f87171;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 0 16px 4rem;
+}
+
+a { color: var(--link); }
+
+h1, h2, h3 {
+  font-family: var(--sans);
+  line-height: 1.25;
+  font-weight: 650;
+}
+h1 { font-size: 2rem; margin: 2rem 0 0.5rem; }
+h2 {
+  font-size: 1.45rem;
+  margin: 3rem 0 0.8rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--rule);
+}
+h3 { font-size: 1.15rem; margin: 2rem 0 0.6rem; }
+
+p.lead { font-size: 1.1rem; color: var(--muted); }
+
+dfn { font-style: italic; font-weight: 600; }
+
+/* A word with a note: a dashed underline. The word is a label with a hidden
+   check box, so a click on the word opens or closes the note. CSS only.
+   On a narrow screen, the note opens above the word on hover, on keyboard
+   focus, or after a click. On a wide screen, an icon in the right margin, at
+   the line of the word, marks the note. A click on the word or on the icon
+   shows the note next to the icon. In print, each note shows in the margin. */
+.tip {
+  position: relative;
+  text-decoration: underline dashed var(--reminder);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.tip-box {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.tip:has(> .tip-box:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+.tip-icon { display: none; }
+.tip-text {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(100% + 0.5rem);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 0.55rem 0.75rem;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font: normal 0.85rem/1.45 var(--sans);
+  text-align: left;
+  text-indent: 0;
+  white-space: normal;
+}
+.tip:hover, .tip:has(> .tip-box:checked) { color: var(--reminder); }
+.tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text, .tip-box:checked ~ .tip-text { display: block; color: var(--fg); }
+
+/* Margin notes. The main column gets a second column at its right. Each note
+   and each icon is placed against the right edge of the main column. Its top
+   is its static position, that is, the line of the word, because it is an
+   inline box with no top. */
+@media print, screen and (min-width: 1200px) {
+  main, footer { max-width: calc(47rem + 17rem); padding-right: calc(16px + 17rem); }
+  main { position: relative; }
+  .tip { position: static; }
+  .tip-text {
+    left: auto;
+    right: 16px;
+    bottom: auto;
+    transform: none;
+    width: 15rem;
+    max-width: none;
+    padding: 0.1rem 0 0.1rem 0.7rem;
+    background: none;
+    border: 0;
+    border-left: 2px solid var(--reminder);
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+  .tip:hover .tip-text, .tip-box:focus-visible ~ .tip-text { display: none; }
+  .tip-box:checked ~ .tip-text { display: inline; color: var(--muted); }
+  .tip:hover .tip-box:checked ~ .tip-text { color: var(--fg); }
+}
+@media screen and (min-width: 1200px) {
+  .tip-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: calc(16px + 15rem + 0.4rem);
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+    box-sizing: border-box;
+    border: 1.5px solid var(--reminder);
+    border-radius: 50%;
+    color: var(--reminder);
+    font: italic 700 0.7rem/1 var(--serif);
+  }
+  .tip-icon::before { content: "i"; }
+  .tip:hover .tip-icon, .tip-box:checked ~ .tip-icon { background: var(--reminder); color: var(--bg); }
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  background: var(--code-bg);
+  padding: 0.05em 0.3em;
+  border-radius: 3px;
+}
+
+/* Top bar */
+header.top {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.6rem 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  align-items: baseline;
+}
+header.top .site { font-weight: 650; }
+header.top nav { color: var(--muted); }
+header.top .here { font-weight: 600; color: var(--fg); }
+header.top .todo { color: var(--muted); opacity: 0.7; }
+
+/* Table of contents */
+nav.toc {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  background: var(--card);
+  border-radius: 6px;
+  padding: 0.6rem 1.2rem 0.8rem;
+  margin: 1.5rem 0 2rem;
+}
+nav.toc h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 0;
+  margin: 0.3rem 0 0.4rem;
+  padding: 0;
+}
+nav.toc ul { margin: 0; padding-left: 1.1rem; }
+nav.toc li { margin: 0.15rem 0; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+/* Math */
+.m, .mb { font-family: var(--serif); }
+.m { white-space: nowrap; }
+.mb .mpart { display: inline-block; white-space: nowrap; margin: 0 0.12em; }
+var { font-style: italic; }
+.msg { font-size: 0.82em; letter-spacing: 0.04em; }
+/* A math word of project.py, for example a step name */
+.math-word { font-style: italic; color: var(--math-word); }
+/* One font for the temporal operators, so that their sizes agree. */
+.op {
+  font-family: "STIX Two Math", "Cambria Math", "Noto Sans Math", "Apple Symbols", "DejaVu Sans", serif;
+  font-style: normal;
+  padding: 0 0.08em;
+}
+.mb {
+  margin: 0.8rem 0;
+  padding: 0.5rem 0.8rem;
+  text-align: center;
+  overflow-x: auto;
+  font-size: 1.05rem;
+}
+sub { font-size: 0.72em; line-height: 0; }
+.mb-label {
+  float: left;
+  color: var(--muted);
+  font-size: 0.95rem;
+  padding-right: 0.6rem;
+}
+
+/* References to the formal source: [label:N] goes to row N of the appendix, and the row links to the file */
+.src-ref {
+  font-family: var(--mono);
+  font-size: 0.72em;
+  color: var(--src-ref);
+  white-space: nowrap;
+}
+a.src-row { color: inherit; text-decoration: none; }
+a.src-row:hover { text-decoration: underline; }
+.src-n { font-family: var(--mono); font-size: 0.85em; color: var(--src-ref); white-space: nowrap; }
+table.appx tr:target { background: var(--band); }
+a.src { color: inherit; text-decoration-style: dotted; }
+a.src::after { content: " ↗"; }
+a.src:hover { color: var(--link); }
+
+/* Lists of definitions */
+ul.defs { padding-left: 1.2rem; }
+ul.defs li { margin: 0.35rem 0; }
+
+p.rule {
+  margin: 1rem 0;
+  padding: 0.6rem 1rem;
+  border-left: 3px solid var(--goal);
+  background: var(--card);
+}
+
+/* Insight, Reminder, and Repair blocks */
+aside.blk {
+  margin: 1.6rem 0;
+  padding: 0.1rem 1rem 0.2rem;
+  border-radius: 6px;
+}
+aside.blk ul { margin: 0.5rem 0 0.4rem; padding-left: 1.2rem; }
+aside.blk li { margin: 0.35rem 0; }
+.blk-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.blk-head::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid currentColor;
+  opacity: 0.55;
+}
+.blk-end { border-top: 1px solid currentColor; opacity: 0.55; margin: 0.3rem 0 0.5rem; }
+aside.insight { background: var(--insight-bg); }
+aside.insight .blk-head, aside.insight .blk-end { color: var(--insight); }
+aside.reminder { background: var(--reminder-bg); }
+aside.reminder .blk-head, aside.reminder .blk-end { color: var(--reminder); }
+aside.repair { background: var(--repair-bg); padding-bottom: 0.4rem; }
+aside.repair .blk-head, aside.repair .blk-end { color: var(--repair); }
+aside.repair figure { margin: 1.2rem 0; }
+a.back { text-decoration: none; font-family: var(--sans); }
+
+/* A paragraph that talks only about the formal files */
+p.spec {
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  border-left: 2px solid var(--rule);
+  padding-left: 0.8rem;
+}
+
+/* A comparison of the proof with the paper */
+div.paper {
+  margin: 1.2rem 0;
+  padding: 0.05rem 1rem;
+  background: var(--paper-bg);
+  border-left: 3px solid var(--paper);
+  border-radius: 0 6px 6px 0;
+}
+div.paper ul { padding-left: 1.2rem; }
+
+/* Notes */
+div.note {
+  margin: 1.4rem 0;
+  padding: 0.5rem 1rem;
+  background: var(--card);
+  border-left: 3px solid var(--rule-strong);
+  border-radius: 0 6px 6px 0;
+}
+div.note p.note-title {
+  font-family: var(--sans);
+  font-weight: 650;
+  font-size: 0.9rem;
+  margin: 0.4rem 0;
+}
+div.note ul { padding-left: 1.2rem; }
+
+/* Statements in two forms */
+div.stmt {
+  margin: 0.9rem 0;
+  padding: 0.4rem 1rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+div.stmt-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.stmt-part { text-transform: none; }
+span.stmt-name, span.stmt-lead {
+  margin-left: 0.6em;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+span.stmt-lead { margin-left: 0.4em; font-weight: 400; }
+div.stmt .mb {
+  position: relative;
+  text-align: left;
+  margin: 0.55rem 0 0;
+  padding: 0.15rem 0 0.1rem 2.4rem;
+}
+div.stmt .mb .mb-label { position: absolute; left: 0; top: 0.4rem; float: none; padding: 0; }
+/* The references of a formula stay on its right, also when the formula wraps. */
+div.stmt .mb:has(> .mb-ref) { display: flex; align-items: flex-start; gap: 0.6rem; }
+.mb-ref { flex: none; white-space: nowrap; }
+.mb-ref .src-ref + .src-ref { margin-left: 0.3em; }
+/* With several formulas, the reference is on the line of the label (a), at the right edge of the box. */
+div.stmt .mb > .mb-ref { margin-left: auto; padding-top: 0.3rem; }
+/* With one formula, the reference is on the label line of the box, at the right. */
+div.stmt-label .mb-ref {
+  float: right;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+div.stmt p { margin: 0.35rem 0; }
+/* In a statement, the formula is on a shaded panel, and its words are below
+   it in a different font, so that the reader sees which line is which. */
+div.stmt .mb .mbody {
+  display: inline-block;
+  background: var(--band);
+  border-radius: 4px;
+  padding: 0.2rem 0.6rem;
+}
+/* In a claim with parts, a line with "and" separates the parts. */
+div.stmt-and {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: -0.3rem 0 0;
+  padding-left: 2.4rem;
+}
+div.stmt .mb + p {
+  font-family: var(--sans);
+  font-size: calc(0.9rem + 1pt);
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0.3rem 0 0.8rem;
+  padding-left: 2.4rem;
+}
+
+/* Proofs */
+div.proof {
+  margin: 1rem 0 1.4rem;
+  padding: 0.1rem 0 0.1rem 1rem;
+  border-left: 2px solid var(--rule-strong);
+}
+div.proof-label {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-top: 0.3rem;
+}
+div.proof ol, div.proof ul { padding-left: 1.3rem; }
+div.proof li { margin: 0.3rem 0; }
+div.qed { text-align: right; color: var(--muted); line-height: 1; margin: -0.6rem 0 0.2rem; }
+
+/* Structured proofs: numbered steps, and a <details> element for each lower level */
+p.sketch { margin: 0.4rem 0 0.6rem; }
+.sketch-label, .pf-label, .kw { font-variant: small-caps; letter-spacing: 0.04em; }
+.sketch-label, .pf-label { color: var(--muted); }
+.step { margin: 0.45rem 0; }
+div.step, details.step > summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.55rem;
+}
+.step-num { font-weight: 600; font-variant-numeric: tabular-nums; }
+details.step > summary { list-style: none; cursor: pointer; position: relative; }
+details.step > summary::-webkit-details-marker { display: none; }
+details.step > summary::before {
+  content: "▾";
+  position: absolute;
+  left: -0.85rem;
+  top: 0.1rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+details.step:not([open]) > summary::before { content: "▸"; }
+details.step > .step-sub {
+  margin: 0.2rem 0 0.4rem 0.35rem;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--rule);
+}
+div.pf { margin-top: 0.15rem; }
+.hyp { display: block; margin: 0.15rem 0 0.15rem 1rem; }
+.hyp-name { font-weight: 600; }
+a.sr { text-decoration: none; font-variant-numeric: tabular-nums; }
+a.sr:hover { text-decoration: underline; }
+/* The first use of a defined term in a section: a link to its definition */
+a.term { text-decoration: none; }
+a.term:hover { text-decoration: underline; }
+
+/* Lists of rules */
+ul.rules { padding-left: 1.2rem; }
+ul.rules li { margin: 0.5rem 0; }
+ul.rules .mb { margin: 0.3rem 0; }
+
+/* Pseudo-code */
+.pseudo-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table.pseudo {
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  min-width: 34rem;
+  width: 100%;
+}
+table.pseudo th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.2rem 0.5rem;
+}
+table.pseudo th var { text-transform: none; }
+table.pseudo td { padding: 0.05rem 0.5rem; vertical-align: top; }
+table.pseudo td.pl {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-align: right;
+  padding-top: 0.2rem;
+  border-right: 1px solid var(--rule);
+}
+table.pseudo tr.gap td { height: 0.5rem; }
+table.pseudo .anchor { scroll-margin-top: 1.5rem; }
+table.pseudo tbody:has(.anchor:target) td { background: var(--band-strong); }
+table.pseudo td.d1 { padding-left: 2rem; }
+table.pseudo td.d2 { padding-left: 3.5rem; }
+table.pseudo td.d3 { padding-left: 5rem; }
+
+/* The legend of the pseudo-code: one item for each kind of project.py */
+p.pseudo-legend {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  margin: 1.2rem 0 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.1rem;
+}
+p.pseudo-legend span::before { content: "■"; margin-right: 0.35em; }
+p.pseudo-legend + .pseudo-wrap { margin-top: 0; }
+
+/* Figures */
+figure { margin: 1.8rem 0; }
+.fig-scroll { overflow-x: auto; }
+figure svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+figcaption {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 0.6rem;
+}
+
+/* SVG diagrams. build.py adds the classes of each color token. */
+svg.dg { font-family: var(--sans); font-size: 13px; }
+svg.dg text { fill: var(--fg); }
+svg.dg .small { font-size: 11px; }
+svg.dg .bold { font-weight: 650; }
+svg.dg .muted, svg.dg tspan.muted { fill: var(--muted); }
+svg.dg .band { fill: var(--band); }
+svg.dg .band2 { fill: var(--band-strong); }
+svg.dg .grid { stroke: var(--rule); stroke-width: 1; }
+svg.dg .lane { stroke: var(--rule-strong); stroke-width: 1.5; }
+svg.dg .msgline { fill: none; stroke-width: 1.4; }
+svg.dg .dash { stroke-dasharray: 6 4; }
+svg.dg text.t-math-word, svg.dg tspan.t-math-word { fill: var(--math-word); font-style: italic; }
+svg.dg .f-none { fill: none; }
+svg.dg .badge { fill: var(--bg); font-size: 10.5px; font-weight: 700; }
+svg.dg .box { fill: var(--bg); stroke-width: 1.5; }
+svg.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Appendix tables, and the table of the differences from the paper */
+.table-wrap { overflow-x: auto; }
+table.appx {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+  margin: 1rem 0;
+}
+table.appx th, table.appx td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+table.appx th {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+table.appx .src-ref { font-size: 0.75em; }
+table.appx td.grp { font-family: var(--sans); font-size: 0.85rem; }
+table.diff td:first-child { font-family: var(--sans); font-size: 0.85rem; }
+table.diff { table-layout: fixed; }
+table.diff th:nth-child(1) { width: 17%; }
+table.diff th:nth-child(2) { width: 29%; }
+table.diff th:nth-child(3) { width: 36%; }
+table.diff .m { white-space: normal; }
+
+footer {
+  max-width: 47rem;
+  margin: 0 auto;
+  padding: 1.5rem 16px 3rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  body { font-size: 17px; }
+  /* A long file name can be wider than a list item on a phone. */
+  .src-ref { white-space: normal; overflow-wrap: anywhere; }
+  h1 { font-size: 1.6rem; }
+}
+
+@media print {
+  header.top, nav.toc { display: none; }
+  a.src::after { content: ""; }
+  aside.blk, div.stmt, figure, div.step { break-inside: avoid; }
+  details.step > summary::before { content: ""; }
+  aside.repair { break-inside: auto; }
+  h2, h3 { break-after: avoid; }
+  main, footer { max-width: none; padding-right: 12rem; }
+  .tip-text, .tip-box:checked ~ .tip-text { display: inline; right: 0; width: 10.5rem; font-size: 7.5pt; color: #333; }
+}
+.k-fg { color: var(--fg); }
+svg.dg .s-fg { stroke: var(--fg); }
+svg.dg .f-fg, svg.dg text.t-fg, svg.dg tspan.t-fg { fill: var(--fg); }
+svg.dg .tint-fg { fill: var(--fg); fill-opacity: 0.10; }
+svg.dg .qfill-fg { fill: var(--fg); fill-opacity: 0.08; stroke: var(--fg); stroke-width: 1.4; }
+.k-time { color: var(--time); }
+svg.dg .s-time { stroke: var(--time); }
+svg.dg .f-time, svg.dg text.t-time, svg.dg tspan.t-time { fill: var(--time); }
+svg.dg .tint-time { fill: var(--time); fill-opacity: 0.10; }
+svg.dg .qfill-time { fill: var(--time); fill-opacity: 0.08; stroke: var(--time); stroke-width: 1.4; }
+.k-goal { color: var(--goal); }
+svg.dg .s-goal { stroke: var(--goal); }
+svg.dg .f-goal, svg.dg text.t-goal, svg.dg tspan.t-goal { fill: var(--goal); }
+svg.dg .tint-goal { fill: var(--goal); fill-opacity: 0.10; }
+svg.dg .qfill-goal { fill: var(--goal); fill-opacity: 0.08; stroke: var(--goal); stroke-width: 1.4; }
+.k-prop { color: var(--prop); }
+svg.dg .s-prop { stroke: var(--prop); }
+svg.dg .f-prop, svg.dg text.t-prop, svg.dg tspan.t-prop { fill: var(--prop); }
+svg.dg .tint-prop { fill: var(--prop); fill-opacity: 0.10; }
+svg.dg .qfill-prop { fill: var(--prop); fill-opacity: 0.08; stroke: var(--prop); stroke-width: 1.4; }
+.k-pc { color: var(--pc); }
+svg.dg .s-pc { stroke: var(--pc); }
+svg.dg .f-pc, svg.dg text.t-pc, svg.dg tspan.t-pc { fill: var(--pc); }
+svg.dg .tint-pc { fill: var(--pc); fill-opacity: 0.10; }
+svg.dg .qfill-pc { fill: var(--pc); fill-opacity: 0.08; stroke: var(--pc); stroke-width: 1.4; }
+.k-state { color: var(--state); }
+svg.dg .s-state { stroke: var(--state); }
+svg.dg .f-state, svg.dg text.t-state, svg.dg tspan.t-state { fill: var(--state); }
+svg.dg .tint-state { fill: var(--state); fill-opacity: 0.10; }
+svg.dg .qfill-state { fill: var(--state); fill-opacity: 0.08; stroke: var(--state); stroke-width: 1.4; }
+.k-valid { color: var(--valid); }
+svg.dg .s-valid { stroke: var(--valid); }
+svg.dg .f-valid, svg.dg text.t-valid, svg.dg tspan.t-valid { fill: var(--valid); }
+svg.dg .tint-valid { fill: var(--valid); fill-opacity: 0.10; }
+svg.dg .qfill-valid { fill: var(--valid); fill-opacity: 0.08; stroke: var(--valid); stroke-width: 1.4; }
+.k-model { color: var(--model); }
+svg.dg .s-model { stroke: var(--model); }
+svg.dg .f-model, svg.dg text.t-model, svg.dg tspan.t-model { fill: var(--model); }
+svg.dg .tint-model { fill: var(--model); fill-opacity: 0.10; }
+svg.dg .qfill-model { fill: var(--model); fill-opacity: 0.08; stroke: var(--model); stroke-width: 1.4; }
+.k-correct { color: var(--correct); }
+svg.dg .s-correct { stroke: var(--correct); }
+svg.dg .f-correct, svg.dg text.t-correct, svg.dg tspan.t-correct { fill: var(--correct); }
+svg.dg .tint-correct { fill: var(--correct); fill-opacity: 0.10; }
+svg.dg .qfill-correct { fill: var(--correct); fill-opacity: 0.08; stroke: var(--correct); stroke-width: 1.4; }
+.k-faulty { color: var(--faulty); }
+svg.dg .s-faulty { stroke: var(--faulty); }
+svg.dg .f-faulty, svg.dg text.t-faulty, svg.dg tspan.t-faulty { fill: var(--faulty); }
+svg.dg .tint-faulty { fill: var(--faulty); fill-opacity: 0.10; }
+svg.dg .qfill-faulty { fill: var(--faulty); fill-opacity: 0.08; stroke: var(--faulty); stroke-width: 1.4; }
+</style>
+</head>
+<body>
+<svg class="dg defs" aria-hidden="true" focusable="false"><defs><marker id="ah-fg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fg"/></marker><marker id="ah-time" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-time"/></marker><marker id="ah-goal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-goal"/></marker><marker id="ah-prop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-prop"/></marker><marker id="ah-pc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-pc"/></marker><marker id="ah-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-state"/></marker><marker id="ah-valid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-valid"/></marker><marker id="ah-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-model"/></marker><marker id="ah-correct" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-correct"/></marker><marker id="ah-faulty" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-faulty"/></marker></defs></svg>
+<header class="top"><span class="site">Fast Tendermint proofs in TLA+</span><nav aria-label="Documents"><span class="here">Protocol and model</span> · <a href="agreement-proof.html">Agreement proof</a> · <a href="termination-proof.html">Termination proof</a></nav></header>
+<main>
+<h1>Protocol and model</h1>
+<p class="lead">This document describes Fast Tendermint consensus for one height and the models that the machine-checked proofs use. Two more documents explain the proof of agreement and the proof of termination.</p>
+
+<nav class="toc" aria-label="Contents"><h2>Contents</h2><ul><li><a href="#what">What the documents prove</a></li><li><a href="#notation">Notation</a><ul><li><a href="#executions">Executions and temporal operators</a></li></ul></li><li><a href="#protocol">The protocol for one height</a><ul><li><a href="#pseudocode">Pseudo-code</a></li><li><a href="#valid">The valid pair</a></li></ul></li><li><a href="#model">The system model</a><ul><li><a href="#faults">Processes and faults</a></li><li><a href="#delivery">Messages and delivery</a></li><li><a href="#time">The clock, timers, and maximal progress</a></li><li><a href="#fairness">Fairness</a></li><li><a href="#proposers">Proposers and timeouts</a></li><li><a href="#models">The untimed and the asynchronous models</a></li></ul></li><li><a href="#theorems">The three theorems</a><ul><li><a href="#agreement">Agreement</a></li><li><a href="#validity">Validity</a></li><li><a href="#termination">Termination</a></li></ul></li><li><a href="#checked">What the machine checked, and what the proof assumes</a></li><li><a href="#appendix">Appendix: names in the TLA+ files</a></li></ul></nav>
+
+<h2 id="what">What the documents prove</h2>
+
+<p>Fast Tendermint is a consensus protocol for a fixed set of <span class="m"><var>n</var></span> processes. At most <span class="m"><var>f</var></span> processes are faulty, with <span class="m"><var>n</var> &gt; 5<var>f</var></span>, and a faulty process can act arbitrarily. A round has two steps, not three as in Tendermint, so in a good round a decision can come two message delays after the proposal. These documents explain the machine-checked TLA+ proofs of three properties of Fast Tendermint, in math and not in TLA+ code. The TLA+ proof system TLAPS checked each step of these proofs.</p>
+
+<ul>
+<li><b>Agreement.</b> No two correct processes decide different values. The proof is in <a class="sr" href="agreement-proof.html">the agreement document</a>.</li>
+<li><b>Validity.</b> In the untimed model, each value that a correct process decides is valid for the application. The proof is in <a class="sr" href="agreement-proof.html">the agreement document</a>.</li>
+<li><b>Termination.</b> Assume that each correct process is the proposer of an infinite number of rounds, and that the propose timeout grows faster than the precommit timeout. Then in each fair execution of the timed model, each correct process eventually decides. The proof is in <a class="sr" href="termination-proof.html">the termination document</a>.</li>
+</ul>
+
+<p>The proofs cover one height, that is, one instance of consensus that decides one value. The timed model has partial synchrony. Before an unknown time GST, a message can wait for an unknown time. A message that is sent after GST arrives within a bound <span class="m">Δ</span>. The processes do not use <span class="m">Δ</span>. A message that is sent before GST arrives at most <span class="m">Δ</span> after GST.</p>
+
+<p>The proofs use three models of the protocol. The untimed model has no clock, and each rule reads all the messages that were sent. The asynchronous model adds the state of each precommit timer. Two of its rules read a set of precommits that stands for the received precommits. The timed model adds a clock, timers, received messages, and partial synchrony. Agreement is proved for the untimed model and for the asynchronous model. The timed model <dfn id="def-refines">refines</dfn> the asynchronous model: each execution of the timed model, without the variables that the asynchronous model does not have, is an execution of the asynchronous model <span class="src-ref">[<a class="src-row" href="#src-1" title="RefinementThm, FastTendermintPartialSyncRefinement.tla:207">tla:1</a>]</span>. Thus agreement is also true in the timed model. Termination is proved for the timed model. <a href="#models">The untimed and the asynchronous models</a> gives the differences between the three models.</p>
+
+<h2 id="notation">Notation</h2>
+
+<ul class="defs colored">
+<li><span class="m">Π</span> is the finite set of processes <span class="src-ref">[<a class="src-row" href="#src-2" title="ProcessesFinite, FastTendermint.tla:89">tla:2</a>]</span>, and <span class="m"><var>n</var></span> is the number of processes <span class="src-ref">[<a class="src-row" href="#src-3" title="n, FastTendermint.tla:80">tla:3</a>]</span>. <span class="m">CP</span> and <span class="m">FP</span> are the correct and the faulty processes <span class="src-ref">[<a class="src-row" href="#src-4" title="Correct, FastTendermint.tla:77">tla:4</a>]</span>. They divide <span class="m">Π</span>, and <span class="m">|FP| ≤ <var>f</var></span> <span class="src-ref">[<a class="src-row" href="#src-5" title="FaultBound, FastTendermint.tla:94">tla:5</a>]</span>. The model has <span class="m"><var>n</var> &gt; 5<var>f</var></span> <span class="src-ref">[<a class="src-row" href="#src-6" title="Resilience, FastTendermint.tla:97">tla:6</a>]</span>. The rules of a correct process do not use the set <span class="m">FP</span>.</li>
+<li><span class="m"><var>p</var></span>, <span class="m"><var>q</var></span>, <span class="m"><var>c</var></span>, and <span class="m"><var>d</var></span> are processes. <span class="m"><var>v</var></span>, <span class="m"><var>u</var></span>, and <span class="m"><var>w</var></span> are values. <span class="m"><var>r</var></span>, <span class="m"><var>s</var></span>, and <span class="m"><var>b</var></span> are rounds, which are natural numbers. <span class="m"><var>t</var></span> and <span class="m"><var>e</var></span> are times.</li>
+<li><span class="m"><var>V</var></span> is the set of non-nil values, so <span class="m">nil ∉ <var>V</var></span> <span class="src-ref">[<a class="src-row" href="#src-7" title="NilNotAValue, FastTendermint.tla:105">tla:7</a>]</span>. <span class="m">validate(<var>v</var>)</span> is the validity predicate of the application. At least one value is valid <span class="src-ref">[<a class="src-row" href="#src-8" title="ValidNonEmpty, FastTendermint.tla:101">tla:8</a>]</span>.</li>
+<li><span class="m">proposer(<var>r</var>)</span> is the proposer of round <span class="m"><var>r</var></span> <span class="src-ref">[<a class="src-row" href="#src-9" title="ProposerType, FastTendermint.tla:110">tla:9</a>]</span>. It can be faulty.</li>
+<li><span class="m">⟨<span class="k-prop"><span class="msg">PROPOSAL</span></span>, <var>r</var>, <var>v</var>, <var>vr</var>⟩</span> is a proposal of the non-nil value <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>, with the valid round <span class="m"><var>vr</var></span> <span class="src-ref">[<a class="src-row" href="#src-10" title="Proposal, FastTendermint.tla:132">tla:10</a>]</span>, defined below. If the proposal has no valid round, then <span class="m"><var>vr</var> = −1</span>.</li>
+<li><span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>x</var>⟩</span> is a precommit in round <span class="m"><var>r</var></span>, with <span class="m"><var>x</var> ∈ <var>V</var> ∪ {nil}</span> <span class="src-ref">[<a class="src-row" href="#src-11" title="Precommit, FastTendermint.tla:136">tla:11</a>]</span>. Each message also has a sender.</li>
+<li>For a set <span class="m"><var>S</var></span> of messages, <span class="m"><var>senders</var><sub><var>S</var></sub>(<var>r</var>, <var>x</var>)</span> is the set of the senders of <span class="m">⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>x</var>⟩</span> in <span class="m"><var>S</var></span> <span class="src-ref">[<a class="src-row" href="#src-12" title="SendersAmong, FastTendermintAsync.tla:58">tla:12</a>]</span>. <span class="m"><var>senders</var><sub><var>S</var></sub>(<var>r</var>, ∗)</span> is the set of the senders of a precommit of round <span class="m"><var>r</var></span> with any payload <span class="src-ref">[<a class="src-row" href="#src-13" title="AnySendersAmong, FastTendermintAsync.tla:63">tla:13</a>]</span>. "<span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>" means <span class="m">|<var>senders</var><sub><var>S</var></sub>(<var>r</var>, <var>v</var>)| ≥ 2<var>f</var> + 1</span> <span class="src-ref">[<a class="src-row" href="#src-14" title="SmallAmong, FastTendermintAsync.tla:67">tla:14</a>]</span>. "<span class="m"><var>n</var> − <var>f</var></span> precommits" has the same meaning with <span class="m"><var>n</var> − <var>f</var></span> <span class="src-ref">[<a class="src-row" href="#src-15" title="LargeAmong, FastTendermintAsync.tla:68">tla:15</a>]</span>. A claim applies these counts to all the messages that were sent <span class="src-ref">[<a class="src-row" href="#src-16" title="SmallQuorum, FastTendermint.tla:211">tla:16</a>]</span>. A rule of the timed model applies them to the messages that its process received.</li>
+<li><span class="m"><span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> and <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span></span> are the round and the step of process <span class="m"><var>p</var></span>. The steps are <span class="m"><span class="math-word">propose</span></span> and <span class="m"><span class="math-word">precommit</span></span> <span class="src-ref">[<a class="src-row" href="#src-17" title="Steps, FastTendermint.tla:171">tla:17</a>]</span>.</li>
+<li><span class="m"><span class="k-valid"><var>valid</var><sub><var>p</var></sub></span></span> is the valid pair of <span class="m"><var>p</var></span>, with a round <span class="m"><span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round</span> and a value <span class="m"><span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.value</span> <span class="src-ref">[<a class="src-row" href="#src-18" title="ValidType, FastTendermint.tla:177">tla:18</a>]</span>. <span class="m"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span></span> is the decision of <span class="m"><var>p</var></span>. At the start, <span class="m"><span class="k-valid"><var>valid</var><sub><var>p</var></sub></span> = (−1, nil)</span> and <span class="m"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = nil</span> <span class="src-ref">[<a class="src-row" href="#src-19" title="Init, FastTendermint.tla:226">tla:19</a>]</span>.</li>
+<li><span class="m"><span class="k-model"><var>now</var></span></span> is the global clock <span class="src-ref">[<a class="src-row" href="#src-20" title="now, FastTendermintPartialSync.tla:96">tla:20</a>]</span>. GST is the global stabilization time <span class="src-ref">[<a class="src-row" href="#src-21" title="GST, FastTendermintPartialSync.tla:36">tla:21</a>]</span>. <span class="m">Δ</span> is the bound on message delays after GST <span class="src-ref">[<a class="src-row" href="#src-22" title="Delta, FastTendermintPartialSync.tla:35">tla:22</a>]</span>.</li>
+<li><span class="m"><span class="k-time">timeoutPropose</span>(<var>r</var>)</span> and <span class="m"><span class="k-time">timeoutPrecommit</span>(<var>r</var>)</span> are the timeouts of round <span class="m"><var>r</var></span> <span class="src-ref">[<a class="src-row" href="#src-23" title="TimeoutPropose, FastTendermintPartialSync.tla:68">tla:23</a>]</span>. They are <span class="m"><var>T</var><sub><span class="math-word">propose</span></sub> + <var>r</var> · <var>T</var><sub>Δpropose</sub></span> and <span class="m"><var>T</var><sub><span class="math-word">precommit</span></sub> + <var>r</var> · <var>T</var><sub>Δprecommit</sub></span> <span class="src-ref">[<a class="src-row" href="#src-24" title="TimeoutPrecommit, FastTendermintPartialSync.tla:71">tla:24</a>]</span>. The four constants are positive.</li>
+</ul>
+
+<p class="spec">The TLA+ files write <code>nil</code> for nil, and <code>-1</code> for the valid round −1. An unset propose timer or wait timer, and a round that a process did not enter, have the value <code>OFF</code>, which is −1. A precommit timer has the state <code>"off"</code>, <code>"on"</code>, or <code>"done"</code>. The TLA+ files write <code>T0Propose</code> and <code>TDeltaPropose</code> for <span class="m"><var>T</var><sub><span class="math-word">propose</span></sub></span> and <span class="m"><var>T</var><sub>Δpropose</sub></span>.</p>
+
+<h3 id="executions">Executions and temporal operators</h3>
+
+<p>An <dfn id="def-execution">execution</dfn> is an infinite sequence of states <span class="m"><var>σ</var><sub>0</sub>, <var>σ</var><sub>1</sub>, <var>σ</var><sub>2</sub>, …</span> The first state is an initial state. Each next state comes from one step of the model, or it is equal to the state before. In the timed model, a step is one of four kinds: a step of a correct process or of a faulty process, a delivery, or a tick of the clock <span class="src-ref">[<a class="src-row" href="#src-25" title="TNext, FastTendermintPartialSync.tla:516">tla:25</a>]</span>.</p>
+
+<p>Let <span class="m"><var>φ</var></span> and <span class="m"><var>ψ</var></span> be properties of states:</p>
+<ul>
+<li><span class="m"><span class="op">□</span> <var>φ</var></span>, read "always <span class="m"><var>φ</var></span>", is true at a state if <span class="m"><var>φ</var></span> is true at that state and at each later state.</li>
+<li><span class="m"><span class="op">◇</span> <var>φ</var></span>, read "eventually <span class="m"><var>φ</var></span>", is true at a state if <span class="m"><var>φ</var></span> is true at that state or at a later state.</li>
+<li><span class="m"><var>φ</var> <span class="op">↝</span> <var>ψ</var></span>, read "<span class="m"><var>φ</var></span> leads to <span class="m"><var>ψ</var></span>", means <span class="m"><span class="op">□</span> (<var>φ</var> ⇒ <span class="op">◇</span> <var>ψ</var>)</span>. If <span class="m"><var>φ</var></span> is true at a state, then <span class="m"><var>ψ</var></span> is true at that state or at a later state.</li>
+</ul>
+<p>An execution satisfies a formula if the formula is true at the first state of the execution. Each liveness claim in these documents has a formula with these symbols. Just below the formula, the same claim is in words. A claim with a time bound has explicit times.</p>
+
+<p class="spec">In TLA+, an execution is a behavior, and the symbols <span class="m"><span class="op">□</span></span>, <span class="m"><span class="op">◇</span></span>, and <span class="m"><span class="op">↝</span></span> are operators of the language. A model is a formula that gives the initial states and the steps <span class="src-ref">[<a class="src-row" href="#src-26" title="TSpec, FastTendermintPartialSync.tla:538">tla:26</a>]</span>. The formula of the timed model also gives the fairness conditions. A TLA+ theorem <span class="m"><var>M</var> ⇒ <span class="op">□</span> <var>φ</var></span> says that each execution of the model <span class="m"><var>M</var></span> satisfies <span class="m"><span class="op">□</span> <var>φ</var></span>.</p>
+
+<h2 id="protocol">The protocol for one height</h2>
+
+<p>Fast Tendermint decides one value in a sequence of rounds 0, 1, 2, and so on. Each round <span class="m"><var>r</var></span> has one proposer, <span class="m">proposer(<var>r</var>)</span>. The paper divides a round into two steps, <span class="m"><span class="math-word">propose</span></span> and <span class="m"><span class="math-word">precommit</span></span>, and <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span></span> records the step of <span class="m"><var>p</var></span>:</p>
+<ol>
+<li>The proposer of the round sends a proposal for a value.</li>
+<li>Each correct process then sends at most one precommit, for the proposed value or for <span class="m">nil</span>, and moves to the <span class="m"><span class="math-word">precommit</span></span> step.</li>
+</ol>
+<p>This is the usual case. A faulty proposer can send no proposal or two proposals. A correct process can also leave a round before it precommits.</p>
+<p>In the model, a step is one use of a transition rule, as <a href="#pseudocode">Pseudo-code</a> says. Thus "the <span class="m"><span class="math-word">propose</span></span> step" names a value of <span class="m"><span class="k-state"><var>step</var><sub><var>p</var></sub></span></span>, and "a step" alone names one use of a rule.</p>
+<p>A process decides a non-nil value <span class="m"><var>v</var></span> when it has two things. One is a proposal of <span class="m"><var>v</var></span> with the valid round −1, from the proposer of the round of the proposal. The other is <span class="m"><var>n</var> − <var>f</var></span> precommits for <span class="m"><var>v</var></span> in some round. If a round does not decide, a timeout moves the processes to the next round.</p>
+
+<figure id="fig-good_round"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 352" width="720" height="352" role="img" aria-label="One round in the good case, with six processes and one faulty process. The proposer p1 proposes v. The five correct processes precommit v and decide v."><rect x="100" y="22" width="200" height="252" class="band"/><text x="108" y="38" class="small bold t-math-word">propose</text><text x="308" y="38" class="small bold t-math-word">precommit</text><line x1="94" y1="62" x2="704" y2="62" class="lane"/><text x="84" y="66" text-anchor="end" class="t-correct bold">p₁</text><line x1="94" y1="100" x2="704" y2="100" class="lane"/><text x="84" y="104" text-anchor="end" class="t-correct bold">p₂</text><line x1="94" y1="138" x2="704" y2="138" class="lane"/><text x="84" y="142" text-anchor="end" class="t-correct bold">p₃</text><line x1="94" y1="176" x2="704" y2="176" class="lane"/><text x="84" y="180" text-anchor="end" class="t-correct bold">p₄</text><line x1="94" y1="214" x2="704" y2="214" class="lane"/><text x="84" y="218" text-anchor="end" class="t-correct bold">p₅</text><line x1="94" y1="252" x2="704" y2="252" class="lane s-faulty dash"/><text x="84" y="256" text-anchor="end" class="t-faulty bold">p₆</text><text x="84" y="80" text-anchor="end" class="small muted">proposer</text><text x="84" y="270" text-anchor="end" class="small t-faulty">faulty</text><line x1="114" y1="62" x2="290" y2="100" class="msgline s-prop" marker-end="url(#ah-prop)"/><line x1="114" y1="62" x2="290" y2="138" class="msgline s-prop" marker-end="url(#ah-prop)"/><line x1="114" y1="62" x2="290" y2="176" class="msgline s-prop" marker-end="url(#ah-prop)"/><line x1="114" y1="62" x2="290" y2="214" class="msgline s-prop" marker-end="url(#ah-prop)"/><line x1="114" y1="62" x2="290" y2="252" class="msgline s-prop" marker-end="url(#ah-prop)"/><circle cx="114" cy="62" r="3.5" class="f-prop"/><line x1="316" y1="62" x2="510" y2="100" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="62" x2="510" y2="138" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="62" x2="510" y2="176" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="62" x2="510" y2="214" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="62" x2="510" y2="252" class="msgline s-pc" marker-end="url(#ah-pc)"/><circle cx="316" cy="62" r="3" class="f-pc"/><line x1="316" y1="100" x2="510" y2="62" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="100" x2="510" y2="138" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="100" x2="510" y2="176" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="100" x2="510" y2="214" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="100" x2="510" y2="252" class="msgline s-pc" marker-end="url(#ah-pc)"/><circle cx="316" cy="100" r="3" class="f-pc"/><line x1="316" y1="138" x2="510" y2="62" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="138" x2="510" y2="100" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="138" x2="510" y2="176" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="138" x2="510" y2="214" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="138" x2="510" y2="252" class="msgline s-pc" marker-end="url(#ah-pc)"/><circle cx="316" cy="138" r="3" class="f-pc"/><line x1="316" y1="176" x2="510" y2="62" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="176" x2="510" y2="100" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="176" x2="510" y2="138" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="176" x2="510" y2="214" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="176" x2="510" y2="252" class="msgline s-pc" marker-end="url(#ah-pc)"/><circle cx="316" cy="176" r="3" class="f-pc"/><line x1="316" y1="214" x2="510" y2="62" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="214" x2="510" y2="100" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="214" x2="510" y2="138" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="214" x2="510" y2="176" class="msgline s-pc" marker-end="url(#ah-pc)"/><line x1="316" y1="214" x2="510" y2="252" class="msgline s-pc" marker-end="url(#ah-pc)"/><circle cx="316" cy="214" r="3" class="f-pc"/><polygon points="534,55.5 540.5,62 534,68.5 527.5,62" class="f-state"/><polygon points="534,93.5 540.5,100 534,106.5 527.5,100" class="f-state"/><polygon points="534,131.5 540.5,138 534,144.5 527.5,138" class="f-state"/><polygon points="534,169.5 540.5,176 534,182.5 527.5,176" class="f-state"/><polygon points="534,207.5 540.5,214 534,220.5 527.5,214" class="f-state"/><text x="534" y="236" text-anchor="middle" class="small t-state">decide v</text><text x="200" y="292" text-anchor="middle" class="small"><tspan>⟨</tspan><tspan class="t-prop">PROPOSAL</tspan><tspan>, 0, v, −1⟩</tspan></text><text x="410" y="292" text-anchor="middle" class="small"><tspan>⟨</tspan><tspan class="t-pc">PRECOMMIT</tspan><tspan>, 0, v⟩</tspan></text><line x1="20" y1="314" x2="42" y2="314" class="msgline s-prop" marker-end="url(#ah-prop)"/><text x="48" y="318" class="small">proposal</text><line x1="109" y1="314" x2="131" y2="314" class="msgline s-pc" marker-end="url(#ah-pc)"/><text x="137" y="318" class="small">precommit</text><polygon points="215,308 221,314 215,320 209,314" class="f-state"/><text x="232" y="318" class="small">decision</text><circle cx="304" cy="314" r="5" class="f-correct"/><text x="321" y="318" class="small">correct process</text><circle cx="437" cy="314" r="5" class="f-faulty"/><text x="454" y="318" class="small">faulty process</text></svg></div><figcaption><b>Figure 1.</b> This figure shows one round in the good case, with six processes and <span class="m"><var>f</var> = 1</span>. The faulty process <span class="m"><var>p</var><sub>6</sub></span> sends nothing. The proposer <span class="m"><var>p</var><sub>1</sub></span> proposes <span class="m"><var>v</var></span>, and each correct process precommits <span class="m"><var>v</var></span>. Each correct process then receives <span class="m">5 = <var>n</var> − <var>f</var></span> precommits for <span class="m"><var>v</var></span> and decides <span class="m"><var>v</var></span>.</figcaption></figure>
+
+<h3 id="pseudocode">Pseudo-code</h3>
+
+<p>This pseudo-code gives the <dfn id="def-transition-rules">transition rules</dfn>, or <em>rules</em> for short, of a correct process <span class="m"><var>p</var></span> in the timed model. A transition rule has a condition and an effect, and each step of the process applies one rule. A rule that starts with <b>upon</b> can run when its condition is true. A condition on messages uses the messages that <span class="m"><var>p</var></span> received, and it counts their distinct senders. The sections about <a href="#delivery">delivery</a> and about <a href="#time">the clock</a> define the received messages and the timers.</p>
+
+<div class="paper"><p>The left column gives the lines of Algorithm 1 in version 2 of the paper by Vander Vos and Cason, <a href="https://arxiv.org/abs/2608.13434v2">Fast Tendermint: Speeding Up a Foundational Consensus Protocol</a>. The note "Differences from the paper" after the table of rules gives the differences from the paper.</p></div>
+
+<p class="pseudo-legend"><span class="k-prop">proposal</span><span class="k-pc">precommit</span><span class="k-state">round, step, decision</span><span class="k-valid">valid pair</span><span class="k-time">timeout</span></p><div class="pseudo-wrap"><table class="pseudo"><thead><tr><th>Lines</th><th>Rule</th></tr></thead><tbody><tr><td class="pl"><span class="anchor" id="L1"></span><span class="anchor" id="L2"></span><span class="anchor" id="L3"></span><span class="anchor" id="L4"></span><span class="anchor" id="L17"></span>1–4, 17</td><td class="pc d0"><b>Initialization</b>:</td></tr><tr><td class="pl"></td><td class="pc d1"><span class="k-state"><var>round</var><sub><var>p</var></sub></span> ← 0,  <span class="k-state"><var>step</var><sub><var>p</var></sub></span> ← <span class="math-word">propose</span>,  <span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ← nil,  <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span> ← (−1, nil)</td></tr><tr><td class="pl"></td><td class="pc d1"><b>if</b> proposer(0) ≠ <var>p</var> <b>then</b> <b>schedule</b> <span class="k-time">OnTimeoutPropose</span>(0) <b>after</b> <span class="k-time">timeoutPropose</span>(0)</td></tr><tr class="gap"><td></td><td></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L5"></span><span class="anchor" id="L6"></span><span class="anchor" id="L7"></span><span class="anchor" id="L8"></span><span class="anchor" id="L9"></span><span class="anchor" id="L10"></span><span class="anchor" id="L16"></span><span class="anchor" id="L17b"></span>5–10, 16–17</td><td class="pc d0"><b>function</b> StartRound(<var>r</var>):</td></tr><tr><td class="pl"></td><td class="pc d1"><span class="k-state"><var>round</var><sub><var>p</var></sub></span> ← <var>r</var>,  <span class="k-state"><var>step</var><sub><var>p</var></sub></span> ← <span class="math-word">propose</span></td></tr><tr><td class="pl"></td><td class="pc d1"><b>if</b> proposer(<var>r</var>) = <var>p</var> <b>then</b> start the wait timer <span class="k-time">timeoutPrecommit</span>(<var>r</var>)</td></tr><tr><td class="pl"></td><td class="pc d1"><b>else</b> <b>schedule</b> <span class="k-time">OnTimeoutPropose</span>(<var>r</var>) <b>after</b> <span class="k-time">timeoutPropose</span>(<var>r</var>)</td></tr><tr class="gap"><td></td><td></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L8b"></span><span class="anchor" id="L11"></span><span class="anchor" id="L12"></span><span class="anchor" id="L13"></span><span class="anchor" id="L14"></span><span class="anchor" id="L15"></span>8, 11–15</td><td class="pc d0"><b>upon</b> proposer(<span class="k-state"><var>round</var><sub><var>p</var></sub></span>) = <var>p</var>, once in each round,</td></tr><tr><td class="pl"></td><td class="pc d3"><b>while</b> <span class="k-state"><var>round</var><sub><var>p</var></sub></span> = 0 ∨ <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span> − 1 ∨ the wait timer expired:</td></tr><tr><td class="pl"></td><td class="pc d1"><b>if</b> <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.value = nil <b>then</b> <var>v</var> ← some value <b>with</b> validate(<var>v</var>)</td></tr><tr><td class="pl"></td><td class="pc d1"><b>else</b> <var>v</var> ← <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.value</td></tr><tr><td class="pl"></td><td class="pc d1"><b>broadcast</b> ⟨<span class="k-prop"><span class="msg">PROPOSAL</span></span>, <span class="k-state"><var>round</var><sub><var>p</var></sub></span>, <var>v</var>, <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round⟩</td></tr><tr class="gap"><td></td><td></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L39"></span><span class="anchor" id="L40"></span><span class="anchor" id="L41"></span>39–41</td><td class="pc d0"><b>upon</b> 2<var>f</var> + 1 ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩ <b>with</b> <span class="k-state"><var>round</var><sub><var>p</var></sub></span> &gt; <var>r</var> &gt; <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round</td></tr><tr><td class="pl"></td><td class="pc d3"><b>while</b> proposer(<span class="k-state"><var>round</var><sub><var>p</var></sub></span>) = <var>p</var> ∧ <span class="k-state"><var>round</var><sub><var>p</var></sub></span> &gt; 0 ∧ no proposal yet</td></tr><tr><td class="pl"></td><td class="pc d3">∧ <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round &lt; <span class="k-state"><var>round</var><sub><var>p</var></sub></span> − 1 ∧ the wait timer runs:</td></tr><tr><td class="pl"></td><td class="pc d1"><span class="k-valid"><var>valid</var><sub><var>p</var></sub></span> ← (<var>r</var>, <var>v</var>)</td></tr><tr class="gap"><td></td><td></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L18"></span><span class="anchor" id="L19"></span><span class="anchor" id="L20"></span><span class="anchor" id="L21"></span><span class="anchor" id="L22"></span><span class="anchor" id="L23"></span>18–23</td><td class="pc d0"><b>upon</b> ⟨<span class="k-prop"><span class="msg">PROPOSAL</span></span>, <span class="k-state"><var>round</var><sub><var>p</var></sub></span>, <var>v</var>, −1⟩ from proposer(<span class="k-state"><var>round</var><sub><var>p</var></sub></span>) <b>while</b> <span class="k-state"><var>step</var><sub><var>p</var></sub></span> = <span class="math-word">propose</span>:</td></tr><tr><td class="pl"></td><td class="pc d1"><b>if</b> validate(<var>v</var>) ∧ (<span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round = −1 ∨ <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.value = <var>v</var>) <b>then</b></td></tr><tr><td class="pl"></td><td class="pc d2"><b>broadcast</b> ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <span class="k-state"><var>round</var><sub><var>p</var></sub></span>, <var>v</var>⟩</td></tr><tr><td class="pl"></td><td class="pc d1"><b>else</b></td></tr><tr><td class="pl"></td><td class="pc d2"><b>broadcast</b> ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <span class="k-state"><var>round</var><sub><var>p</var></sub></span>, nil⟩</td></tr><tr><td class="pl"></td><td class="pc d1"><span class="k-state"><var>step</var><sub><var>p</var></sub></span> ← <span class="math-word">precommit</span></td></tr><tr class="gap"><td></td><td></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L24"></span><span class="anchor" id="L25"></span><span class="anchor" id="L26"></span><span class="anchor" id="L27"></span><span class="anchor" id="L28"></span><span class="anchor" id="L29"></span><span class="anchor" id="L30"></span><span class="anchor" id="L31"></span>24–31</td><td class="pc d0"><b>upon</b> ⟨<span class="k-prop"><span class="msg">PROPOSAL</span></span>, <span class="k-state"><var>round</var><sub><var>p</var></sub></span>, <var>v</var>, <var>vr</var>⟩ from proposer(<span class="k-state"><var>round</var><sub><var>p</var></sub></span>) and 2<var>f</var> + 1 ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>vr</var>, <var>v</var>⟩</td></tr><tr><td class="pl"></td><td class="pc d3"><b>with</b> 0 ≤ <var>vr</var> &lt; <span class="k-state"><var>round</var><sub><var>p</var></sub></span> <b>while</b> <span class="k-state"><var>step</var><sub><var>p</var></sub></span> = <span class="math-word">propose</span>:</td></tr><tr><td class="pl"></td><td class="pc d1"><b>if</b> <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round ≤ <var>vr</var> ∨ <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.value = <var>v</var> <b>then</b></td></tr><tr><td class="pl"></td><td class="pc d2"><b>if</b> <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round ≤ <var>vr</var> <b>then</b> <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span> ← (<var>vr</var>, <var>v</var>)</td></tr><tr><td class="pl"></td><td class="pc d2"><b>broadcast</b> ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <span class="k-state"><var>round</var><sub><var>p</var></sub></span>, <var>v</var>⟩</td></tr><tr><td class="pl"></td><td class="pc d1"><b>else</b></td></tr><tr><td class="pl"></td><td class="pc d2"><b>broadcast</b> ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <span class="k-state"><var>round</var><sub><var>p</var></sub></span>, nil⟩</td></tr><tr><td class="pl"></td><td class="pc d1"><span class="k-state"><var>step</var><sub><var>p</var></sub></span> ← <span class="math-word">precommit</span></td></tr><tr class="gap"><td></td><td></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L32"></span><span class="anchor" id="L33"></span>32–33</td><td class="pc d0"><b>upon</b> 2<var>f</var> + 1 ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <span class="k-state"><var>round</var><sub><var>p</var></sub></span>, <var>v</var>⟩ <b>with</b> <span class="k-state"><var>round</var><sub><var>p</var></sub></span> &gt; <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round:</td></tr><tr><td class="pl"></td><td class="pc d1"><span class="k-valid"><var>valid</var><sub><var>p</var></sub></span> ← (<span class="k-state"><var>round</var><sub><var>p</var></sub></span>, <var>v</var>)</td></tr><tr class="gap"><td></td><td></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L34"></span><span class="anchor" id="L35"></span>34–35</td><td class="pc d0"><b>upon</b> <var>n</var> − <var>f</var> ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, ∗⟩ <b>with</b> <var>r</var> ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span>, for the first time for <var>r</var>:</td></tr><tr><td class="pl"></td><td class="pc d1"><b>schedule</b> <span class="k-time">OnTimeoutPrecommit</span>(<var>r</var>) <b>after</b> <span class="k-time">timeoutPrecommit</span>(<var>r</var>)</td></tr><tr class="gap"><td></td><td></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L36"></span><span class="anchor" id="L37"></span>36–37</td><td class="pc d0"><b>upon</b> ⟨<span class="k-prop"><span class="msg">PROPOSAL</span></span>, <var>r</var>, <var>v</var>, −1⟩ from proposer(<var>r</var>) and <var>n</var> − <var>f</var> ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>′, <var>v</var>⟩:</td></tr><tr><td class="pl"></td><td class="pc d1"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ← <var>v</var></td></tr><tr class="gap"><td></td><td></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L42"></span><span class="anchor" id="L43"></span><span class="anchor" id="L44"></span><span class="anchor" id="L45"></span>42–45</td><td class="pc d0"><b>function</b> <span class="k-time">OnTimeoutPropose</span>(<var>r</var>):</td></tr><tr><td class="pl"></td><td class="pc d1"><b>if</b> <span class="k-state"><var>step</var><sub><var>p</var></sub></span> = <span class="math-word">propose</span> <b>then</b></td></tr><tr><td class="pl"></td><td class="pc d2"><b>broadcast</b> ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <span class="k-state"><var>round</var><sub><var>p</var></sub></span>, nil⟩,  <span class="k-state"><var>step</var><sub><var>p</var></sub></span> ← <span class="math-word">precommit</span></td></tr><tr class="gap"><td></td><td></td></tr></tbody><tbody><tr><td class="pl"><span class="anchor" id="L46"></span><span class="anchor" id="L47"></span><span class="anchor" id="L48"></span><span class="anchor" id="L49"></span><span class="anchor" id="L50"></span>46–50</td><td class="pc d0"><b>function</b> <span class="k-time">OnTimeoutPrecommit</span>(<var>r</var>):</td></tr><tr><td class="pl"></td><td class="pc d1"><b>if</b> <var>r</var> ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span> ∧ <span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = nil <b>then</b></td></tr><tr><td class="pl"></td><td class="pc d2"><b>if</b> 2<var>f</var> + 1 ⟨<span class="k-pc"><span class="msg">PRECOMMIT</span></span>, <var>r</var>, <var>v</var>⟩ <b>with</b> <var>r</var> &gt; <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round <b>then</b> <span class="k-valid"><var>valid</var><sub><var>p</var></sub></span> ← (<var>r</var>, <var>v</var>)</td></tr><tr><td class="pl"></td><td class="pc d2">StartRound(<var>r</var> + 1)</td></tr></tbody></table></div>
+
+
+<p>This table gives the name and the TLA+ definition of each rule, and of the other three kinds of steps.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Lines</th><th>Name</th><th>TLA+</th></tr></thead>
+<tbody>
+<tr><td><a class="pl" href="#L1">1 to 4 and 17</a></td><td>the initial state</td><td><span class="src-ref">[<a class="src-row" href="#src-27" title="TInit, FastTendermintPartialSync.tla:492">tla:27</a>]</span></td></tr>
+<tr><td><a class="pl" href="#L8">8 and 11 to 15</a></td><td>the <dfn id="def-proposal-rule">proposal rule</dfn></td><td><span class="src-ref">[<a class="src-row" href="#src-28" title="TPropose, FastTendermintPartialSync.tla:194">tla:28</a>]</span></td></tr>
+<tr><td><a class="pl" href="#L39">39 to 41</a></td><td>the <dfn id="def-wait-rule">wait rule</dfn></td><td><span class="src-ref">[<a class="src-row" href="#src-29" title="TWaitForValidStep, FastTendermintPartialSync.tla:215">tla:29</a>]</span></td></tr>
+<tr><td><a class="pl" href="#L18">18 to 23</a></td><td>the <dfn id="def-fresh-proposal-rule">fresh-proposal rule</dfn></td><td><span class="src-ref">[<a class="src-row" href="#src-30" title="TFreshProposal, FastTendermintPartialSync.tla:236">tla:30</a>]</span></td></tr>
+<tr><td><a class="pl" href="#L24">24 to 31</a></td><td>the <dfn id="def-re-proposal-rule">re-proposal rule</dfn></td><td><span class="src-ref">[<a class="src-row" href="#src-31" title="TReProposal, FastTendermintPartialSync.tla:252">tla:31</a>]</span></td></tr>
+<tr><td><a class="pl" href="#L32">32 and 33</a></td><td>the <dfn id="def-observation-rule">observation rule</dfn></td><td><span class="src-ref">[<a class="src-row" href="#src-32" title="TObservation, FastTendermintPartialSync.tla:273">tla:32</a>]</span></td></tr>
+<tr><td><a class="pl" href="#L34">34 and 35</a></td><td>the <dfn id="def-quorum-any-rule">quorum-any rule</dfn></td><td><span class="src-ref">[<a class="src-row" href="#src-33" title="TQuorumAny, FastTendermintPartialSync.tla:289">tla:33</a>]</span></td></tr>
+<tr><td><a class="pl" href="#L36">36 and 37</a></td><td>the <dfn id="def-decision-rule">decision rule</dfn></td><td><span class="src-ref">[<a class="src-row" href="#src-34" title="TDecision, FastTendermintPartialSync.tla:306">tla:34</a>]</span></td></tr>
+<tr><td><a class="pl" href="#L42">42 to 45</a></td><td>the <dfn id="def-propose-timeout-rule">propose-timeout rule</dfn></td><td><span class="src-ref">[<a class="src-row" href="#src-35" title="TOnTimeoutPropose, FastTendermintPartialSync.tla:326">tla:35</a>]</span></td></tr>
+<tr><td><a class="pl" href="#L46">46 to 50</a></td><td>the <dfn id="def-precommit-timeout-rule">precommit-timeout rule</dfn></td><td><span class="src-ref">[<a class="src-row" href="#src-36" title="TOnTimeoutPrecommit, FastTendermintPartialSync.tla:350">tla:36</a>]</span></td></tr>
+<tr><td></td><td>a step of a faulty process</td><td><span class="src-ref">[<a class="src-row" href="#src-37" title="TFaultyStep, FastTendermintPartialSync.tla:377">tla:37</a>]</span></td></tr>
+<tr><td></td><td>a delivery of messages</td><td><span class="src-ref">[<a class="src-row" href="#src-38" title="Deliver, FastTendermintPartialSync.tla:404">tla:38</a>]</span></td></tr>
+<tr><td></td><td>a tick of the clock</td><td><span class="src-ref">[<a class="src-row" href="#src-39" title="Tick, FastTendermintPartialSync.tla:477">tla:39</a>]</span></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="paper"><p>The paper names the fresh-proposal rule, the re-proposal rule, the observation rule, the quorum-any rule, and the decision rule. The other names of the table are names of these documents.</p></div>
+
+<p class="spec">Each TLA+ action of the table gives the condition and the effect of its rule. StartRound is at <span class="src-ref">[<a class="src-row" href="#src-40" title="TStartRound, FastTendermintPartialSync.tla:168">tla:40</a>]</span>, and a broadcast is at <span class="src-ref">[<a class="src-row" href="#src-41" title="TBroadcast, FastTendermintPartialSync.tla:151">tla:41</a>]</span>. A comment at each line of an action gives its line of the pseudo-code.</p>
+
+<p>The quorum-any rule <label class="tip"><input type="checkbox" class="tip-box">starts a precommit timer<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">A process starts the precommit timer of a round only one time. After the timer expires, its state is <span class="m">done</span>, so it cannot start again.</span></label> when the process received <span class="m"><var>n</var> − <var>f</var></span> precommits of a round <span class="m"><var>r</var></span>, for any payloads. When this timer expires, the precommit-timeout rule moves the process to round <span class="m"><var>r</var> + 1</span>, if <span class="m"><var>r</var> ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> and the process did not decide. This is the only way to change the round, and it can skip rounds when <span class="m"><var>r</var> &gt; <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>.</p>
+
+<div class="note"><p class="note-title">Differences from the paper</p><ul>
+<li>The model covers one height. <span class="m">proposer(<var>r</var>)</span> is a fixed function from rounds to processes. The termination theorem has a premise on this function, see <a href="#proposers">Proposers and timeouts</a>.</li>
+<li>The wait rule (<a class="pl" href="#L39">lines 39 to 41</a>) is a rule of its own, and it is not a loop inside StartRound. The other rules and timers of the proposer can run during the wait. The wait ends when the wait timer expires, or when <span class="m"><span class="k-valid"><var>valid</var><sub><var>p</var></sub></span>.round ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span> − 1</span>. A round change also ends it.</li>
+<li>The proposal rule (<a class="pl" href="#L11">lines 11 to 15</a>) is a separate rule, and <label class="tip"><input type="checkbox" class="tip-box">it runs at most once in each round<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">The rule can run only if the process did not receive its own proposal of this round. A process receives its own message at once.</span></label>. The proposer takes any valid value, in place of the function getValue of the paper.</li>
+<li>A message carries the value <span class="m"><var>v</var></span> and not an identifier <span class="m">id(<var>v</var>)</span>.</li>
+<li>Each process has one propose timer, and StartRound replaces it. Thus the propose timer always belongs to the current round, and the model has no test <span class="m"><var>r</var> = <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> (<a class="pl" href="#L43">line 43</a>). Each process has one precommit timer for each round, because the quorum-any rule can schedule the timer of each round <span class="m"><var>r</var> ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span>.</li>
+<li>The decision rule (<a class="pl" href="#L36">lines 36 and 37</a>) <label class="tip"><input type="checkbox" class="tip-box">can run again after a decision<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">A second decision for the same value does not change the state. Maximal progress counts only the rules that change the state, so this rule does not stop the clock.</span></label>. The agreement theorem compares the decisions of two processes in one state.</li><li>The paper does not call StartRound(0). The initial state of the model is the state after StartRound(0), so it also sets the propose timer of round 0 (<a class="pl" href="#L17">line 17</a>).</li>
+<li>The paper says that a message arrives before <span class="m">max(<var>t</var>, GST) + Δ</span>. The model allows the arrival at this time, because its clock has integer values.</li>
+<li>The paper gives no lower bound for <span class="m">Δ</span>. The model needs <span class="m">Δ &gt; 0</span>, see <a href="#time">the section about the clock</a>.</li>
+</ul></div>
+
+<h3 id="valid">The valid pair</h3>
+
+<p>The valid pair is the state of a process that protects agreement, and it also helps termination. Its purpose is to keep a value that a round can decide. A value <span class="m"><var>v</var></span> can be decided in round <span class="m"><var>r</var></span> only if <span class="m"><var>n</var> − <var>f</var></span> processes precommit <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span>. Then each set of <span class="m"><var>n</var> − <var>f</var></span> precommits of round <span class="m"><var>r</var></span> has <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>v</var></span>, by fact 4 of <a href="#faults">Processes and faults</a>. Thus a process that received <span class="m">2<var>f</var> + 1</span> precommits for <span class="m"><var>v</var></span> in round <span class="m"><var>r</var></span> can set <span class="m"><span class="k-valid"><var>valid</var><sub><var>p</var></sub></span> ← (<var>r</var>, <var>v</var>)</span>, if its valid round is lower than <span class="m"><var>r</var></span>. The <a class="term" href="#def-re-proposal-rule">re-proposal rule</a> also does this when the valid round is equal to <span class="m"><var>r</var></span>. Four rules do this, each with its own condition on the valid round:</p>
+<ul>
+<li>The <a class="term" href="#def-observation-rule">observation rule</a> (<a class="pl" href="#L32">lines 32 and 33</a>) does it for the current round.</li>
+<li>The <a class="term" href="#def-precommit-timeout-rule">precommit-timeout rule</a> (<a class="pl" href="#L46">lines 46 to 50</a>) does it for the round <span class="m"><var>r</var></span> of the expired timer, before the process moves to round <span class="m"><var>r</var> + 1</span>.</li>
+<li>The re-proposal rule (<a class="pl" href="#L27">line 27</a>) does it for the valid round of the proposal, which is an earlier round.</li>
+<li>The <a class="term" href="#def-wait-rule">wait rule</a> (<a class="pl" href="#L39">lines 39 to 41</a>) does it for an earlier round, while the proposer waits.</li>
+</ul>
+<p>Assume that a process has a valid round of 0 or more. It precommits a different value only on a proposal with a valid round that is at least its own (<a class="pl" href="#L25">line 25</a>). The <span class="m">2<var>f</var> + 1</span> precommits of round <span class="m"><var>vr</var></span> are then evidence that is not older than the evidence of the process. A proposer with a valid pair proposes its valid value with its valid round (<a class="pl" href="#L15">line 15</a>). In a round <span class="m"><var>r</var> &gt; 0</span>, <label class="tip"><input type="checkbox" class="tip-box">the proposer first waits<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">The wait lets the proposer learn the valid pairs of the other processes. Then its valid round is not lower than their valid rounds, so they do not precommit nil at line 25.</span></label> until its valid round is at least <span class="m"><var>r</var> − 1</span>, at most <span class="m"><span class="k-time">timeoutPrecommit</span>(<var>r</var>)</span>.</p>
+
+<div class="paper"><p>The paper describes the valid pair as a merge of two pairs of Tendermint: the locked value, which is a safety mechanism, and the valid value, which is a liveness mechanism.</p></div>
+
+<p class="spec">The README of the TLA+ files says that version 1 of Algorithm 1, without <a class="pl" href="#L48">lines 48 and 49</a>, does not satisfy agreement. In version 1, a process can leave round <span class="m"><var>r</var></span> through the <a class="term" href="#def-quorum-any-rule">quorum-any rule</a> with a valid round below <span class="m"><var>r</var></span>. The README describes a run with <span class="m"><var>n</var> = 6</span> and no faulty process, in which two correct processes decide different values. The TLC model <code>FastTendermintCe.cfg</code> runs the messages of this run on version 2, and it passes. Step 8 of the proof of claim <a href="agreement-proof.html#a4">A4</a> uses <a class="pl" href="#L48">lines 48 and 49</a>.</p>
+
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A round has no prevote step. The <span class="m">2<var>f</var> + 1</span> precommits that a valid pair needs take the place of the prevote quorum of Tendermint. Because <span class="m"><var>n</var> &gt; 5<var>f</var></span>, a value that can be decided in round <span class="m"><var>r</var></span> has <span class="m">2<var>f</var> + 1</span> precommits in each set of <span class="m"><var>n</var> − <var>f</var></span> precommits of round <span class="m"><var>r</var></span>.</li><li>A process changes its round only when a precommit timer expires, and only the quorum-any rule starts this timer. The <span class="m"><var>n</var> − <var>f</var></span> precommits of the quorum-any rule include the <span class="m">2<var>f</var> + 1</span> precommits for a value that round <span class="m"><var>r</var></span> can decide. Thus <a class="pl" href="#L48">lines 48 and 49</a> give the process the valid pair of round <span class="m"><var>r</var></span> before it moves to round <span class="m"><var>r</var> + 1</span>.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="model">The system model</h2>
+
+<h3 id="faults">Processes and faults</h3>
+
+<p>The set <span class="m">FP</span> of faulty processes is fixed. The rules of a correct process do not use it. A faulty process can send any well-formed message with its own name as the sender <span class="src-ref">[<a class="src-row" href="#src-37" title="TFaultyStep, FastTendermintPartialSync.tla:377">tla:37</a>]</span>. In a well-formed proposal, the valid round is −1 or more <span class="src-ref">[<a class="src-row" href="#src-42" title="Proposals, FastTendermint.tla:139">tla:42</a>]</span>. A faulty process can send two different precommits in one round, propose two values, or send nothing. It cannot send a message in the name of another process. No rule and no claim reads the state of a faulty process.</p>
+
+<p>The proofs use these facts about sets of processes. Each count is a count of distinct processes.</p>
+<ol>
+<li>A set of <span class="m"><var>n</var> − <var>f</var></span> processes and a set of <span class="m">2<var>f</var> + 1</span> processes <label class="tip"><input type="checkbox" class="tip-box">have a correct process in common<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">The two sets together have at most <span class="m"><var>n</var></span> processes. So they share at least <span class="m">(<var>n</var> − <var>f</var>) + (2<var>f</var> + 1) − <var>n</var> = <var>f</var> + 1</span> processes. At most <span class="m"><var>f</var></span> of these are faulty.</span></label> <span class="src-ref">[<a class="src-row" href="#src-43" title="Lemma1, FastTendermintCounting.tla:90">tla:43</a>]</span>.</li>
+<li>A set of <span class="m">2<var>f</var> + 1</span> processes has at least <span class="m"><var>f</var> + 1</span> correct processes, <label class="tip"><input type="checkbox" class="tip-box">so it has a correct process<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">At most <span class="m"><var>f</var></span> processes are faulty. So at least <span class="m">2<var>f</var> + 1 − <var>f</var> = <var>f</var> + 1</span> of the processes are correct.</span></label> <span class="src-ref">[<a class="src-row" href="#src-44" title="SmallHasCorrect, FastTendermintCounting.tla:77">tla:44</a>]</span>.</li>
+<li><span class="m"><var>n</var> − <var>f</var> ≥ 2<var>f</var> + 1</span> <span class="src-ref">[<a class="src-row" href="#src-45" title="LargeIsSmall, FastTendermintCounting.tla:119">tla:45</a>]</span>. Also, the correct processes are at least <span class="m"><var>n</var> − <var>f</var></span> <span class="src-ref">[<a class="src-row" href="#src-46" title="ProcessesFacts, FastTendermintCounting.tla:9">tla:46</a>]</span>.</li>
+<li>Divide a set of <span class="m"><var>n</var> − <var>f</var></span> processes into two parts. If the second part has at most <span class="m"><var>f</var></span> correct processes, then the first part has at least <span class="m">2<var>f</var> + 1</span> processes <span class="src-ref">[<a class="src-row" href="#src-47" title="SplitCount, FastTendermintCounting.tla:124">tla:47</a>]</span>.</li>
+</ol>
+<p>The facts follow from <span class="m">|FP| ≤ <var>f</var></span> and <span class="m"><var>n</var> &gt; 5<var>f</var></span> by arithmetic. For example, in fact 4, the second part has at most <span class="m"><var>f</var></span> correct and <span class="m"><var>f</var></span> faulty processes. Thus the first part has at least <span class="m"><var>n</var> − <var>f</var> − 2<var>f</var> = <var>n</var> − 3<var>f</var></span> processes. Because <span class="m"><var>n</var> ≥ 5<var>f</var> + 1</span>, this count is at least <span class="m">2<var>f</var> + 1</span>.</p>
+
+<div class="paper"><p>Fact 1 is Lemma 1 of the paper.</p></div>
+
+<h3 id="delivery">Messages and delivery</h3>
+
+<p>In the timed model, each correct process has a set of received messages, and its rules read only this set <span class="src-ref">[<a class="src-row" href="#src-48" title="rcvd, FastTendermintPartialSync.tla:98">tla:48</a>]</span>. When a correct process sends a message, it receives the message at once, and the message becomes available to all correct processes <span class="src-ref">[<a class="src-row" href="#src-41" title="TBroadcast, FastTendermintPartialSync.tla:151">tla:41</a>]</span>. A delivery step gives a process all the messages that are available to it <span class="src-ref">[<a class="src-row" href="#src-38" title="Deliver, FastTendermintPartialSync.tla:404">tla:38</a>]</span>.</p>
+
+<p>A message of a faulty process becomes available <label class="tip"><input type="checkbox" class="tip-box">when a correct process receives it for the first time<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">A faulty message that no correct process receives has no effect, so the model has no step for it. The send time of the message is the time of this first receipt.</span></label>. From then on, it is available to all correct processes, as the message of a correct process is.</p>
+
+<p>The <dfn id="def-send-time">send time</dfn> of a message is the time when it becomes available <span class="src-ref">[<a class="src-row" href="#src-49" title="sentTime, FastTendermintPartialSync.tla:97">tla:49</a>]</span>. Delivery satisfies this condition <span class="src-ref">[<a class="src-row" href="#src-50" title="DeliveryDeadline, FastTendermintPartialSync.tla:398">tla:50</a>]</span>:</p>
+
+<p class="rule">A message with the send time <span class="m"><var>t</var></span> reaches each correct process at or before <span class="m">max(<var>t</var>, GST) + Δ</span>.</p>
+
+<p>Thus a message that was sent before GST can wait until <span class="m">GST + Δ</span>. A process does not know GST. After GST, a message arrives within <span class="m">Δ</span>.</p>
+
+<div class="paper"><p>The paper calls this property Gossip communication.</p></div>
+
+<figure id="fig-delivery"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 230" width="720" height="230" role="img" aria-label="The delivery deadline. A message with a send time before GST arrives by GST plus Delta. A message with a send time after GST arrives within Delta."><rect x="40" y="26" width="290" height="152" class="band"/><text x="48" y="44" class="small muted">before GST: delays of unknown length</text><text x="340" y="44" class="small muted">after GST: delays of at most Δ</text><line x1="30" y1="178" x2="700" y2="178" class="s-time msgline" marker-end="url(#ah-time)"/><text x="700" y="212" text-anchor="end" class="small muted">time</text><line x1="330" y1="26" x2="330" y2="178" class="s-time dash"/><line x1="150" y1="173" x2="150" y2="183" class="s-time msgline"/><text x="150" y="198" text-anchor="middle" class="small t-time">t₁</text><line x1="330" y1="173" x2="330" y2="183" class="s-time msgline"/><text x="330" y="198" text-anchor="middle" class="small t-time">GST</text><line x1="440" y1="173" x2="440" y2="183" class="s-time msgline"/><text x="440" y="198" text-anchor="middle" class="small t-time">GST + Δ</text><line x1="500" y1="173" x2="500" y2="183" class="s-time msgline"/><text x="500" y="198" text-anchor="middle" class="small t-time">t₂</text><line x1="610" y1="173" x2="610" y2="183" class="s-time msgline"/><text x="610" y="198" text-anchor="middle" class="small t-time">t₂ + Δ</text><circle cx="150" cy="92" r="4" class="f-fg"/><line x1="150" y1="92" x2="440" y2="92" class="msgline s-fg"/><line x1="440" y1="84" x2="440" y2="100" class="msgline s-fg"/><text x="322" y="80" text-anchor="end" class="small">m₁, send time t₁: it arrives by GST + Δ</text><circle cx="500" cy="132" r="4" class="f-fg"/><line x1="500" y1="132" x2="610" y2="132" class="msgline s-fg"/><line x1="610" y1="124" x2="610" y2="140" class="msgline s-fg"/><text x="610" y="120" text-anchor="end" class="small">m₂, send time t₂: it arrives by t₂ + Δ</text><line x1="333" y1="162" x2="437" y2="162" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="437" y1="162" x2="333" y2="162" class="s-time msgline" marker-end="url(#ah-time)"/><text x="385" y="156" text-anchor="middle" class="small t-time">Δ</text><line x1="503" y1="162" x2="607" y2="162" class="s-time msgline" marker-end="url(#ah-time)"/><line x1="607" y1="162" x2="503" y2="162" class="s-time msgline" marker-end="url(#ah-time)"/><text x="555" y="156" text-anchor="middle" class="small t-time">Δ</text><line x1="31" y1="210" x2="31" y2="226" class="s-time dash"/><text x="48" y="222" class="small">time marks</text><line x1="122" y1="218" x2="144" y2="218" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="150" y="222" class="small">a message: from its send time to its deadline</text></svg></div><figcaption><b>Figure 2.</b> This figure shows the delivery deadline. The message <span class="m"><var>m</var><sub>1</sub></span> has a send time <span class="m"><var>t</var><sub>1</sub></span> before GST, so it reaches each correct process by <span class="m">GST + Δ</span>. The message <span class="m"><var>m</var><sub>2</sub></span> has a send time <span class="m"><var>t</var><sub>2</sub></span> after GST, so it reaches each correct process by <span class="m"><var>t</var><sub>2</sub> + Δ</span>.</figcaption></figure>
+
+<h3 id="time">The clock, timers, and maximal progress</h3>
+
+<p>The global clock <span class="m"><span class="k-model"><var>now</var></span></span> is a natural number. It starts at 0, and only the tick changes it, by 1. A process uses the clock only through timers. A timer for the timeout <span class="m"><var>T</var></span> that a process starts at time <span class="m"><var>t</var></span> expires at time <span class="m"><var>t</var> + <var>T</var></span>. A timeout rule can run <label class="tip"><input type="checkbox" class="tip-box">when its timer has expired<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">A timer has expired when the clock is at or after its deadline. The timeout rule always turns off an expired timer, also when its other condition is false.</span></label>. Each process has three kinds of timers: the propose timer <span class="src-ref">[<a class="src-row" href="#src-51" title="proposeTimer, FastTendermintPartialSync.tla:99">tla:51</a>]</span>, the wait timer of the proposer <span class="src-ref">[<a class="src-row" href="#src-52" title="waitTimer, FastTendermintPartialSync.tla:100">tla:52</a>]</span>, and one precommit timer for each round <span class="src-ref">[<a class="src-row" href="#src-53" title="pcDeadline, FastTendermintPartialSync.tla:101">tla:53</a>]</span>.</p>
+
+<p>The timed model also records the time when each correct process enters each round <span class="src-ref">[<a class="src-row" href="#src-54" title="enteredAt, FastTendermintPartialSync.tla:102">tla:54</a>]</span>. No rule reads this record. The termination proof uses it.</p>
+
+<p>The tick <span class="src-ref">[<a class="src-row" href="#src-39" title="Tick, FastTendermintPartialSync.tla:477">tla:39</a>]</span> has three conditions:</p>
+<ol>
+<li>Something waits for the clock: a correct process did not receive a sent message, or a correct process has a timer that has not expired <span class="src-ref">[<a class="src-row" href="#src-55" title="TickUseful, FastTendermintPartialSync.tla:470">tla:55</a>]</span>. Thus the clock does not advance when nothing waits for it.</li>
+<li>No correct process can apply a rule that changes the state. The model calls this condition <dfn id="def-maximal-progress">maximal progress</dfn> <span class="src-ref">[<a class="src-row" href="#src-56" title="CanCompute, FastTendermintPartialSync.tla:422">tla:56</a>]</span>.</li>
+<li>The clock is before the delivery deadline of each message that a correct process did not receive. Thus the clock can reach a deadline, but it cannot pass it.</li>
+</ol>
+
+<p>Because of maximal progress, the clock does not move while a correct process can act on its received messages. For example, assume that a process received a proposal before its propose timer expires. Then the clock does not reach the time of the expiry while the process can act on the proposal.</p>
+
+<p>The constant <span class="m">Δ</span> must be positive <span class="src-ref">[<a class="src-row" href="#src-57" title="DeltaType, FastTendermintPartialSync.tla:44">tla:57</a>]</span>. <a class="sr" href="#fig-delta_zero">Figure 3</a> shows why.</p>
+
+<figure id="fig-delta_zero"><div class="fig-scroll"><svg class="dg" viewBox="0 0 720 250" width="720" height="250" role="img" aria-label="With Delta equal to 0, a faulty process can send a new message after each delivery. Thus the clock stays at t, and no timer expires."><line x1="20" y1="38" x2="690" y2="38" class="s-time msgline" marker-end="url(#ah-time)"/><text x="20" y="28" class="small muted">order of the steps</text><rect x="20" y="62" width="100" height="44" class="box s-faulty" rx="5"/><text x="70" y="89" text-anchor="middle" class="small t-faulty">m₁ sent</text><line x1="122" y1="84" x2="132" y2="84" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="70" y="128" text-anchor="middle" class="small t-time">now = t</text><text x="70" y="146" text-anchor="middle" class="small t-faulty">clock stops</text><rect x="136" y="62" width="100" height="44" class="box s-correct" rx="5"/><text x="186" y="89" text-anchor="middle" class="small t-correct">m₁ delivered</text><line x1="238" y1="84" x2="248" y2="84" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="186" y="128" text-anchor="middle" class="small t-time">now = t</text><text x="186" y="146" text-anchor="middle" class="small muted">clock could move</text><rect x="252" y="62" width="100" height="44" class="box s-faulty" rx="5"/><text x="302" y="89" text-anchor="middle" class="small t-faulty">m₂ sent</text><line x1="354" y1="84" x2="364" y2="84" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="302" y="128" text-anchor="middle" class="small t-time">now = t</text><text x="302" y="146" text-anchor="middle" class="small t-faulty">clock stops</text><rect x="368" y="62" width="100" height="44" class="box s-correct" rx="5"/><text x="418" y="89" text-anchor="middle" class="small t-correct">m₂ delivered</text><line x1="470" y1="84" x2="480" y2="84" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="418" y="128" text-anchor="middle" class="small t-time">now = t</text><text x="418" y="146" text-anchor="middle" class="small muted">clock could move</text><rect x="484" y="62" width="100" height="44" class="box s-faulty" rx="5"/><text x="534" y="89" text-anchor="middle" class="small t-faulty">m₃ sent</text><line x1="586" y1="84" x2="596" y2="84" class="msgline s-fg" marker-end="url(#ah-fg)"/><text x="534" y="128" text-anchor="middle" class="small t-time">now = t</text><text x="534" y="146" text-anchor="middle" class="small t-faulty">clock stops</text><rect x="600" y="62" width="100" height="44" class="box s-time" rx="5"/><text x="650" y="89" text-anchor="middle" class="small muted">and so on</text><text x="20" y="182" class="small">The deadline of each new message is t + Δ = t. The faulty process sends before the clock moves.</text><text x="20" y="200" class="small">A timer that a process sets at time t expires at t + T, with T &gt; 0, so it never expires.</text><circle cx="31" cy="234" r="5" class="f-faulty"/><text x="48" y="238" class="small">faulty process</text><circle cx="157" cy="234" r="5" class="f-correct"/><text x="174" y="238" class="small">correct processes</text><line x1="302" y1="226" x2="302" y2="242" class="s-time dash"/><text x="319" y="238" class="small">time marks</text></svg></div><figcaption><b>Figure 3.</b> This figure shows why <span class="m">Δ</span> must be positive. With <span class="m">Δ = 0</span>, a message with the <a class="term" href="#def-send-time">send time</a> <span class="m"><var>t</var> ≥ GST</span> has its deadline at <span class="m"><var>t</var></span>. A faulty process can send a new message after each delivery. Each new message stops the tick until all correct processes receive it. Faulty processes have no fairness, and no fairness condition makes the clock move first. Thus the clock stays at <span class="m"><var>t</var></span>, and no timer expires. This figure shows an argument, not a run that a machine checked.</figcaption></figure>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>Maximal progress changes a time bound into a property of states. For example, the claim that a process acts on a proposal before its timer expires becomes a claim about each state. Induction over the steps can prove such a claim.</li><li>The model gives no fairness to faulty processes. But with <span class="m">Δ = 0</span>, a faulty process can still stop the clock.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="fairness">Fairness</h3>
+
+<p>The termination theorem is about fair executions <span class="src-ref">[<a class="src-row" href="#src-58" title="Fairness, FastTendermintPartialSync.tla:524">tla:58</a>]</span>. <dfn id="def-weak-fairness">Weak fairness</dfn> for a kind of step means this: if a step of this kind is possible in each state from some state on, then such steps occur an infinite number of times. A <dfn id="def-fair-execution">fair execution</dfn> satisfies weak fairness for each <a class="term" href="#def-transition-rules">rule</a> of each correct process, for the delivery to each correct process, and for the tick. Faulty processes get no fairness.</p>
+
+<p>Thus if a rule of a correct process can run and stays able to run, then it eventually runs. Also, if the tick stays possible, then the clock eventually advances.</p>
+
+<p class="spec">In the TLA+ files, weak fairness applies to each action of each correct process. The <a class="term" href="#def-quorum-any-rule">quorum-any rule</a> and the <a class="term" href="#def-precommit-timeout-rule">precommit-timeout rule</a> have one action for each round. The <a class="term" href="#def-decision-rule">decision rule</a> has one action for each value. For TLA+, a step of an action is possible only if it changes a variable of the model.</p>
+
+<h3 id="proposers">Proposers and timeouts</h3>
+
+<p>The function <span class="m">proposer</span> is fixed. It can choose faulty processes, and a faulty proposer can stay silent. The termination theorem has two premises <span class="src-ref">[<a class="src-row" href="#src-59" title="TerminationConditions, FastTendermintPartialSync.tla:552">tla:59</a>]</span>. The first premise is on <span class="m">proposer</span> <span class="src-ref">[<a class="src-row" href="#src-60" title="EveryCorrectProposesAgain, FastTendermintPartialSync.tla:547">tla:60</a>]</span>:</p>
+
+<div class="mb"><span class="mbody"><span class="mpart">∀ <var>p</var> ∈ CP : ∀ <var>b</var> ∈ ℕ :</span> <span class="mpart">∃ <var>r</var> &gt; <var>b</var> : proposer(<var>r</var>) = <var>p</var></span></span></div>
+
+<p>In words, each correct process is the proposer of an infinite number of rounds. A round-robin choice of proposers satisfies the premise. The second premise is <span class="m"><var>T</var><sub>Δpropose</sub> &gt; <var>T</var><sub>Δprecommit</sub></span>: the propose timeout grows faster from round to round than the precommit timeout.</p>
+
+<div class="paper"><p>The paper assumes that the proposers rotate, and Theorem 7 of the paper assumes <span class="m"><span class="k-time">timeoutPropose</span>(<var>r</var>) &gt; 2 · <span class="k-time">timeoutPrecommit</span>(<var>r</var>)</span>. This assumption at each round gives the second premise.</p></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A faulty proposer can stop the progress of its own round. GST is not known, so the rounds after GST are not known. The first premise gives a round with a correct proposer after each bound.</li><li>In a good round, the processes wait for the proposal. This wait must be longer than the wait of the proposer for the valid pairs, plus <span class="m">2Δ</span>. With <span class="m"><var>T</var><sub>Δpropose</sub> &gt; <var>T</var><sub>Δprecommit</sub></span>, the difference <span class="m"><span class="k-time">timeoutPropose</span>(<var>r</var>) − <span class="k-time">timeoutPrecommit</span>(<var>r</var>)</span> has no upper limit. With equal increments, the difference is the same at each round, and it can be too short at each round.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="models">The untimed and the asynchronous models</h3>
+
+<p>Agreement is proved for two more models without a clock. They have the same processes, messages, and rules as the timed model, with these differences.</p>
+
+<p>The <dfn id="def-untimed-model">untimed model</dfn> <span class="src-ref">[<a class="src-row" href="#src-61" title="Next, FastTendermint.tla:502">tla:61</a>]</span> has no clock, no timers, and no received messages:</p>
+<ol>
+<li>Each rule reads all the messages that were sent. A message of a faulty process is sent as soon as the faulty process sends it <span class="src-ref">[<a class="src-row" href="#src-62" title="FaultyStep, FastTendermint.tla:493">tla:62</a>]</span>.</li>
+<li>The <a class="term" href="#def-quorum-any-rule">quorum-any rule</a> and the <a class="term" href="#def-precommit-timeout-rule">precommit-timeout rule</a> <label class="tip"><input type="checkbox" class="tip-box">are one rule<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">The merge adds no behavior. The sent messages only grow, so a quorum stays. After the rule, the round of the process is <span class="m"><var>r</var> + 1</span>, so the rule cannot run again for <span class="m"><var>r</var></span>.</span></label> <span class="src-ref">[<a class="src-row" href="#src-63" title="OnTimeoutPrecommit, FastTendermint.tla:436">tla:63</a>]</span>. It can run in each state where its other conditions are true.</li>
+<li>The <a class="term" href="#def-propose-timeout-rule">propose-timeout rule</a> can run in each state where a process that is not the proposer is in the <span class="m"><span class="math-word">propose</span></span> step <span class="src-ref">[<a class="src-row" href="#src-64" title="OnTimeoutPropose, FastTendermint.tla:393">tla:64</a>]</span>.</li>
+<li>The <a class="term" href="#def-wait-rule">wait rule</a> is a part of the <a class="term" href="#def-proposal-rule">proposal rule</a>, and its update of the valid pair is optional <span class="src-ref">[<a class="src-row" href="#src-65" title="Propose, FastTendermint.tla:308">tla:65</a>]</span>.</li>
+</ol>
+
+<p>The <dfn id="def-asynchronous-model">asynchronous model</dfn> <span class="src-ref">[<a class="src-row" href="#src-66" title="NextAsync, FastTendermintAsync.tla:187">tla:66</a>]</span> adds to the untimed model the state of each precommit timer: off, on, or expired <span class="src-ref">[<a class="src-row" href="#src-67" title="PcStates, FastTendermintAsync.tla:45">tla:67</a>]</span>. The quorum-any rule <span class="src-ref">[<a class="src-row" href="#src-68" title="QuorumAny, FastTendermintAsync.tla:133">tla:68</a>]</span> and the precommit-timeout rule <span class="src-ref">[<a class="src-row" href="#src-69" title="OnTimeoutPrecommitAt, FastTendermintAsync.tla:157">tla:69</a>]</span> are two rules, as in the timed model. Each of the two rules reads a set <span class="m"><var>E</var></span> of precommits that were sent, which <label class="tip"><input type="checkbox" class="tip-box">stands for the precommits that the process received<span class="tip-icon" aria-hidden="true"></span><span class="tip-text" role="note">The set <span class="m"><var>E</var></span> must have at least <span class="m"><var>n</var> − <var>f</var></span> precommits of the round <span class="m"><var>r</var></span>.</span></label>. The quorum-any rule of round <span class="m"><var>r</var></span> sets the timer of round <span class="m"><var>r</var></span> to on. When this timer is on, the precommit-timeout rule sets it to expired. If also <span class="m"><var>r</var> ≥ <span class="k-state"><var>round</var><sub><var>p</var></sub></span></span> and <span class="m"><var>p</var></span> did not decide, this rule moves <span class="m"><var>p</var></span> to round <span class="m"><var>r</var> + 1</span>. In the asynchronous model, the proposal rule has no condition on the wait. The proposer can propose at any time, and the wait rule can run or not. Otherwise it changes only the timer. The wait rule is a rule of its own <span class="src-ref">[<a class="src-row" href="#src-70" title="WaitForValidStep, FastTendermintAsync.tla:108">tla:70</a>]</span>.</p>
+
+<p>The timed model <a class="term" href="#def-refines">refines</a> the asynchronous model, as claim <a href="agreement-proof.html#r1">R1</a> of <a class="sr" href="agreement-proof.html">the agreement document</a> shows. Thus agreement is also true in the timed model, by claim <a href="agreement-proof.html#r2">R2</a>. The asynchronous model does not refine the untimed model, because it splits some steps into two steps. Thus the asynchronous model has its own proof of agreement, and validity is proved only for the untimed model.</p>
+
+<p class="spec">The TLA+ files write <code>"done"</code> for an expired precommit timer.</p>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>In the two models without a clock, each delay and each timeout is arbitrary. Thus a proof in these models uses no timing assumption.</li><li>The models without a clock have no fairness condition, so the TLA+ files state no termination claim for them. Each claim of <a class="sr" href="termination-proof.html">the termination document</a> is about the timed model only.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="theorems">The three theorems</h2>
+
+<h3 id="agreement">Agreement</h3>
+
+<div class="stmt"><div class="stmt-label">Theorem<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-71" title="AgreementThm, FastTendermintProofs.tla:1017">tla:71</a>]</span><span class="src-ref">[<a class="src-row" href="#src-72" title="AsyncAgreementThm, FastTendermintAsyncProofs.tla:611">tla:72</a>]</span><span class="src-ref">[<a class="src-row" href="#src-73" title="TimedAgreementThm, FastTendermintPartialSyncRefinement.tla:215">tla:73</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var>, <var>q</var> ∈ CP :</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ≠ nil</span> <span class="mpart">∧</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>q</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> = <span class="k-state"><var>decision</var><sub><var>q</var></sub></span>)</span></span></div>
+<p>In each <a class="term" href="#def-execution">execution</a> of the <a class="term" href="#def-untimed-model">untimed model</a>, of the <a class="term" href="#def-asynchronous-model">asynchronous model</a>, and of the timed model, no two correct processes decide different values.</p></div></div>
+
+<p class="spec">The property is at <span class="src-ref">[<a class="src-row" href="#src-74" title="Agreement, FastTendermint.tla:523">tla:74</a>]</span>. The three references are the TLA+ theorems for the untimed model, for the asynchronous model, and for the timed model.</p>
+
+<p>The formula of the timed model includes the fairness conditions, but the proof of agreement uses only the initial states and the steps. Thus agreement also holds in executions that are not fair. The proof of agreement does not use the clock, the delivery deadline, fairness, or the premises on proposers and timeouts.</p>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A value <span class="m"><var>v</var></span> that is decided in round <span class="m"><var>r</var></span> has <span class="m"><var>n</var> − <var>f</var></span> precommits in round <span class="m"><var>r</var></span>. Assume that another value has <span class="m">2<var>f</var> + 1</span> precommits in round <span class="m"><var>r</var></span>. By fact 1, a correct process sent a precommit for each of the two values in round <span class="m"><var>r</var></span>. A correct process sends one precommit in a round, so no other value has <span class="m">2<var>f</var> + 1</span> precommits in round <span class="m"><var>r</var></span>.</li><li>In a later round, the correct processes keep valid pairs that protect <span class="m"><var>v</var></span>. <a class="sr" href="agreement-proof.html">The agreement document</a> proves that no other value gets <span class="m">2<var>f</var> + 1</span> precommits in round <span class="m"><var>r</var></span> or later.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="validity">Validity</h3>
+
+<div class="stmt"><div class="stmt-label">Theorem<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-75" title="ValidityThm, FastTendermintSafetyProofs.tla:176">tla:75</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart"><span class="op">□</span> (∀ <var>p</var> ∈ CP :</span> <span class="mpart"><span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ≠ nil</span> <span class="mpart">⇒</span> <span class="mpart">validate(<span class="k-state"><var>decision</var><sub><var>p</var></sub></span>))</span></span></div>
+<p>In each <a class="term" href="#def-execution">execution</a> of the <a class="term" href="#def-untimed-model">untimed model</a>, each value that a correct process decides is valid.</p></div></div>
+
+<p class="spec">The property is at <span class="src-ref">[<a class="src-row" href="#src-76" title="Validity, FastTendermint.tla:529">tla:76</a>]</span>.</p>
+
+<div class="paper"><p>This theorem is Theorem 4 of the paper.</p></div>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A correct proposer proposes only values that <span class="m">validate</span> accepts. Among the rules that precommit, only the <a class="term" href="#def-fresh-proposal-rule">fresh-proposal rule</a> calls <span class="m">validate</span>. The other rules that precommit or decide a value need <span class="m">2<var>f</var> + 1</span> precommits for it, and one of them is from a correct process.</li><li>The proof is in claim <a href="agreement-proof.html#a7">A7</a> of <a class="sr" href="agreement-proof.html">the agreement document</a>.</li></ul><div class="blk-end"></div></aside>
+
+<h3 id="termination">Termination</h3>
+
+<div class="stmt"><div class="stmt-label">Theorem<span class="mb-ref"><span class="src-ref">[<a class="src-row" href="#src-77" title="TerminationThm, FastTendermintPartialSyncTermination.tla:387">tla:77</a>]</span></span></div><div class="stmt-body"><div class="mb"><span class="mbody"><span class="mpart">(∀ <var>p</var> ∈ CP : ∀ <var>b</var> ∈ ℕ :</span> <span class="mpart">∃ <var>r</var> &gt; <var>b</var> : proposer(<var>r</var>) = <var>p</var>)</span> <span class="mpart">∧</span> <span class="mpart"><var>T</var><sub>Δpropose</sub> &gt; <var>T</var><sub>Δprecommit</sub></span> <span class="mpart">⇒</span> <span class="mpart">∀ <var>p</var> ∈ CP : <span class="op">◇</span> (<span class="k-state"><var>decision</var><sub><var>p</var></sub></span> ≠ nil)</span></span></div>
+<p>Assume that each correct process is the proposer of an infinite number of rounds, and that the propose timeout grows faster than the precommit timeout. Then in each <a class="term" href="#def-fair-execution">fair execution</a> of the timed model, each correct process eventually decides.</p></div></div>
+
+<p class="spec">The property is at <span class="src-ref">[<a class="src-row" href="#src-78" title="Termination, FastTendermintPartialSync.tla:556">tla:78</a>]</span>. The two premises are a part of this property, and they are not an assumption of the TLA+ files. The model of the TLA+ theorem has the initial state, the steps, and the fairness conditions.</p>
+
+<figure id="fig-termination_timeline"><div class="fig-scroll"><svg class="dg" viewBox="0 0 760 342" width="760" height="342" role="img" aria-label="Termination on a timeline, with six processes and the faulty process p6. Before GST, rounds can end without a decision. After GST, a later round decides, and each correct process decides."><rect x="76" y="22" width="254" height="268" class="band"/><text x="84" y="40" class="small muted">before GST: messages can wait</text><text x="340" y="40" class="small muted">after GST: delays of at most Δ</text><line x1="330" y1="22" x2="330" y2="290" class="s-time dash"/><rect x="78" y="54" width="52" height="26" class="box s-time" rx="4"/><text x="104" y="71" text-anchor="middle" class="small">round 0</text><text x="104" y="96" text-anchor="middle" class="small bold t-correct">p₁</text><rect x="134" y="54" width="50" height="26" class="box s-time" rx="4"/><text x="159" y="71" text-anchor="middle" class="small">round 1</text><text x="159" y="96" text-anchor="middle" class="small bold t-faulty">p₆</text><rect x="188" y="54" width="58" height="26" class="box s-time" rx="4"/><text x="217" y="71" text-anchor="middle" class="small">round 2</text><text x="217" y="96" text-anchor="middle" class="small bold t-correct">p₂</text><rect x="250" y="54" width="100" height="26" class="box s-time" rx="4"/><text x="300" y="71" text-anchor="middle" class="small">round 3</text><text x="300" y="96" text-anchor="middle" class="small bold t-correct">p₃</text><rect x="354" y="54" width="126" height="26" class="box s-time" rx="4"/><text x="417" y="71" text-anchor="middle" class="small">round 4</text><text x="417" y="96" text-anchor="middle" class="small bold t-faulty">p₆</text><rect x="484" y="54" width="184" height="26" class="box s-time" rx="4"/><text x="576" y="71" text-anchor="middle" class="small">round 5</text><text x="576" y="96" text-anchor="middle" class="small bold t-correct">p₄</text><text x="68" y="96" text-anchor="end" class="small muted">proposer</text><line x1="76" y1="128" x2="744" y2="128" class="lane"/><text x="68" y="132" text-anchor="end" class="small bold t-correct">p₁</text><polygon points="606,121.5 612.5,128 606,134.5 599.5,128" class="f-state"/><line x1="76" y1="156" x2="744" y2="156" class="lane"/><text x="68" y="160" text-anchor="end" class="small bold t-correct">p₂</text><polygon points="618,149.5 624.5,156 618,162.5 611.5,156" class="f-state"/><line x1="76" y1="184" x2="744" y2="184" class="lane"/><text x="68" y="188" text-anchor="end" class="small bold t-correct">p₃</text><polygon points="630,177.5 636.5,184 630,190.5 623.5,184" class="f-state"/><line x1="76" y1="212" x2="744" y2="212" class="lane"/><text x="68" y="216" text-anchor="end" class="small bold t-correct">p₄</text><polygon points="642,205.5 648.5,212 642,218.5 635.5,212" class="f-state"/><line x1="76" y1="240" x2="744" y2="240" class="lane"/><text x="68" y="244" text-anchor="end" class="small bold t-correct">p₅</text><polygon points="654,233.5 660.5,240 654,246.5 647.5,240" class="f-state"/><text x="654" y="268" text-anchor="end" class="small t-state">each correct process decides</text><line x1="66" y1="290" x2="744" y2="290" class="s-time msgline" marker-end="url(#ah-time)"/><text x="330" y="308" text-anchor="middle" class="small t-time">GST</text><text x="744" y="308" text-anchor="end" class="small muted">time</text><text x="84" y="268" class="small muted">rounds can end without a decision</text><circle cx="31" cy="328" r="5" class="f-correct"/><text x="48" y="332" class="small">correct process</text><circle cx="164" cy="328" r="5" class="f-faulty"/><text x="181" y="332" class="small">faulty process</text><polygon points="290,322 296,328 290,334 284,328" class="f-state"/><text x="307" y="332" class="small">decision</text><line x1="379" y1="320" x2="379" y2="336" class="s-time dash"/><text x="396" y="332" class="small">time marks</text></svg></div><figcaption><b>Figure 4.</b> This figure shows termination on a timeline, with six processes and the faulty process <span class="m"><var>p</var><sub>6</sub></span>. Before GST, messages can wait for an unknown time, and rounds can end without a decision. The timeouts grow with the round, so a later round is long enough for the messages of the round. After GST, messages arrive within <span class="m">Δ</span>. Eventually, a round with a correct proposer decides, and each correct process decides. The theorem does not give a time bound. Each round is drawn as one interval for all processes, but the processes can enter a round at different times.</figcaption></figure>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>The first premise gives a correct proposer in a round after GST. The second premise makes the propose timeout of a late round long enough for the proposal, see <a href="#proposers">Proposers and timeouts</a>.</li><li><a class="sr" href="termination-proof.html">The termination document</a> explains the proof.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="checked">What the machine checked, and what the proof assumes</h2>
+
+<p>TLAPS checked each step of the proofs, with the proof manager <code>tlapm</code> at commit <code>fd3988f</code>. No proof step is <code>OMITTED</code>, that is, a step that the checker did not check. On 9 December 2026, <code>make all</code> with the option <code>--stretch 4</code> proved the 10,418 proof obligations of all modules in 41 minutes. The summary of <code>tlapm</code> reported no incomplete proof.</p>
+
+<p>The proof modules have no assumption and no axiom of their own. The proofs use these assumptions of the model, which are the <code>ASSUME</code> statements of two specification modules:</p>
+<ul>
+<li>The set of processes is finite and not empty. The faulty processes are a subset of it. <span class="m"><var>f</var></span> is a natural number, at most <span class="m"><var>f</var></span> processes are faulty, and <span class="m"><var>n</var> &gt; 5<var>f</var></span>.</li>
+<li>The set of values is not empty, <span class="m">validate(<var>v</var>)</span> is true or false for each value <span class="m"><var>v</var></span>, and at least one value is valid. <span class="m">nil</span> is not a value. <span class="m">proposer</span> is a function from rounds to processes.</li>
+<li><span class="m">Δ &gt; 0</span>, GST is a natural number, and the four timeout constants are positive.</li>
+<li>Each field of a message has its type <span class="src-ref">[<a class="src-row" href="#src-79" title="MessageFields, FastTendermintPartialSync.tla:55">tla:79</a>]</span>. This assumption is true by the definition of the messages, and the model checker TLC checks it. The proof manager needs it, because it cannot expand that definition.</li>
+</ul>
+<p>The model also has these properties, which are not assumptions:</p>
+<ul>
+<li>A faulty process cannot send a message in the name of another process. A faulty step sends only messages with the faulty process as the sender.</li>
+<li>Termination also uses the fairness conditions and the two premises on proposers and timeouts.</li>
+</ul>
+
+<p>TLC also checked the three models with small sets of processes and rounds. On 10 December 2026, <code>make check</code> and <code>make check-term</code> passed. Each exhaustive model passed. Each control model gave the violation that it expects. For example, the timed model with <span class="m"><var>n</var> = 3</span> and <span class="m"><var>f</var> = 0</span> has 1,947,131 distinct states. With <span class="m"><var>T</var><sub>Δpropose</sub> = <var>T</var><sub>Δprecommit</sub></span>, the difference of the two timeouts does not grow with the round. A TLC model with these increments and with rounds up to 3 finds a correct process in round 3 that did not decide.</p>
+
+<p>The model covers one height with a fixed set of processes. It does not cover changes of the set of processes or accountability. It does not cover what an application does with the decided values.</p>
+
+<aside class="blk insight"><div class="blk-head">★ Insight</div><ul><li>A premise of a theorem is not an assumption of the model, so the list of assumptions does not show it. The statement of each theorem gives its premises.</li><li>If the assumptions were contradictory, TLAPS could prove each claim. TLC evaluates each <code>ASSUME</code> statement at the start of each run, so each TLC model gives constants that satisfy them. For example, a rotation of the proposer with <span class="m"><var>n</var> = 6</span>, <span class="m"><var>f</var> = 1</span>, <span class="m"><var>T</var><sub>Δpropose</sub> = 2</span>, and <span class="m"><var>T</var><sub>Δprecommit</sub> = 1</span> satisfies the assumptions and the two premises of termination. A TLC model cannot check this example, because each TLC model has a finite set of rounds.</li></ul><div class="blk-end"></div></aside>
+
+<h2 id="appendix">Appendix: names in the TLA+ files</h2>
+
+<div class="table-wrap"><table class="appx"><thead><tr><th>Reference</th><th>Part of this document</th><th>TLA+ name</th><th>Definition</th></tr></thead><tbody><tr id="src-1"><td class="src-n">tla:1</td><td class="grp" rowspan="1"><a href="#what">What the documents prove</a></td><td><code>RefinementThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSyncRefinement.tla#L207">FastTendermintPartialSyncRefinement.tla:207</a>]</span></td></tr><tr id="src-2"><td class="src-n">tla:2</td><td class="grp" rowspan="23"><a href="#notation">Notation</a></td><td><code>ProcessesFinite</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L89">FastTendermint.tla:89</a>]</span></td></tr><tr id="src-3"><td class="src-n">tla:3</td><td><code>n</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L80">FastTendermint.tla:80</a>]</span></td></tr><tr id="src-4"><td class="src-n">tla:4</td><td><code>Correct</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L77">FastTendermint.tla:77</a>]</span></td></tr><tr id="src-5"><td class="src-n">tla:5</td><td><code>FaultBound</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L94">FastTendermint.tla:94</a>]</span></td></tr><tr id="src-6"><td class="src-n">tla:6</td><td><code>Resilience</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L97">FastTendermint.tla:97</a>]</span></td></tr><tr id="src-7"><td class="src-n">tla:7</td><td><code>NilNotAValue</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L105">FastTendermint.tla:105</a>]</span></td></tr><tr id="src-8"><td class="src-n">tla:8</td><td><code>ValidNonEmpty</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L101">FastTendermint.tla:101</a>]</span></td></tr><tr id="src-9"><td class="src-n">tla:9</td><td><code>ProposerType</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L110">FastTendermint.tla:110</a>]</span></td></tr><tr id="src-10"><td class="src-n">tla:10</td><td><code>Proposal</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L132">FastTendermint.tla:132</a>]</span></td></tr><tr id="src-11"><td class="src-n">tla:11</td><td><code>Precommit</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L136">FastTendermint.tla:136</a>]</span></td></tr><tr id="src-12"><td class="src-n">tla:12</td><td><code>SendersAmong</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintAsync.tla#L58">FastTendermintAsync.tla:58</a>]</span></td></tr><tr id="src-13"><td class="src-n">tla:13</td><td><code>AnySendersAmong</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintAsync.tla#L63">FastTendermintAsync.tla:63</a>]</span></td></tr><tr id="src-14"><td class="src-n">tla:14</td><td><code>SmallAmong</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintAsync.tla#L67">FastTendermintAsync.tla:67</a>]</span></td></tr><tr id="src-15"><td class="src-n">tla:15</td><td><code>LargeAmong</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintAsync.tla#L68">FastTendermintAsync.tla:68</a>]</span></td></tr><tr id="src-16"><td class="src-n">tla:16</td><td><code>SmallQuorum</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L211">FastTendermint.tla:211</a>]</span></td></tr><tr id="src-17"><td class="src-n">tla:17</td><td><code>Steps</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L171">FastTendermint.tla:171</a>]</span></td></tr><tr id="src-18"><td class="src-n">tla:18</td><td><code>ValidType</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L177">FastTendermint.tla:177</a>]</span></td></tr><tr id="src-19"><td class="src-n">tla:19</td><td><code>Init</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L226">FastTendermint.tla:226</a>]</span></td></tr><tr id="src-20"><td class="src-n">tla:20</td><td><code>now</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L96">FastTendermintPartialSync.tla:96</a>]</span></td></tr><tr id="src-21"><td class="src-n">tla:21</td><td><code>GST</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L36">FastTendermintPartialSync.tla:36</a>]</span></td></tr><tr id="src-22"><td class="src-n">tla:22</td><td><code>Delta</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L35">FastTendermintPartialSync.tla:35</a>]</span></td></tr><tr id="src-23"><td class="src-n">tla:23</td><td><code>TimeoutPropose</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L68">FastTendermintPartialSync.tla:68</a>]</span></td></tr><tr id="src-24"><td class="src-n">tla:24</td><td><code>TimeoutPrecommit</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L71">FastTendermintPartialSync.tla:71</a>]</span></td></tr><tr id="src-25"><td class="src-n">tla:25</td><td class="grp" rowspan="2"><a href="#executions">Executions and temporal operators</a></td><td><code>TNext</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L516">FastTendermintPartialSync.tla:516</a>]</span></td></tr><tr id="src-26"><td class="src-n">tla:26</td><td><code>TSpec</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L538">FastTendermintPartialSync.tla:538</a>]</span></td></tr><tr id="src-27"><td class="src-n">tla:27</td><td class="grp" rowspan="15"><a href="#pseudocode">Pseudo-code</a></td><td><code>TInit</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L492">FastTendermintPartialSync.tla:492</a>]</span></td></tr><tr id="src-28"><td class="src-n">tla:28</td><td><code>TPropose</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L194">FastTendermintPartialSync.tla:194</a>]</span></td></tr><tr id="src-29"><td class="src-n">tla:29</td><td><code>TWaitForValidStep</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L215">FastTendermintPartialSync.tla:215</a>]</span></td></tr><tr id="src-30"><td class="src-n">tla:30</td><td><code>TFreshProposal</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L236">FastTendermintPartialSync.tla:236</a>]</span></td></tr><tr id="src-31"><td class="src-n">tla:31</td><td><code>TReProposal</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L252">FastTendermintPartialSync.tla:252</a>]</span></td></tr><tr id="src-32"><td class="src-n">tla:32</td><td><code>TObservation</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L273">FastTendermintPartialSync.tla:273</a>]</span></td></tr><tr id="src-33"><td class="src-n">tla:33</td><td><code>TQuorumAny</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L289">FastTendermintPartialSync.tla:289</a>]</span></td></tr><tr id="src-34"><td class="src-n">tla:34</td><td><code>TDecision</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L306">FastTendermintPartialSync.tla:306</a>]</span></td></tr><tr id="src-35"><td class="src-n">tla:35</td><td><code>TOnTimeoutPropose</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L326">FastTendermintPartialSync.tla:326</a>]</span></td></tr><tr id="src-36"><td class="src-n">tla:36</td><td><code>TOnTimeoutPrecommit</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L350">FastTendermintPartialSync.tla:350</a>]</span></td></tr><tr id="src-37"><td class="src-n">tla:37</td><td><code>TFaultyStep</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L377">FastTendermintPartialSync.tla:377</a>]</span></td></tr><tr id="src-38"><td class="src-n">tla:38</td><td><code>Deliver</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L404">FastTendermintPartialSync.tla:404</a>]</span></td></tr><tr id="src-39"><td class="src-n">tla:39</td><td><code>Tick</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L477">FastTendermintPartialSync.tla:477</a>]</span></td></tr><tr id="src-40"><td class="src-n">tla:40</td><td><code>TStartRound</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L168">FastTendermintPartialSync.tla:168</a>]</span></td></tr><tr id="src-41"><td class="src-n">tla:41</td><td><code>TBroadcast</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L151">FastTendermintPartialSync.tla:151</a>]</span></td></tr><tr id="src-42"><td class="src-n">tla:42</td><td class="grp" rowspan="6"><a href="#faults">Processes and faults</a></td><td><code>Proposals</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L139">FastTendermint.tla:139</a>]</span></td></tr><tr id="src-43"><td class="src-n">tla:43</td><td><code>Lemma1</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintCounting.tla#L90">FastTendermintCounting.tla:90</a>]</span></td></tr><tr id="src-44"><td class="src-n">tla:44</td><td><code>SmallHasCorrect</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintCounting.tla#L77">FastTendermintCounting.tla:77</a>]</span></td></tr><tr id="src-45"><td class="src-n">tla:45</td><td><code>LargeIsSmall</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintCounting.tla#L119">FastTendermintCounting.tla:119</a>]</span></td></tr><tr id="src-46"><td class="src-n">tla:46</td><td><code>ProcessesFacts</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintCounting.tla#L9">FastTendermintCounting.tla:9</a>]</span></td></tr><tr id="src-47"><td class="src-n">tla:47</td><td><code>SplitCount</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintCounting.tla#L124">FastTendermintCounting.tla:124</a>]</span></td></tr><tr id="src-48"><td class="src-n">tla:48</td><td class="grp" rowspan="3"><a href="#delivery">Messages and delivery</a></td><td><code>rcvd</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L98">FastTendermintPartialSync.tla:98</a>]</span></td></tr><tr id="src-49"><td class="src-n">tla:49</td><td><code>sentTime</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L97">FastTendermintPartialSync.tla:97</a>]</span></td></tr><tr id="src-50"><td class="src-n">tla:50</td><td><code>DeliveryDeadline</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L398">FastTendermintPartialSync.tla:398</a>]</span></td></tr><tr id="src-51"><td class="src-n">tla:51</td><td class="grp" rowspan="7"><a href="#time">The clock, timers, and maximal progress</a></td><td><code>proposeTimer</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L99">FastTendermintPartialSync.tla:99</a>]</span></td></tr><tr id="src-52"><td class="src-n">tla:52</td><td><code>waitTimer</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L100">FastTendermintPartialSync.tla:100</a>]</span></td></tr><tr id="src-53"><td class="src-n">tla:53</td><td><code>pcDeadline</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L101">FastTendermintPartialSync.tla:101</a>]</span></td></tr><tr id="src-54"><td class="src-n">tla:54</td><td><code>enteredAt</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L102">FastTendermintPartialSync.tla:102</a>]</span></td></tr><tr id="src-55"><td class="src-n">tla:55</td><td><code>TickUseful</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L470">FastTendermintPartialSync.tla:470</a>]</span></td></tr><tr id="src-56"><td class="src-n">tla:56</td><td><code>CanCompute</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L422">FastTendermintPartialSync.tla:422</a>]</span></td></tr><tr id="src-57"><td class="src-n">tla:57</td><td><code>DeltaType</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L44">FastTendermintPartialSync.tla:44</a>]</span></td></tr><tr id="src-58"><td class="src-n">tla:58</td><td class="grp" rowspan="1"><a href="#fairness">Fairness</a></td><td><code>Fairness</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L524">FastTendermintPartialSync.tla:524</a>]</span></td></tr><tr id="src-59"><td class="src-n">tla:59</td><td class="grp" rowspan="2"><a href="#proposers">Proposers and timeouts</a></td><td><code>TerminationConditions</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L552">FastTendermintPartialSync.tla:552</a>]</span></td></tr><tr id="src-60"><td class="src-n">tla:60</td><td><code>EveryCorrectProposesAgain</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L547">FastTendermintPartialSync.tla:547</a>]</span></td></tr><tr id="src-61"><td class="src-n">tla:61</td><td class="grp" rowspan="10"><a href="#models">The untimed and the asynchronous models</a></td><td><code>Next</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L502">FastTendermint.tla:502</a>]</span></td></tr><tr id="src-62"><td class="src-n">tla:62</td><td><code>FaultyStep</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L493">FastTendermint.tla:493</a>]</span></td></tr><tr id="src-63"><td class="src-n">tla:63</td><td><code>OnTimeoutPrecommit</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L436">FastTendermint.tla:436</a>]</span></td></tr><tr id="src-64"><td class="src-n">tla:64</td><td><code>OnTimeoutPropose</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L393">FastTendermint.tla:393</a>]</span></td></tr><tr id="src-65"><td class="src-n">tla:65</td><td><code>Propose</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L308">FastTendermint.tla:308</a>]</span></td></tr><tr id="src-66"><td class="src-n">tla:66</td><td><code>NextAsync</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintAsync.tla#L187">FastTendermintAsync.tla:187</a>]</span></td></tr><tr id="src-67"><td class="src-n">tla:67</td><td><code>PcStates</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintAsync.tla#L45">FastTendermintAsync.tla:45</a>]</span></td></tr><tr id="src-68"><td class="src-n">tla:68</td><td><code>QuorumAny</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintAsync.tla#L133">FastTendermintAsync.tla:133</a>]</span></td></tr><tr id="src-69"><td class="src-n">tla:69</td><td><code>OnTimeoutPrecommitAt</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintAsync.tla#L157">FastTendermintAsync.tla:157</a>]</span></td></tr><tr id="src-70"><td class="src-n">tla:70</td><td><code>WaitForValidStep</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintAsync.tla#L108">FastTendermintAsync.tla:108</a>]</span></td></tr><tr id="src-71"><td class="src-n">tla:71</td><td class="grp" rowspan="4"><a href="#agreement">Agreement</a></td><td><code>AgreementThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintProofs.tla#L1017">FastTendermintProofs.tla:1017</a>]</span></td></tr><tr id="src-72"><td class="src-n">tla:72</td><td><code>AsyncAgreementThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintAsyncProofs.tla#L611">FastTendermintAsyncProofs.tla:611</a>]</span></td></tr><tr id="src-73"><td class="src-n">tla:73</td><td><code>TimedAgreementThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSyncRefinement.tla#L215">FastTendermintPartialSyncRefinement.tla:215</a>]</span></td></tr><tr id="src-74"><td class="src-n">tla:74</td><td><code>Agreement</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L523">FastTendermint.tla:523</a>]</span></td></tr><tr id="src-75"><td class="src-n">tla:75</td><td class="grp" rowspan="2"><a href="#validity">Validity</a></td><td><code>ValidityThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintSafetyProofs.tla#L176">FastTendermintSafetyProofs.tla:176</a>]</span></td></tr><tr id="src-76"><td class="src-n">tla:76</td><td><code>Validity</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermint.tla#L529">FastTendermint.tla:529</a>]</span></td></tr><tr id="src-77"><td class="src-n">tla:77</td><td class="grp" rowspan="2"><a href="#termination">Termination</a></td><td><code>TerminationThm</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSyncTermination.tla#L387">FastTendermintPartialSyncTermination.tla:387</a>]</span></td></tr><tr id="src-78"><td class="src-n">tla:78</td><td><code>Termination</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L556">FastTendermintPartialSync.tla:556</a>]</span></td></tr><tr id="src-79"><td class="src-n">tla:79</td><td class="grp" rowspan="1"><a href="#checked">What the machine checked, and what the proof assumes</a></td><td><code>MessageFields</code></td><td><span class="src-ref">[<a class="src" href="https://github.com/hvanz/consensus-proofs/blob/main/fast-tendermint/tla/FastTendermintPartialSync.tla#L55">FastTendermintPartialSync.tla:55</a>]</span></td></tr></tbody></table></div>
+
+</main>
+<footer>The links go to the TLA+ files in <a href="https://github.com/hvanz/consensus-proofs/tree/main/fast-tendermint/tla">fast-tendermint/tla</a> on the branch main. A script made this document from its source file in <code>gen/src/</code>.</footer>
+</body>
+</html>
