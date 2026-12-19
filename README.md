@@ -1,3 +1,5 @@
+[![Read the documents in a web browser](https://img.shields.io/badge/Read_the_documents-in_a_web_browser-8a3b12?style=for-the-badge&labelColor=1f2328)](https://hvanz.github.io/consensus-proofs/)
+
 # Consensus proofs
 
 This repository has machine-checked proofs of agreement (safety) and termination (liveness) of three consensus protocols: Tendermint, Simplex and Fast Tendermint.
@@ -6,8 +8,6 @@ AI tools generated the proofs, and they also generated the documents that explai
 
 The documents are for readers who know the protocols, but not the proof languages.
 Each claim in a document links to its line in the formal source.
-
-To read the HTML documents in a web browser, open the [entry page](https://hvanz.github.io/consensus-proofs/).
 
 ## Proofs
 
