@@ -15,7 +15,7 @@ Each claim in a document links to its line in the formal source.
 |---|---|---|---|
 | Tendermint | [`tendermint/tla/`](tendermint/tla/README.md) (submodule) | [`tendermint/lean/`](tendermint/lean/README.md) | TLA+ and Lean |
 | Simplex | [`simplex/tla/`](simplex/tla/README.md) | [`simplex/lean/`](simplex/lean/README.md) | TLA+ and Lean |
-| Fast Tendermint | [`fast-tendermint/tla/`](fast-tendermint/tla/README.md) | [`fast-tendermint/lean/`](fast-tendermint/lean/README.md) | Lean |
+| Fast Tendermint | [`fast-tendermint/tla/`](fast-tendermint/tla/README.md) | [`fast-tendermint/lean/`](fast-tendermint/lean/README.md) | TLA+ and Lean |
 
 The TLA+ proofs have no `OMITTED` step.
 The Lean proofs have no `sorry` and no new `axiom`, and they do not use Mathlib.
@@ -50,6 +50,7 @@ Some copies are changed: the links in the documents, the paths in the scripts, a
 | `tendermint/lean/` | `0554bbd` |
 | `simplex/` | `bb89f4d` |
 | `fast-tendermint/tla/` | `04e92da` |
+| `fast-tendermint/tla/docs/` | `fefe6a7` |
 | `fast-tendermint/lean/` | `06b4403` |
 | `skill/` | `e1e2b47` |
 
