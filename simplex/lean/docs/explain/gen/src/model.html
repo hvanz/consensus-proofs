@@ -32,7 +32,7 @@
 <p>A quorum is a set of at least two thirds of the processes.</p>
 </stmt>
 
-<p>Two quorums <m>Q</m> and <m>Q′</m> have an honest process in common, because <m>3|Q ∩ Q′| ≥ 3|Q| + 3|Q′| − 3n ≥ n &gt; 3f</m>.</p>
+<p>Two quorums <m>Q</m> and <m>Q′</m> <tip text="A quorum is a list of different processes of <m>Π</m>, so <m>|Q ∩ Q′| ≥ |Q| + |Q′| − n</m>. Each quorum has <m>3|Q| ≥ 2n</m>.">have an honest process in common</tip>, because <m>3|Q ∩ Q′| ≥ 3|Q| + 3|Q′| − 3n ≥ n &gt; 3f</m>.</p>
 
 <div class="paper"><p>The paper writes a quorum as "≥ 2n/3 unique processes". The paper picks each leader at random. The model has no random values, and the counting proofs count the leader schedules in place of a probability.</p></div>
 
@@ -90,7 +90,7 @@
 <p>The set <m>M</m> has a <dfn>finalization</dfn> for the height <m>h</m> when a quorum of processes sent a finalize vote for <m>h</m> in <m>M</m>.</p>
 </stmt>
 
-<p>A <dfn>finalized blockchain</dfn> in <m>M</m> is the genesis block alone, or a notarized blockchain in <m>M</m> of height <m>h ≥ 1</m>. In the second case, <m>M</m> also has a finalization for <m>h</m> <src name="FinalizedChain"/>. The <dfn>outputs</dfn> of an honest process <m>p</m> are the lists <m>linearize(c)</m> for each finalized blockchain <m>c</m> in <m>view_p</m> <src name="Outputs"/>.</p>
+<p>A <dfn>finalized blockchain</dfn> in <m>M</m> is the genesis block alone, or a notarized blockchain in <m>M</m> of height <m>h ≥ 1</m>. In the second case, <m>M</m> <tip text="A finalize vote names a height and no block. Thus one finalization for <m>h</m> is sufficient for each notarized blockchain of height <m>h</m> in <m>M</m>.">also has a finalization for</tip> <m>h</m> <src name="FinalizedChain"/>. The <dfn>outputs</dfn> of an honest process <m>p</m> are the lists <m>linearize(c)</m> for each finalized blockchain <m>c</m> in <m>view_p</m> <src name="Outputs"/>.</p>
 
 <p>The <dfn>honest view</dfn> is the union of the views of the honest processes. A message is "in honest view" when it is in the view of at least one honest process.</p>
 
@@ -137,10 +137,10 @@
 5 | the outputs of p are linearize(c) for each finalized blockchain c in view_p
 </pseudo>
 
-<p>In the initial state, each honest process is in iteration 1, its two flags are false, and it has no pending transactions <src name="Init" file="Async/Spec.lean"/>. If <m>L_1</m> is honest, it multicasts its proposal for iteration 1 in the initial state <src name="initProposal"/>. This proposal has the parent blockchain <m>b_0</m> and a block with no transactions.</p>
+<p>In the initial state, each honest process is in iteration 1, its two flags are false, and it has no pending transactions <src name="Init" file="Async/Spec.lean"/>. If <m>L_1</m> is honest, it multicasts its proposal for iteration 1 in the initial state <src name="initProposal"/>. <tip text="The set <m>S</m> of this proposal is empty. The checks need a notarization only for <m>b_1, …, b_{h−1}</m>, so for <m>h = 1</m> they need none.">This proposal has the parent blockchain</tip> <m>b_0</m> and a block with no transactions.</p>
 
 <ul class="rules">
-<li>The rule CheckProposal, at <pl>item 3</pl>, checks one proposal of <m>L_h</m> <src name="CheckProposalGuard"/> <src name="checkProposalEffect"/>. The proposal <m>⟨propose, h, c, S⟩</m> passes the checks when these conditions are true <src name="ProposalPasses"/>:
+<li>The rule CheckProposal, at <pl>item 3</pl>, checks one proposal of <m>L_h</m> <src name="CheckProposalGuard"/> <src name="checkProposalEffect"/>. The proposal <m>⟨propose, h, c, S⟩</m> <tip text="The checks read only the proposal. The view of <m>p</m> is necessary only to find the proposal.">passes the checks when these conditions are true</tip> <src name="ProposalPasses"/>:
 <ul>
 <li><m>c</m> is a blockchain of height <m>h</m>;</li>
 <li>the last block of <m>c</m> is not <m>⊥<sub>h</sub></m>;</li>
@@ -151,14 +151,14 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 <li>The rule NextIteration, at <pl>item 4</pl>, does item 4 for the iteration <m>h</m>, and then items 1 and 2 for <m>h + 1</m>, in one step <src name="NextIterationGuard"/> <src name="nextIterationEffect"/>. In this step, <m>p</m> sends the finalize vote only if the timer of <m>h</m> did not fire. After this step, the timer of <m>h</m> can never fire, because <m>p</m> is no longer in iteration <m>h</m>.</li>
 </ul>
 
-<p>In the proposal of NextIteration, the leader <m>p = L_{h+1}</m> picks a notarized blockchain <m>c′</m> of height <m>h</m> in its view. The blockchain <m>c′</m> can differ from <m>c</m>. The new block <m>b</m> holds each pending transaction of <m>p</m> that is not in <m>c′</m>, in the order of <m>pending_p</m> <src name="newBlock"/>. The set <m>S′</m> holds the votes in <m>view_p</m> for the blocks of <m>c′</m> <src name="newProposal"/> <src name="votesFor"/>.</p>
+<p>In the proposal of NextIteration, the leader <m>p = L_{h+1}</m> picks a notarized blockchain <m>c′</m> of height <m>h</m> in its view. The blockchain <m>c′</m> <tip text="Only the leader <m>L_{h+1}</m> must pick a second blockchain <m>c′</m>. For another process, the step does not use <m>c′</m>.">can differ from</tip> <m>c</m>. The new block <m>b</m> holds each pending transaction of <m>p</m> that is not in <m>c′</m>, <tip text="The rule compares each transaction with <m>linearize(c′)</m>, the transactions of all the blocks of <m>c′</m>, not only of its last block.">in the order of</tip> <m>pending_p</m> <src name="newBlock"/>. The set <m>S′</m> holds the votes in <m>view_p</m> for the blocks of <m>c′</m> <src name="newProposal"/> <src name="votesFor"/>.</p>
 
 <p>The other three rules are these:</p>
 
 <ul class="rules">
-<li>The rule Deliver gives the honest process <m>p</m> each message of <m>sent</m> that it did not receive <src name="Action.deliver"/>. Thus one step delivers all the pending messages of the honest processes to <m>p</m>.</li>
-<li>The rule FaultyStep lets the faulty process <m>p</m> send a message <m>m</m> to one honest process <m>q</m> only <src name="Action.faultyStep"/>. The sender of <m>m</m> is <m>p</m>, and <m>m</m> does not forge a vote of an honest process.</li>
-<li>The rule Input adds a transaction <m>tx</m> to the end of <m>pending_p</m>, if <m>tx</m> is not in it <src name="Action.input"/>.</li>
+<li>The rule Deliver gives the honest process <m>p</m> each message of <m>sent</m> that it did not receive <src name="Action.deliver"/>. <tip text="The condition of Deliver is always true. The step adds each message of <m>sent</m> to the view, and also the votes in the set <m>S</m> of each message.">Thus one step delivers all the pending messages</tip> of the honest processes to <m>p</m>.</li>
+<li>The rule FaultyStep lets the faulty process <m>p</m> send a message <m>m</m> <tip text="This step changes only the view of <m>q</m>. The message does not go into <m>sent</m>. Thus this step gives it to no other honest process.">to one honest process</tip> <m>q</m> only <src name="Action.faultyStep"/>. The sender of <m>m</m> is <m>p</m>, and <m>m</m> does not forge a vote of an honest process.</li>
+<li>The rule Input adds a transaction <m>tx</m> to the end of <m>pending_p</m>, <tip text="The condition of Input is always true. If <m>tx</m> is already in <m>pending_p</m>, the step does not change the state.">if</tip> <m>tx</m> is not in it <src name="Action.input"/>.</li>
 </ul>
 
 <note title="In Tendermint">
@@ -204,7 +204,7 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 <li><m>Δ</m> is the parameter of the timers, with <m>δ &lt; Δ</m> <src name="Timing.deltaLt"/>.</li>
 </ul>
 
-<p>The model has no lower bound on <m>δ</m>, so <m>δ = 0</m> is possible. The state has these new variables <src name="State" file="PartialSync/Spec.lean"/>:</p>
+<p><tip text="With <m>δ = 0</m>, a message sent at a time <m>s ≥ GST</m> has the deadline <m>s</m>. Then the clock does not advance until each honest process receives the message.">The model has no lower bound on</tip> <m>δ</m>, so <m>δ = 0</m> is possible. The state has these new variables <src name="State" file="PartialSync/Spec.lean"/>:</p>
 
 <ul class="defs colored">
 <li><m>now</m> is the current time <src name="State.now"/>.</li>
@@ -248,7 +248,7 @@ After this step, <m>p</m> checks no other proposal in iteration <m>h</m>. If the
 </ol>
 </stmt>
 
-<p>Conditions 2 and 3 give the time bounds. Condition 3 makes sure that each honest process receives each message of <m>sent</m> with the deadline <m>t</m> before the clock passes <m>t</m>. Condition 2 makes sure that the clock does not pass the time <m>t</m> while an honest process can do a CheckProposal, FireTimer, or NextIteration step. Thus each such step occurs before the clock passes <m>t</m>, or another step makes it impossible. Condition 1 keeps the clock from advancing when no honest process waits for a message or for a timer. Then no deadline and no timer needs a later time.</p>
+<p>Conditions 2 and 3 give the time bounds. <tip text="Condition 3 lets the clock advance from <m>t − 1</m> to <m>t</m>, but not from <m>t</m> to <m>t + 1</m>. Thus a message with the deadline <m>t</m> can arrive at the time <m>t</m>.">Condition 3 makes sure that each honest process receives</tip> each message of <m>sent</m> with the deadline <m>t</m> before the clock passes <m>t</m>. <tip text="FireTimer counts here only when its expiry time is at most <m>now</m>. If <m>p</m> did not check a proposal in its iteration, CheckProposal counts for each proposal of <m>L_h</m> in the view. This includes a proposal that fails the checks.">Condition 2 makes sure that the clock does not pass the time</tip> <m>t</m> while an honest process can do a CheckProposal, FireTimer, or NextIteration step. Thus each such step occurs before the clock passes <m>t</m>, or another step makes it impossible. Condition 1 keeps the clock from advancing when no honest process waits for a message or for a timer. Then no deadline and no timer needs a later time.</p>
 
 <note title="In Tendermint">
 <p>The Lean model of Tendermint has the same three conditions on the clock. Its deadline of a message sent at <m>t</m> is <m>max(GST, t) + δ</m>. Simplex uses <m>max(GST, t + δ)</m>, as its paper does.</p>

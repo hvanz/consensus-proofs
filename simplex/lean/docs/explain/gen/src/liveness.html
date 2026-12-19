@@ -64,7 +64,7 @@
 <li>If the process entered <m>h + 1</m> at <m>e′ &lt; e + 3Δ</m>, it sent <m>⟨finalize, h⟩</m> at a time at most <m>e′</m>.</li>
 </ol>
 
-<p>Part 3 holds because the timer of <m>h</m> expires at <m>e + 3Δ</m>, so it did not fire before <m>e′</m>. NextIteration then sends the finalize vote.</p>
+<p>Part 3 holds because the timer of <m>h</m> expires at <m>e + 3Δ</m>, <tip text="An invariant of the clock gives that a timer that fired has an expiry time at most the current time. At the entry into <m>h + 1</m>, the current time is <m>e′ &lt; e + 3Δ</m>.">so it did not fire before</tip> <m>e′</m>. NextIteration then sends the finalize vote.</p>
 
 <insight>
 <li>A time bound in the weak form is true in each execution. The execution decides how much time passes, and the claims say what is true when the clock passes a time.</li>
@@ -112,7 +112,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 <pf>By <sr>H2</sr>, <sr>3.1</sr>, and EntryInv (1).</pf>
 </step>
 <step n="3.3"><m>view_q</m> has this message, and <m>c</m> is a notarized blockchain in <m>view_q</m>.
-<pf>The deadline of the message is at most <m>max(GST, e + δ) ≤ τ</m>. By <sr>H1</sr>, <m>q</m> received it. Deliver adds the votes in <m>S</m> to <m>view_q</m> <src name="notarizedChain_of_forwarded"/>.</pf>
+<pf><tip text="A message sent at the time <m>u</m> has the deadline <m>max(GST, u + δ)</m>. This deadline grows with <m>u</m>, and <m>u ≤ e</m>, so it is at most <m>max(GST, e + δ)</m>.">The deadline of the message is at most</tip> <m>max(GST, e + δ) ≤ τ</m>. By <sr>H1</sr>, <m>q</m> received it. Deliver adds the votes in <m>S</m> to <m>view_q</m> <src name="notarizedChain_of_forwarded"/>.</pf>
 </step>
 <step n="3.4">Q.E.D.
 <pf>By <sr>3.3</sr>, the first <m>iteration_q + 1</m> blocks of <m>c</m> are a notarized blockchain of height <m>iteration_q</m> in <m>view_q</m>. Thus <m>q</m> can do a NextIteration step, and <sr>H1</sr> excludes this. The case is not possible.</pf>
@@ -222,7 +222,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 <pf>By P2, <m>q</m> entered <m>h + 1</m> at a time <m>e′ ≤ t + 2δ</m>. By <sr>2</sr>, <m>e′ ≤ e″ + 3δ &lt; e″ + 3Δ</m>, because <m>δ &lt; Δ</m>. EntryInv (3) gives the finalize vote, sent by <m>e′</m>.</pf>
 </step>
 <step n="4">In <m>ρ_{j_3}</m>, the view of each honest process has a finalization for <m>h</m>.
-<pf>The finalize votes of <sr>3</sr> have deadlines at most <m>t + 3δ</m>, and a quorum of processes is honest.</pf>
+<pf>The finalize votes of <sr>3</sr> have deadlines at most <m>t + 3δ</m>, <tip text="The model has <m>3f &lt; n</m>. Thus the <m>n − f</m> honest processes have <m>3(n − f) &gt; 2n</m>, so they are a quorum. Their finalize votes are a finalization.">and a quorum of processes is honest</tip>.</pf>
 </step>
 <step n="5">Pick an honest process <m>q_1</m>. It sent a notarized blockchain <m>c_1</m> of height <m>h</m> by <m>t + 2δ</m>. In <m>ρ_{j_3}</m>, <m>c_1</m> is a notarized blockchain in the view of each honest process.
 <pf>By P2 and EntryInv (1) for the entry of <m>q_1</m> into <m>h + 1</m>. The deadline of the message is at most <m>t + 3δ</m>.</pf>
@@ -269,7 +269,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 </step>
 <step n="3">Case: each honest process is in <m>h</m> in <m>ρ_{j_1}</m>.
 <step n="3.1">Each honest process sent <m>⟨vote, h, ⊥<sub>h</sub>⟩</m> by <m>t + 3Δ</m>.
-<pf>Its timer of <m>h</m> expires at its entry time plus <m>3Δ</m>, at most <m>t + 3Δ</m>. By the end of <m>t + 3Δ</m>, the timer fired. A timer that fired in <m>h</m> sent the vote for <m>⊥<sub>h</sub></m> <src name="timerVote_of_reachable"/>.</pf>
+<pf>Its timer of <m>h</m> <tip text="Each NextIteration step sets the expiry time to the current time plus <m>3Δ</m>. In the initial state, each timer of iteration 1 expires at <m>3Δ</m>, and the entry time is 0.">expires at its entry time plus</tip> <m>3Δ</m>, at most <m>t + 3Δ</m>. By the end of <m>t + 3Δ</m>, the timer fired. A timer that fired in <m>h</m> sent the vote for <m>⊥<sub>h</sub></m> <src name="timerVote_of_reachable"/>.</pf>
 </step>
 <step n="3.2">Q.E.D.
 <pf>The votes of <sr>3.1</sr> have deadlines at most <m>t + 3Δ + δ</m>. Thus at the end of <m>t + 3Δ + δ</m>, <m>view_q</m> has a notarization for <m>⊥<sub>h</sub></m>. With the notarized blockchain of height <m>h − 1</m> of <m>q</m>, this gives a notarized blockchain of height <m>h</m>. If <m>q</m> were still in <m>h</m>, it could do a NextIteration step, which the condition of Tick excludes.</pf>
@@ -317,7 +317,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 
 <proof>
 <step n="1">Each proposal that was sent, with an iteration <m>h′</m> and a send time <m>τ</m> such that <m>Q(h′, τ)</m>, has <m>tx</m> in its blockchain <src name="propTx"/>.
-<pf>By induction on the execution. The proposals of the initial state have the iteration 1 and the send time 0, and <m>Q(1, 0)</m> is false. A new proposal comes from a NextIteration step into <m>h′</m> at the time <m>τ</m>. By <m>pend(Q)</m>, <m>tx</m> is pending at the leader. Thus <m>tx</m> is in the parent blockchain or in the new block.</pf>
+<pf>By induction on the execution. <tip text="The initial proposal of <m>L_1</m> has a new block with no transactions. If <m>Q(1, 0)</m> were true, the claim would be false for this proposal.">The proposals of the initial state have</tip> the iteration 1 and the send time 0, and <m>Q(1, 0)</m> is false. A new proposal comes from a NextIteration step into <m>h′</m> at the time <m>τ</m>. By <m>pend(Q)</m>, <m>tx</m> is pending at the leader. Thus <m>tx</m> is in the parent blockchain or in the new block.</pf>
 </step>
 <step n="2">Q.E.D.
 <pf>Apply P3 (core form), with <m>GST ≤ e</m> and <m>early(h, e)</m>. Then the proposal of <m>L_h</m> has the send time <m>e</m>, and its blockchain <m>c</m> is finalized in each honest view by <m>e + 3δ</m>. By <m>Q(h, e)</m> and <sr>1</sr>, <m>tx</m> is in <m>c</m>. Thus <m>linearize(c)</m> is an output of each honest process, and it contains <m>tx</m>.</pf>
@@ -349,7 +349,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 <proof>
 <sketch>Take the highest iteration <m>h</m> at the end of <m>t</m>. The first leader that enters its iteration after <m>t</m> does it by <m>t + 2δ</m>, and <m>tx</m> is pending at it.</sketch>
 <step n="1">Let <m>ρ_j</m> be the end of <m>t</m>, and pick the highest iteration <m>h</m> of a process in <m>ρ_j</m> <src name="exists_max_point"/>.
-<pf>The iterations of a reachable state are bounded.</pf>
+<pf>The iterations of a reachable state <tip text="In the initial state, each iteration is 1. Each step adds at most 1 to the iteration of one process, so after <m>k</m> steps each iteration is at most <m>1 + k</m>.">are bounded</tip>.</pf>
 </step>
 <step n="2">It suffices to prove: some leader <m>L</m> of an iteration <m>h′</m> enters <m>h′</m> at a time <m>e</m> with <m>t &lt; e ≤ t + 2δ</m>.
 <pf>P5 with <m>Q(h, τ) = (t &lt; τ)</m> gives the outputs by <m>e + 3δ ≤ t + 5δ</m>. <m>pend(Q)</m> holds because <m>tx</m> is pending at each process after <m>t</m>. <m>early(h′, e)</m> holds by P1, because <m>GST &lt; e</m>. Each process is honest.</pf>
@@ -398,7 +398,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 <pf>By induction on <m>i</m>, with <sr>1</sr> and P4.</pf>
 </step>
 <step n="3">The honest leader <m>L_{h+j}</m> entered <m>h + j</m> at a time <m>e</m> with <m>t &lt; e ≤ t + δ + j(3Δ + δ)</m>.
-<pf>By <sr>2</sr>. An entry at <m>e ≤ t</m> contradicts the choice of <m>h</m>, because <m>j ≥ 1</m>.</pf>
+<pf>By <sr>2</sr>. An entry at <m>e ≤ t</m> <tip text="By the choice of <m>h</m>, each iteration that an honest process entered at a time at most <m>t</m> is at most <m>h</m>. The leader is honest, and <m>h + j &gt; h</m>.">contradicts the choice of</tip> <m>h</m>, because <m>j ≥ 1</m>.</pf>
 </step>
 <step n="4">Q.E.D.
 <pf>P5 with <m>Q(h, τ) = (t &lt; τ)</m> gives the outputs by <m>e + 3δ ≤ t + 4δ + j(3Δ + δ)</m>, and <m>j ≤ k</m>. P1 gives <m>early(h + j, e)</m>, because <m>GST &lt; e</m>.</pf>
@@ -446,7 +446,7 @@ and prove <m>enteredAt_q(h)[ρ_j] ≤ τ</m>.
 <pf>Each honest process <m>q</m> entered <m>v</m> at a time at least GST, so it entered <m>v + X</m> at a time <m>e′ ≥ GST</m>. By P1 for <m>q</m> and <m>L_{v+X}</m>, <m>e ≤ max(GST, e′ + δ) = e′ + δ</m> <src name="entry_early"/>.</pf>
 </step>
 <step n="5">Q.E.D.
-<pf>P5 with <m>Q(h, τ) = (v ≤ h)</m> gives the outputs by <m>e + 3δ</m>. The first hypothesis gives <m>pend(Q)</m>. <m>Q(1, 0)</m> is false, because the first hypothesis for the initial state, where no transaction is pending, gives <m>v ≥ 2</m>.</pf>
+<pf>P5 with <m>Q(h, τ) = (v ≤ h)</m> gives the outputs by <m>e + 3δ</m>. The first hypothesis gives <m>pend(Q)</m>. <m>Q(1, 0)</m> is false, because the first hypothesis for the initial state, <tip text="Here <m>Q(1, 0)</m> is <m>v ≤ 1</m>. In the initial state, each process is in iteration 1, so <m>v ≤ 1</m> would make <m>tx</m> pending there.">where no transaction is pending</tip>, gives <m>v ≥ 2</m>.</pf>
 </step>
 </proof>
 

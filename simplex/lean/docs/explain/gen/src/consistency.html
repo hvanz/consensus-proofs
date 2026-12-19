@@ -87,7 +87,7 @@
 Prove that the four parts are true in <m>s′</m>.
 <step n="2.1">Case: the step is a CheckProposal, FireTimer, or NextIteration step of an honest process <m>p</m>.
 <step n="2.1.1">The step multicasts a set <m>M</m> of messages with the sender <m>p</m>. Each vote of an honest process in the set <m>S</m> of a message of <m>M</m> was sent before the step.
-<pf>A vote of CheckProposal or FireTimer has no set <m>S</m>. NextIteration multicasts a notarized blockchain, and a proposal if <m>p</m> is the leader of the next iteration. The set <m>S</m> of each of these messages holds votes from <m>view_p</m>. By <sr>H1</sr> and part (d), each vote of an honest process in <m>view_p</m> was sent.</pf>
+<pf>A vote of CheckProposal or FireTimer has no set <m>S</m>. <tip text="The set <m>S</m> of the notarized blockchain holds the votes in <m>view_p</m> for its blocks <m>b_1</m> to <m>b_h</m>. The set <m>S</m> of the proposal holds these votes for its parent blockchain. The genesis block gets no votes.">NextIteration multicasts a notarized blockchain</tip>, and a proposal if <m>p</m> is the leader of the next iteration. The set <m>S</m> of each of these messages holds votes from <m>view_p</m>. By <sr>H1</sr> and part (d), each vote of an honest process in <m>view_p</m> was sent.</pf>
 </step>
 <step n="2.1.2">Q.E.D.
 <pf>The step adds the messages of <m>M</m> to <m>sent</m> and to <m>view_p</m>, and it adds the votes in their sets <m>S</m> to <m>view_p</m>. Parts (a) and (b) hold for the new messages, because <m>p</m> is honest and is their sender. Parts (c) and (d) hold for the new messages and votes, by <sr>2.1.1</sr>. The step does not change the other views.</pf>
@@ -97,7 +97,7 @@ Prove that the four parts are true in <m>s′</m>.
 <pf>The step adds messages of <m>sent</m> to <m>view_p</m>, with the votes in their sets <m>S</m>. These messages were sent. By <sr>H1</sr> and part (c), each vote of an honest process in their sets <m>S</m> was sent. The step does not change <m>sent</m>.</pf>
 </step>
 <step n="2.3">Case: the step is a FaultyStep step that sends a message <m>m</m> to an honest process <m>q</m>.
-<pf>The step adds <m>m</m> to <m>view_q</m>, with the votes in its set <m>S</m>. The sender of <m>m</m> is faulty, so part (d) does not apply to <m>m</m>. The condition of FaultyStep makes sure that each vote of an honest process in the set <m>S</m> of <m>m</m> was sent. The step does not change <m>sent</m>.</pf>
+<pf>The step adds <m>m</m> to <m>view_q</m>, with the votes in its set <m>S</m>. The sender of <m>m</m> is faulty, so part (d) does not apply to <m>m</m>. <tip text="The condition also needs that the sender of <m>m</m> is the faulty process of the step. Thus a faulty process cannot send a message with the name of an honest process.">The condition of FaultyStep</tip> makes sure that each vote of an honest process in the set <m>S</m> of <m>m</m> was sent. The step does not change <m>sent</m>.</pf>
 </step>
 <step n="2.4">Case: the step is an Input step.
 <pf>The step changes only the pending transactions of one process.</pf>
@@ -118,7 +118,7 @@ Prove that the four parts are true in <m>s′</m>.
 
 <h3 id="c2">C2. The votes of an honest process</h3>
 
-<p>Quorum intersection gives an honest process in two quorums. C2 gives the two facts about the votes of this process that the next two claims use.</p>
+<p><tip text="Let <m>I</m> be the set of the processes in both quorums <m>Q</m> and <m>Q′</m>. Then <m>|I| ≥ |Q| + |Q′| − n</m>, and <m>3|I| ≥ 3|Q| + 3|Q′| − 3n ≥ 4n − 3n = n &gt; 3f</m>. Thus <m>I</m> has more than <m>f</m> processes, and at most <m>f</m> processes are faulty. So one process of <m>I</m> is honest.">Quorum intersection gives an honest process in two quorums</tip>. C2 gives the two facts about the votes of this process that the next two claims use.</p>
 
 <stmt label="Claim (a)" id="c2a">
 <mb>□ (∀ p,   h,   b,   b′ :   ⟨vote, h, b⟩ from p ∈ sent   ∧   ⟨vote, h, b′⟩ from p ∈ sent   ∧   b ≠ ⊥<sub>h</sub>   ∧   b′ ≠ ⊥<sub>h</sub>   ⇒   b = b′)</mb><src name="vote_unique"/>
@@ -158,7 +158,7 @@ Prove that they are true in <m>s′</m>.
 </step>
 <step n="3.2">Case: the step is a CheckProposal, FireTimer, or NextIteration step of an honest process <m>p</m>.
 <step n="3.2.1">F1 is true in <m>s′</m>.
-<pf>Only CheckProposal sends a vote for a block other than <m>⊥<sub>h</sub></m>. It votes in the current iteration, and it sets <m>checkedProposal_p</m> to true. Only NextIteration changes the iteration, and it adds 1 to it. Thus <sr>H1</sr> gives F1 in <m>s′</m>.</pf>
+<pf>Only CheckProposal sends a vote for a block other than <m>⊥<sub>h</sub></m>. It votes in the current iteration, and it sets <m>checkedProposal_p</m> to true. <tip text="NextIteration also sets the two flags of the process to false. Thus F1 and F2 use a flag only for the current iteration, and <m>h &lt; iteration_p</m> for the earlier iterations.">Only NextIteration changes the iteration</tip>, and it adds 1 to it. Thus <sr>H1</sr> gives F1 in <m>s′</m>.</pf>
 </step>
 <step n="3.2.2">F2 is true in <m>s′</m>.
 <pf>Only FireTimer sends a vote for <m>⊥<sub>h</sub></m>, because a proposal that passes the checks does not end with <m>⊥<sub>h</sub></m>. FireTimer votes in the current iteration, and it sets <m>timerFired_p</m> to true. Thus <sr>H1</sr> gives F2 in <m>s′</m>, as in <sr>3.2.1</sr>.</pf>
@@ -218,7 +218,7 @@ and prove <m>b = b′</m>.
 <pf>By quorum intersection.</pf>
 </step>
 <step n="3"><m>q</m> sent <m>⟨vote, h, b⟩</m> and <m>⟨vote, h, b′⟩</m>.
-<pf>By <sr>H3</sr> and <sr>2</sr>, the two votes are in the view of an honest process. By <sr>2</sr>, <m>q</m> is honest. Then C1 (d) shows that <m>q</m> sent them.</pf>
+<pf>By <sr>H3</sr> and <sr>2</sr>, <tip text="The two votes can be in the views of two different honest processes. C1 (d) holds for the view of each honest process, so this is sufficient.">the two votes are in the view of an honest process</tip>. By <sr>2</sr>, <m>q</m> is honest. Then C1 (d) shows that <m>q</m> sent them.</pf>
 </step>
 <step n="4">Q.E.D.
 <pf>By <sr>3</sr> and C2 (a), with <sr>H1</sr> and <sr>H2</sr>.</pf>
@@ -255,7 +255,7 @@ and prove a contradiction.
 <pf>By quorum intersection.</pf>
 </step>
 <step n="3"><m>q</m> sent <m>⟨finalize, h⟩</m> and <m>⟨vote, h, ⊥<sub>h</sub>⟩</m>.
-<pf>By <sr>H1</sr> and <sr>2</sr>, the two messages are in the view of an honest process. By <sr>2</sr>, <m>q</m> is honest. Then C1 (d) gives the step.</pf>
+<pf>By <sr>H1</sr> and <sr>2</sr>, <tip text="The finalize vote and the vote for <m>⊥<sub>h</sub></m> can be in the views of two different honest processes. C1 (d) holds for the view of each honest process, so this is sufficient.">the two messages are in the view of an honest process</tip>. By <sr>2</sr>, <m>q</m> is honest. Then C1 (d) gives the step.</pf>
 </step>
 <step n="4">Q.E.D.
 <pf><sr>3</sr> contradicts C2 (b).</pf>
@@ -295,10 +295,10 @@ and prove a contradiction.
 </step>
 <step n="3">Case: neither <m>c</m> nor <m>c′</m> is the genesis block alone. The claim is symmetric in <m>p</m> and <m>q</m>, so assume that <m>c</m> is not longer than <m>c′</m>. Let <m>c = b_0, …, b_h</m> and <m>c′ = b_0, b′<sub>1</sub>, …, b′<sub>h′</sub></m>, with <m>1 ≤ h ≤ h′</m>.
 <step n="3.1">It suffices to prove that <m>c</m> is a prefix of <m>c′</m>.
-<pf>If <m>c</m> is a prefix of <m>c′</m>, then <m>linearize(c) ⪯ linearize(c′)</m>, because <m>linearize</m> gives the transactions in the order of the blocks.</pf>
+<pf>If <m>c</m> is a prefix of <m>c′</m>, then <m>linearize(c) ⪯ linearize(c′)</m>, because <m>linearize</m> <tip text="The function <m>linearize</m> joins the transaction lists of the blocks, one after the other. The genesis block and the dummy blocks have no transactions. Thus a prefix of the blocks gives a prefix of the transactions.">gives the transactions in the order of the blocks</tip>.</pf>
 </step>
 <step n="3.2"><m>notarized<sub>HV</sub>(h, b_h)</m> and <m>notarized<sub>HV</sub>(h, b′<sub>h</sub>)</m>.
-<pf>The blockchains <m>c</m> and <m>c′</m> are notarized in the views of <m>p</m> and <m>q</m>, and <m>h ≤ h′</m>. Thus each of the two blocks has a notarization in a view of an honest process, which is a part of <m>HV</m>.</pf>
+<pf>The blockchains <m>c</m> and <m>c′</m> <tip text="A notarized blockchain has a notarization for each block at a position from 1 to <m>h</m>, but not for the genesis block. Case 3 gives <m>h ≥ 1</m>.">are notarized in the views of</tip> <m>p</m> and <m>q</m>, and <m>h ≤ h′</m>. Thus each of the two blocks has a notarization in a view of an honest process, which is a part of <m>HV</m>.</pf>
 </step>
 <step n="3.3"><m>b_h ≠ ⊥<sub>h</sub></m> and <m>b′<sub>h</sub> ≠ ⊥<sub>h</sub></m>.
 <pf>The view of <m>p</m> has a finalization for <m>h</m>, because <m>c</m> is finalized. Thus <m>HV</m> has it. By C4, <m>HV</m> has no notarization for <m>⊥<sub>h</sub></m>. Then <sr>3.2</sr> gives the two inequalities.</pf>
@@ -307,7 +307,7 @@ and prove a contradiction.
 <pf>By <sr>3.2</sr>, <sr>3.3</sr>, and C3.</pf>
 </step>
 <step n="3.5">Q.E.D.
-<pf>By <sr>3.3</sr>, the block <m>b_h</m> is not a dummy block. Thus <m>b_h</m> holds the parent blockchain <m>b_0, …, b_{h−1}</m> of <m>c</m>, and <m>b′<sub>h</sub></m> holds <m>b_0, b′<sub>1</sub>, …, b′<sub>h−1</sub></m> of <m>c′</m>. By <sr>3.4</sr>, the two parent blockchains are equal. Thus <m>c</m> is the first <m>h + 1</m> blocks of <m>c′</m>, and <sr>3.1</sr> gives the goal.</pf>
+<pf>By <sr>3.3</sr>, the block <m>b_h</m> is not a dummy block. Thus <m>b_h</m> holds the parent blockchain <m>b_0, …, b_{h−1}</m> of <m>c</m>, and <m>b′<sub>h</sub></m> holds <m>b_0, b′<sub>1</sub>, …, b′<sub>h−1</sub></m> of <m>c′</m>. By <sr>3.4</sr>, <tip text="Two blocks are equal only if all their fields are equal. A block holds its parent blockchain itself, because the hash function is the identity. Thus <m>b_h = b′<sub>h</sub></m> gives equal parent blockchains.">the two parent blockchains are equal</tip>. Thus <m>c</m> is the first <m>h + 1</m> blocks of <m>c′</m>, and <sr>3.1</sr> gives the goal.</pf>
 </step>
 </step>
 <step n="4">Q.E.D.
@@ -348,7 +348,7 @@ and prove a contradiction.
 <hyp n="H2">a step of the partially synchronous model goes from <m>s</m> to <m>s′</m>.</hyp>
 Prove that <m>async(s′)</m> is a reachable state of the asynchronous model.
 <step n="2.1">Case: the step is a step of a rule of the asynchronous model.
-<pf>The condition of this rule is true in <m>async(s)</m>, because the partially synchronous model only adds a condition to FireTimer. The step has the same effect on the variables of the asynchronous model. Thus one step of the asynchronous model goes from <m>async(s)</m> to <m>async(s′)</m>, and <sr>H1</sr> gives the goal.</pf>
+<pf>The condition of this rule is true in <m>async(s)</m>, because the partially synchronous model <tip text="A step of a rule other than Tick has the condition of the asynchronous step and a time condition. Only FireTimer has a time condition: its expiry time is at or before the current time.">only adds a condition to FireTimer</tip>. The step has the same effect on the variables of the asynchronous model. Thus one step of the asynchronous model goes from <m>async(s)</m> to <m>async(s′)</m>, and <sr>H1</sr> gives the goal.</pf>
 </step>
 <step n="2.2">Case: the step is a Tick step.
 <pf>Tick changes only <m>now</m>, so <m>async(s′) = async(s)</m>. Then <sr>H1</sr> gives the goal.</pf>
@@ -385,7 +385,7 @@ Prove that <m>async(s′)</m> is a reachable state of the asynchronous model.
 <pf>By C6.</pf>
 </step>
 <step n="3">Q.E.D.
-<pf>The views and the outputs of <m>s</m> are those of <m>async(s)</m>, so C5 for <m>async(s)</m> gives the claim, by <sr>2</sr>.</pf>
+<pf><tip text="The map <m>async</m> keeps <m>sent</m>, the views, and the flags. The outputs of a process are a function of its view only.">The views and the outputs of</tip> <m>s</m> are those of <m>async(s)</m>, so C5 for <m>async(s)</m> gives the claim, by <sr>2</sr>.</pf>
 </step>
 </proof>
 
